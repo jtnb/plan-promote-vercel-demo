@@ -168,7 +168,7 @@
     <div class="toolbar">
       <div class="sb">
         <span class="si">⌕</span>
-        <input type="text" id="q" placeholder="ค้นหา...">
+        <input type="text" id="q" placeholder="ค้นหางาน...">
       </div>
       <div class="vsep"></div>
       <div class="chips" id="schips"></div>
@@ -246,7 +246,7 @@
         <input class="rd" type="date" id="rf">
         <span class="rsep">–</span>
         <input class="rd" type="date" id="rt">
-        <span class="rl" style="margin-left:8px">Source</span>
+        <span class="rl" style="margin-left:8px">Release</span>
         <select class="rsel" id="rs"><option value="all">ทั้งหมด</option></select>
         <button class="btn-sm" id="reset-rf-btn">รีเซ็ต</button>
         <button class="exbtn" id="export-csv-btn">⬇ CSV</button>
@@ -299,13 +299,13 @@
   <!-- ════════ SETTINGS ════════ -->
   <div class="page" id="page-settings">
     <div class="sscroll"><div class="sinner">
-      <div class="stitle">Settings</div>
-      <div class="ssub">จัดการ Google Sheet ที่ใช้ดึงข้อมูล</div>
+      <div class="stitle">ตั้งค่า</div>
+      <div class="ssub">จัดการ Google Sheet ที่ใช้เป็นแหล่งข้อมูลงานโปรโมต</div>
 
       <div class="ssec">
-        <div class="seclbl">Google Sheet Sources</div>
+        <div class="seclbl">GOOGLE SHEET SOURCES</div>
         <div class="scards" id="scards"></div>
-        <button class="addbtn" id="addbtn">+ เชื่อมต่อ Google Sheet ใหม่</button>
+        <button class="addbtn" id="addbtn">+ เพิ่ม Sheet ใหม่</button>
 
         <div class="addform" id="addform">
           <div class="fgrid">
@@ -343,9 +343,9 @@
       </div>
 
       <div class="ssec">
-        <div class="seclbl">Config Sheet</div>
+        <div class="seclbl">CONFIG SHEET</div>
         <div class="cfgcard">
-          <div class="cfgico">📋</div>
+          <div class="cfgico">⚙</div>
           <div style="flex:1">
             <div class="cfgname">plan-promote-config</div>
             <div class="cfgdesc">Settings ถูกบันทึกใน Google Sheet แยกต่างหาก</div>
@@ -355,13 +355,13 @@
       </div>
 
       <div class="ssec">
-        <div class="seclbl">Danger Zone</div>
+        <div class="seclbl">DANGER ZONE</div>
         <div class="dancard">
           <div style="flex:1">
-            <div class="dantitle">ยกเลิกการเชื่อมต่อทั้งหมด</div>
+            <div class="dantitle">รีเซ็ตการเชื่อมต่อทั้งหมด</div>
             <div class="dandesc">ลบ source ออกทั้งหมด — ข้อมูลใน Google Sheets ไม่ได้รับผลกระทบ</div>
           </div>
-          <button class="danbtn" id="reset-all-btn">ยกเลิกทั้งหมด</button>
+          <button class="danbtn" id="reset-all-btn">รีเซ็ต</button>
         </div>
       </div>
     </div></div>
@@ -388,10 +388,10 @@
 
 <!-- Edit Source Modal -->
 <div class="overlay" id="editModal">
-  <div class="modal">
+  <div class="edit-modal">
     <div class="em-title">
-      <span class="em-dot" id="em-dot"></span>
-      แก้ไข Source
+      <span class="em-disc" id="em-disc"></span>
+      <span>แก้ไข Source</span>
     </div>
     <input type="hidden" id="em-id">
     <div class="em-grid">

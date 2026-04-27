@@ -176,7 +176,7 @@ function openEditModal(id, sources) {
     if (el) el.value = val;
   });
   const cprev = document.getElementById('em-cprev');
-  const dot = document.getElementById('em-dot');
+  const dot = document.getElementById('em-disc');
   if (cprev) cprev.style.setProperty('--cp', s.color);
   if (dot) dot.style.setProperty('--em-cp', s.color);
 
@@ -190,7 +190,7 @@ export function bindEditModal() {
     this.value = v.toUpperCase().slice(0, 7);
     if (/^#[0-9a-fA-F]{6}$/.test(v)) {
       document.getElementById('em-cprev').style.setProperty('--cp', v);
-      document.getElementById('em-dot').style.setProperty('--em-cp', v);
+      document.getElementById('em-disc').style.setProperty('--em-cp', v);
     }
   });
 

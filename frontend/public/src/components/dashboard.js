@@ -59,7 +59,7 @@ function renderSourceProgress(state) {
     const col = pct >= 70 ? 'var(--s-done)' : pct >= 40 ? 'var(--s-pend)' : 'var(--s-late)';
 
     return `
-      <div class="sp-card">
+      <div class="sp-card" style="--src-color:${s.color}">
         <div class="sp-head">
           <span class="sp-disc" style="--src-color:${s.color}"></span>
           <span class="sp-name">${s.name}</span>

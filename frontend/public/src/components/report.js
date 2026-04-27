@@ -174,7 +174,10 @@ function renderBarChart(owners, sources) {
     const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
     return `
       <div class="brow" data-owner="${nm}">
-        <div class="bname">${nm}</div>
+        <div class="bname" style="color:${ownerColor(nm)}">
+          <span class="bname-av" style="background:${ownerColor(nm)}">${ownerInitials(nm)}</span>
+          ${nm}
+        </div>
         <div class="btrack">
           <div class="binner" style="width:${v.total / maxTotal * 100}%">
             <div class="bseg" style="flex:${v.done};background:var(--s-done)"></div>
@@ -205,6 +208,11 @@ export function showPersonDetail(nm, owners) {
   pd.classList.add('open');
   pd.dataset.owner = nm;
 
+  const pdav = document.getElementById('pdav');
+  if (pdav) {
+    pdav.style.background = ownerColor(nm);
+    pdav.textContent = ownerInitials(nm);
+  }
   setText('pdnm', nm);
   setText('pdmt', `${v.total} งานในช่วงนี้ · เสร็จแล้ว ${done} งาน (${pct}%)`);
 
@@ -232,6 +240,17 @@ export function showPersonDetail(nm, owners) {
   }
 
   pd.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function ownerInitials(owner) {
+  return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
+}
+
+function ownerColor(owner) {
+  const colors = ['#c9472b', '#b8893a', '#7a3a99', '#3d7a4a', '#2a5fa3'];
+  let hash = 0;
+  for (const ch of String(owner || '')) hash += ch.charCodeAt(0);
+  return colors[hash % colors.length];
 }
 
 // ── EXPORT ────────────────────────────────────────────────
