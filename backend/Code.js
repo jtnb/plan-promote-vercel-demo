@@ -37,6 +37,17 @@ const COL = {
 const VALID_STATUS = ["เสร็จแล้ว", "กำลังทำ", "รอดำเนินการ", "เกินกำหนด"];
 const APP_VERSION = "2026-04-27-xlsx-convert-v2";
 
+// Run this once manually from Apps Script editor after adding Drive scopes.
+function authorizeServices() {
+  DriveApp.getRootFolder();
+  SpreadsheetApp.openById(CONFIG.CONFIG_SHEET_ID).getName();
+  ScriptApp.getProjectTriggers();
+  UrlFetchApp.fetch("https://www.googleapis.com/discovery/v1/apis/drive/v3/rest", {
+    muteHttpExceptions: true,
+  });
+  return "authorized";
+}
+
 // ── ROUTER ────────────────────────────────────────────────
 function doGet(e) {
   const action = e.parameter.action || "";
