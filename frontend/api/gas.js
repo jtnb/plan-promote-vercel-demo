@@ -1,8 +1,6 @@
 const https = require('https');
 
-const GAS_URL =
-  process.env.GAS_URL ||
-  'https://script.google.com/macros/s/AKfycby7ujgQm2-SmnizZ-xyN8e-4YbXV3GNQcIuWiTYZa52vH0_kXdBMuMs-2S7mc0a6iuXfA/exec';
+const GAS_URL = process.env.GAS_URL;
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -20,6 +18,14 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    if (!GAS_URL) {
+      res.status(500).json({
+        ok: false,
+        error: 'Missing Vercel Environment Variable: GAS_URL',
+      });
+      return;
+    }
+
     const target = new URL(GAS_URL);
 
     if (req.method === 'GET') {

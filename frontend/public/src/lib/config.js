@@ -1,10 +1,8 @@
 const runtimeConfig = window.__PLAN_PROMOTE_CONFIG__ || {};
-const directGasUrl = 'https://script.google.com/macros/s/AKfycby7ujgQm2-SmnizZ-xyN8e-4YbXV3GNQcIuWiTYZa52vH0_kXdBMuMs-2S7mc0a6iuXfA/exec';
-const isLocal = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
 
 export const config = {
   GAS_URL: runtimeConfig.GAS_URL ||
-    (isLocal ? directGasUrl : '/api/gas'),
+    '/api/gas',
   FIREBASE: {
     apiKey: runtimeConfig.FIREBASE_API_KEY || 'AIzaSyA3i8POV_TVrD9UfRul8g5R5VJwHbZn0d0',
     authDomain: runtimeConfig.FIREBASE_AUTH_DOMAIN || 'vercel-demo-aeced.firebaseapp.com',
