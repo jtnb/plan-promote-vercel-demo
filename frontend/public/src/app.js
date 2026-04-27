@@ -28,12 +28,26 @@ import { toast } from './components/ui.js';
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   restoreTheme();
+  startLoginClock();
   showLoginScreen();
   onAuthChange(handleAuthChange);
   bindNav();
   bindGlobalEvents();
   bindPageEvents();
 });
+
+function startLoginClock() {
+  const clock = document.getElementById('login-clock');
+  if (!clock) return;
+  const render = () => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    clock.textContent = `${hh}:${mm}`;
+  };
+  render();
+  setInterval(render, 1000);
+}
 
 // ── AUTH ──────────────────────────────────────────────────
 async function handleAuthChange(firebaseUser) {
@@ -74,7 +88,7 @@ async function handleAuthChange(firebaseUser) {
 }
 
 function showLoginScreen() {
-  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-screen').style.display = 'block';
   document.getElementById('app').style.display = 'none';
 }
 
