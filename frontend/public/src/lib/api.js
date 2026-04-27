@@ -25,7 +25,7 @@ export function hasToken() {
 // ── BASE FETCH ────────────────────────────────────────────
 async function gasGet(action, params = {}) {
   assertConfig();
-  const url = new URL(GAS_URL);
+  const url = new URL(GAS_URL, window.location.origin);
   url.searchParams.set('action', action);
   url.searchParams.set('token', _token);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
