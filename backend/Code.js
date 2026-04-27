@@ -35,6 +35,7 @@ const COL = {
 };
 
 const VALID_STATUS = ["เสร็จแล้ว", "กำลังทำ", "รอดำเนินการ", "เกินกำหนด"];
+const APP_VERSION = "2026-04-27-xlsx-convert-v2";
 
 // ── ROUTER ────────────────────────────────────────────────
 function doGet(e) {
@@ -42,7 +43,14 @@ function doGet(e) {
   const token = e.parameter.token || "";
 
   // health check ไม่ต้อง auth
-  if (action === "health") return respond({ ok: true, ts: Date.now() });
+  if (action === "health") {
+    return respond({
+      ok: true,
+      ts: Date.now(),
+      version: APP_VERSION,
+      features: ["validateSheet", "xlsxAutoConvert", "gasUrlFromVercelEnv"],
+    });
+  }
 
   if (!verifyToken(token)) return respondErr("Unauthorized", 401);
 
@@ -166,56 +174,60 @@ function verifyGoogleIdToken(idToken) {
 // ── CONNECT SHEET ─────────────────────────────────────────
 // body: { name, url, sheet | sheetName, color, token }
 function connectSheet({ name, url, sheet, sheetName, color }) {
-  if (!name || !url) throw new Error("name and url required");
+  try {
+    if (!name || !url) throw new Error("name and url required");
 
-  const requestedSheetName = sheetName || sheet || "Sheet1";
-  const sourceColor = color || "#888888";
-  const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
-  const sheetId = sourceFile.id;
-  const sourceUrl = sourceFile.url;
-  const ss = SpreadsheetApp.openById(sheetId);
-  const targetSheet = ss.getSheetByName(requestedSheetName) || ss.getSheets()[0];
+    const requestedSheetName = sheetName || sheet || "Sheet1";
+    const sourceColor = color || "#888888";
+    const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
+    const sheetId = sourceFile.id;
+    const sourceUrl = sourceFile.url;
+    const ss = SpreadsheetApp.openById(sheetId);
+    const targetSheet = ss.getSheetByName(requestedSheetName) || ss.getSheets()[0];
 
-  // ตรวจสอบว่าเข้าถึงได้
-  const rowCount = Math.max(0, targetSheet.getLastRow() - 1);
+    // ตรวจสอบว่าเข้าถึงได้
+    const rowCount = Math.max(0, targetSheet.getLastRow() - 1);
 
-  // ติดตั้ง Installable onEdit trigger อัตโนมัติ
-  const triggerId = installTrigger(sheetId);
+    // ติดตั้ง Installable onEdit trigger อัตโนมัติ
+    const triggerId = installTrigger(sheetId);
 
-  // บันทึกลง Config Sheet
-  const srcId = Date.now().toString();
-  const cfg = getConfigSheet();
-  cfg.appendRow([
-    srcId,
-    name,
-    sourceUrl,
-    targetSheet.getName(),
-    sourceColor,
-    triggerId,
-    new Date().toISOString(),
-  ]);
+    // บันทึกลง Config Sheet
+    const srcId = Date.now().toString();
+    const cfg = getConfigSheet();
+    cfg.appendRow([
+      srcId,
+      name,
+      sourceUrl,
+      targetSheet.getName(),
+      sourceColor,
+      triggerId,
+      new Date().toISOString(),
+    ]);
 
-  // sync ข้อมูลเข้า Firestore ครั้งแรก
-  const tasks = readSheetTasks({
-    id: srcId,
-    name,
-    url: sourceUrl,
-    sheet: targetSheet.getName(),
-    color: sourceColor,
-  });
-  batchWriteFirestore(tasks);
+    // sync ข้อมูลเข้า Firestore ครั้งแรก
+    const tasks = readSheetTasks({
+      id: srcId,
+      name,
+      url: sourceUrl,
+      sheet: targetSheet.getName(),
+      color: sourceColor,
+    });
+    batchWriteFirestore(tasks);
 
-  return {
-    id: srcId,
-    name,
-    url: sourceUrl,
-    sheet: targetSheet.getName(),
-    color: sourceColor,
-    rows: rowCount,
-    ok: true,
-    converted: sourceFile.converted,
-    originalUrl: sourceFile.converted ? url : "",
-  };
+    return {
+      id: srcId,
+      name,
+      url: sourceUrl,
+      sheet: targetSheet.getName(),
+      color: sourceColor,
+      rows: rowCount,
+      ok: true,
+      converted: sourceFile.converted,
+      originalUrl: sourceFile.converted ? url : "",
+    };
+  } catch (ex) {
+    throw new Error("เชื่อมต่อ Google Sheet ไม่ได้: " + ex.message);
+  }
 }
 
 // ── VALIDATE SHEET ────────────────────────────────────────
