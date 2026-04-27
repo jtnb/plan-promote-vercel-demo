@@ -47,7 +47,16 @@ async function gasPost(action, body = {}) {
 }
 
 async function fetchJson(url, options) {
-  const res = await fetch(url, options);
+  let res;
+  try {
+    res = await fetch(url, options);
+  } catch (err) {
+    throw new Error(
+      err instanceof TypeError
+        ? 'เชื่อมต่อ Apps Script ไม่ได้ กรุณาเช็ค URL deploy, สิทธิ์ Web App หรือ browser block/CORS'
+        : err.message
+    );
+  }
   const text = await res.text();
   try {
     return JSON.parse(text);
@@ -81,6 +90,6 @@ export const api = {
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color) => gasPost('editSource',   { id, name, url, sheet, color }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
-  validateSheet:    (url, sheet)                => gasPost('validateSheet',    { url, sheet }),
+  validateSheet:    (url, sheet)                => gasGet('validateSheet',     { url, sheet }),
   updateStatus:     (sourceId, rowNumber, status) => gasPost('updateStatus', { sourceId, rowNumber, status }),
 };
