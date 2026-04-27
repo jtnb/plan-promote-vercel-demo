@@ -18,17 +18,72 @@
 
 <!-- ── LOGIN SCREEN ────────────────────────────── -->
 <div id="login-screen">
-  <div class="login-card">
-    <div class="login-logo">PLAN PROMOTE</div>
-    <div class="login-title">ยินดีต้อนรับ</div>
-    <div class="login-sub">
-      ระบบจัดการงาน Promote เชื่อมต่อกับ Google Sheets<br>
-      กรุณา Login ด้วย Google Account ของทีม
-    </div>
-    <button class="login-btn" id="signin-btn">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
-      Login with Google
-    </button>
+  <div class="login-shell">
+    <section class="login-visual" aria-hidden="true">
+      <div class="login-brand-lockup">
+        <div class="login-mark"></div>
+        <div>
+          <div class="login-logo">PLAN PROMOTE</div>
+          <div class="login-brand-sub">Promotion control room</div>
+        </div>
+      </div>
+      <div class="login-board">
+        <div class="login-board-head">
+          <span>Release Pipeline</span>
+          <b>LIVE</b>
+        </div>
+        <div class="login-track active">
+          <span class="login-dot"></span>
+          <div>
+            <strong>Single Launch</strong>
+            <small>Content plan synced</small>
+          </div>
+          <em>82%</em>
+        </div>
+        <div class="login-track">
+          <span class="login-dot warn"></span>
+          <div>
+            <strong>Playlist Pitch</strong>
+            <small>Waiting approval</small>
+          </div>
+          <em>46%</em>
+        </div>
+        <div class="login-track">
+          <span class="login-dot done"></span>
+          <div>
+            <strong>Social Rollout</strong>
+            <small>Ready to publish</small>
+          </div>
+          <em>100%</em>
+        </div>
+      </div>
+      <div class="login-visual-footer">
+        <span>Google Sheets</span>
+        <span>Team workspace</span>
+        <span>Realtime sync</span>
+      </div>
+    </section>
+
+    <section class="login-card">
+      <div class="login-card-top">
+        <div class="login-mark compact"></div>
+        <div class="login-status">Secure team access</div>
+      </div>
+      <div class="login-copy">
+        <div class="login-logo">PLAN PROMOTE</div>
+        <div class="login-title">ยินดีต้อนรับกลับ</div>
+        <div class="login-sub">
+          เข้าสู่ระบบเพื่อจัดการงานโปรโมตและซิงค์ข้อมูลกับ Google Sheets ของทีม
+        </div>
+      </div>
+      <button class="login-btn" id="signin-btn">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+        <span>Continue with Google</span>
+      </button>
+      <div class="login-note">
+        ใช้บัญชี Google ที่ได้รับสิทธิ์ใน workspace นี้
+      </div>
+    </section>
   </div>
 </div>
 
