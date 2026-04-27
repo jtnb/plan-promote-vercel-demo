@@ -14,8 +14,8 @@ export function renderSettings(sources) {
   if (!wrap) return;
 
   wrap.innerHTML = sources.map((s, i) => `
-    <div class="scard" style="animation:fadeUp .2s ease ${i * .05}s both">
-      <span class="scdot" style="background:${s.color}"></span>
+    <div class="scard" style="--src-color:${s.color};animation:fadeUp .2s ease ${i * .05}s both">
+      <span class="scard-disc"></span>
       <div class="scbody">
         <div class="scname">${s.name}</div>
         <div class="scurl">${s.url}</div>
@@ -88,7 +88,7 @@ export function bindAddForm() {
     if (!v.startsWith('#')) v = '#' + v;
     colorInput.value = v.toUpperCase().slice(0, 7);
     if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-      if (colorPrev) colorPrev.style.background = v;
+      if (colorPrev) colorPrev.style.setProperty('--cp', v);
     }
   });
 
@@ -159,7 +159,7 @@ function resetAddForm() {
   const savebtn = document.getElementById('savebtn');
   if (savebtn) savebtn.disabled = true;
   const cprev = document.getElementById('cprev');
-  if (cprev) cprev.style.background = '#e05555';
+  if (cprev) cprev.style.setProperty('--cp', '#e05555');
 }
 
 // ── EDIT MODAL ────────────────────────────────────────────
@@ -177,8 +177,8 @@ function openEditModal(id, sources) {
   });
   const cprev = document.getElementById('em-cprev');
   const dot = document.getElementById('em-dot');
-  if (cprev) cprev.style.background = s.color;
-  if (dot) dot.style.background = s.color;
+  if (cprev) cprev.style.setProperty('--cp', s.color);
+  if (dot) dot.style.setProperty('--em-cp', s.color);
 
   openModal('editModal');
 }
@@ -189,8 +189,8 @@ export function bindEditModal() {
     if (!v.startsWith('#')) v = '#' + v;
     this.value = v.toUpperCase().slice(0, 7);
     if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-      document.getElementById('em-cprev').style.background = v;
-      document.getElementById('em-dot').style.background = v;
+      document.getElementById('em-cprev').style.setProperty('--cp', v);
+      document.getElementById('em-dot').style.setProperty('--em-cp', v);
     }
   });
 

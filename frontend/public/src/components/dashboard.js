@@ -47,7 +47,7 @@ function renderSourceProgress(state) {
     return `
       <div class="sp-card">
         <div class="sp-head">
-          <span class="sp-dot" style="background:${s.color}"></span>
+          <span class="sp-disc" style="--src-color:${s.color}"></span>
           <span class="sp-name">${s.name}</span>
           <span class="sp-pct" style="color:${col}">${pct}%</span>
         </div>
@@ -89,7 +89,10 @@ function renderDeadlineAlerts(tasks) {
               ${t.sourceName.slice(0, 6)}
             </span>
             <span class="dl-detail">${t.detail}</span>
-            <span class="dl-owner">${t.owner}</span>
+            <span class="dl-owner-tag">
+              <span class="dl-owner-av">${ownerInitials(t.owner)}</span>
+              ${t.owner}
+            </span>
           </div>`;
       }).join('')
     : '<div style="font-size:12px;color:var(--muted);padding:8px 0">ไม่มีงานด่วน 🎉</div>';
@@ -148,4 +151,8 @@ function formatTimeAgo(isoStr) {
   const hr = Math.floor(min / 60);
   if (hr < 24)  return `${hr} ชม. ที่แล้ว`;
   return `${Math.floor(hr / 24)} วันที่แล้ว`;
+}
+
+function ownerInitials(owner) {
+  return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
 }

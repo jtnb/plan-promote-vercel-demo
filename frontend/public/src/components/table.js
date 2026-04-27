@@ -72,8 +72,8 @@ export function renderTable(tasks, sources) {
           <td class="tmut">${t.day}</td>
           <td class="tm">${t.date.slice(5)}</td>
           <td>
-            <span class="stag" style="background:${src.color}18;color:${src.color}">
-              <span style="width:5px;height:5px;border-radius:50%;background:${src.color};display:inline-block"></span>
+            <span class="stag" style="background:${src.color}18;color:${src.color};--src-color:${src.color}">
+              <span class="stag-disc"></span>
               ${src.name.length > 7 ? src.name.slice(0,7)+'…' : src.name}
             </span>
           </td>
@@ -83,7 +83,12 @@ export function renderTable(tasks, sources) {
           <td><span class="sztag">${t.size}</span></td>
           <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
           <td style="font-size:12px">${t.channel}</td>
-          <td>${t.owner}</td>
+          <td>
+            <span class="owner-cell">
+              <span class="owner-av">${ownerInitials(t.owner)}</span>
+              <span class="owner-name">${t.owner}</span>
+            </span>
+          </td>
           <td class="tm">${t.deadline.slice(5)}</td>
           <td>${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td class="tmut">${t.note}</td>
@@ -98,6 +103,10 @@ export function renderTable(tasks, sources) {
 
   // Bind dropdown events
   bindStatusDropdowns(tbody, updateStatus);
+}
+
+function ownerInitials(owner) {
+  return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
 }
 
 // ── TABLE STATS ───────────────────────────────────────────
