@@ -310,7 +310,7 @@ function bindGlobalEvents() {
   document.querySelectorAll('.mail-link').forEach(link => {
     link.addEventListener('click', event => {
       event.preventDefault();
-      window.location.href = link.href;
+      window.open(link.href, '_blank', 'noopener');
     });
   });
 
