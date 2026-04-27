@@ -1,0 +1,132 @@
+// ============================================================
+// File: frontend/src/components/ui.js
+// Shared UI utilities
+// ============================================================
+
+// ── TOAST ─────────────────────────────────────────────────
+export function toast(type, title, body) {
+  const wrap = document.getElementById('toasts');
+  if (!wrap) return;
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<div class="tt">${title}</div><div class="tb">${body}</div>`;
+  wrap.appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity .25s, transform .25s';
+    el.style.opacity    = '0';
+    el.style.transform  = 'translateX(8px)';
+    setTimeout(() => el.remove(), 250);
+  }, 3000);
+}
+
+// ── STATUS ────────────────────────────────────────────────
+export const STATUS_LIST = ['เสร็จแล้ว','กำลังทำ','รอดำเนินการ','เกินกำหนด'];
+
+export const STATUS_CFG = {
+  'เสร็จแล้ว':   { cls: 'sdone', dot: 'var(--s-done)' },
+  'กำลังทำ':     { cls: 'sprog', dot: 'var(--s-prog)' },
+  'รอดำเนินการ': { cls: 'spend', dot: 'var(--s-pend)' },
+  'เกินกำหนด':   { cls: 'slate', dot: 'var(--s-late)' },
+};
+
+export function statusBadge(status) {
+  const c = STATUS_CFG[status] || STATUS_CFG['รอดำเนินการ'];
+  return `<span class="sbtn ${c.cls}" style="pointer-events:none;font-size:11px">${status}</span>`;
+}
+
+export function statusDropdown(sourceId, rowNumber, currentStatus) {
+  const opts = STATUS_LIST.map(s => {
+    const c = STATUS_CFG[s];
+    return `<div class="dopt"
+      data-src="${sourceId}"
+      data-row="${rowNumber}"
+      data-status="${s}">
+      <span class="ddot" style="background:${c.dot}"></span>
+      ${s}
+      ${currentStatus === s ? '<span class="dchk">✓</span>' : ''}
+    </div>`;
+  }).join('');
+
+  const c = STATUS_CFG[currentStatus] || STATUS_CFG['รอดำเนินการ'];
+  return `
+    <div class="swrap">
+      <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
+        <span class="sp2"></span>
+        ${currentStatus}
+        <span class="ca">▾</span>
+      </button>
+      <div class="sdd">${opts}</div>
+    </div>`;
+}
+
+// ── BIND STATUS DROPDOWNS ─────────────────────────────────
+export function bindStatusDropdowns(container, onStatusChange) {
+  container.querySelectorAll('.sbtn[data-src]').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const dd  = btn.nextElementSibling;
+      const was = dd?.classList.contains('open');
+      document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
+      if (!was && dd) dd.classList.add('open');
+    });
+  });
+
+  container.querySelectorAll('.dopt').forEach(opt => {
+    opt.addEventListener('click', async e => {
+      e.stopPropagation();
+      document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
+      const sourceId  = opt.dataset.src;
+      const rowNumber = parseInt(opt.dataset.row);
+      const status    = opt.dataset.status;
+      await onStatusChange(sourceId, rowNumber, status);
+    });
+  });
+}
+
+// ── DATE HELPERS ──────────────────────────────────────────
+const MONTH_TH = ['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const DAY_TH   = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+
+export function formatDateHeader(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const [y, m, day] = dateStr.split('-').map(Number);
+  return `${DAY_TH[d.getDay()]} · ${day} ${MONTH_TH[m]} ${y - 2500 + 543}`;
+}
+
+export function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// ── DOM HELPERS ───────────────────────────────────────────
+export function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+export function setWidth(id, pct) {
+  const el = document.getElementById(id);
+  if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+
+// ── MODAL ─────────────────────────────────────────────────
+export function openModal(id) {
+  document.getElementById(id)?.classList.add('open');
+}
+
+export function closeModal(id) {
+  document.getElementById(id)?.classList.remove('open');
+}
+
+export function bindModalClose(ids) {
+  ids.forEach(id => {
+    document.getElementById(id)?.addEventListener('click', e => {
+      if (e.target.id === id) closeModal(id);
+    });
+  });
+}

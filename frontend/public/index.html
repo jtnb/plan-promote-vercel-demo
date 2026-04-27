@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plan Promote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+<!-- LOADING BAR -->
+<div id="bar"></div>
+
+<!-- TOASTS -->
+<div id="toasts"></div>
+
+<!-- ── LOGIN SCREEN ────────────────────────────── -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">PLAN PROMOTE</div>
+    <div class="login-title">ยินดีต้อนรับ</div>
+    <div class="login-sub">
+      ระบบจัดการงาน Promote เชื่อมต่อกับ Google Sheets<br>
+      กรุณา Login ด้วย Google Account ของทีม
+    </div>
+    <button class="login-btn" id="signin-btn">
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+      Login with Google
+    </button>
+  </div>
+</div>
+
+<!-- ── APP ────────────────────────────────────── -->
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="app-name">PLAN PROMOTE</div>
+    <nav class="nav">
+      <button class="nav-btn active" data-page="dash">Dashboard</button>
+      <button class="nav-btn" data-page="table">ตาราง</button>
+      <button class="nav-btn" data-page="report">Report</button>
+      <button class="nav-btn" data-page="settings">Settings</button>
+    </nav>
+    <div class="topbar-right">
+      <div class="sync-info">
+        <span class="live-dot"></span>
+        <span id="sync-time">–</span>
+      </div>
+      <button class="btn-sm" id="sync-btn">↻ Sync</button>
+      <img class="user-avatar" id="user-pic" src="" alt="">
+      <span class="user-name-badge" id="user-name"></span>
+      <button class="signout-btn" id="signout-btn">ออกจากระบบ</button>
+    </div>
+  </div>
+
+  <!-- ════════ DASHBOARD ════════ -->
+  <div class="page active" id="page-dash">
+    <div class="dash-scroll"><div class="dash-inner">
+      <div class="dash-greeting">สวัสดี, ทีม Plan Promote 👋</div>
+      <div class="dash-sub">สรุปภาพรวมโปรเจกต์</div>
+
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-icon">📋</div>
+          <div class="kpi-num" id="k-total" style="color:var(--text)">–</div>
+          <div class="kpi-label">งานทั้งหมด</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">✅</div>
+          <div class="kpi-num" id="k-done" style="color:var(--s-done)">–</div>
+          <div class="kpi-label">เสร็จแล้ว</div>
+          <div class="kpi-trend up" id="k-done-t"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">📊</div>
+          <div class="kpi-num" id="k-pct" style="color:var(--accent)">–</div>
+          <div class="kpi-label">% เสร็จโดยรวม</div>
+        </div>
+        <div class="kpi-card urg">
+          <div class="kpi-icon">🔥</div>
+          <div class="kpi-num" id="k-urg" style="color:var(--s-late)">–</div>
+          <div class="kpi-label">ส่งภายใน 48 ชม.</div>
+          <div class="kpi-trend warn" id="k-urg-t"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon">🎵</div>
+          <div class="kpi-num" id="k-src" style="color:var(--s-prog)">–</div>
+          <div class="kpi-label">Projects (เพลง)</div>
+        </div>
+      </div>
+
+      <div class="sec-title">ความคืบหน้าแต่ละเพลง</div>
+      <div class="sec-sub">% งานที่เสร็จแล้วในแต่ละ project</div>
+      <div class="src-prog-grid" id="spGrid"></div>
+
+      <div class="dl-section">
+        <div class="dl-head">
+          <div class="dl-title">🔔 งานที่ต้องส่งเร็วๆ นี้</div>
+          <span class="dl-badge" id="dlBadge">–</span>
+        </div>
+        <div class="dl-list" id="dlList"></div>
+      </div>
+
+      <div class="act-section">
+        <div class="act-head"><div class="sec-title" style="margin:0">Activity ล่าสุด</div></div>
+        <div class="act-list" id="actList"></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ════════ TABLE ════════ -->
+  <div class="page" id="page-table">
+    <div class="stats-bar">
+      <div class="stat"><span class="stat-num" id="stt" style="color:var(--text)">–</span><span class="stat-label">ทั้งหมด</span></div>
+      <div class="stat-sep"></div>
+      <div class="stat"><span class="stat-num" id="std" style="color:var(--s-done)">–</span><span class="stat-label">เสร็จ</span></div>
+      <div class="stat"><span class="stat-num" id="stp" style="color:var(--s-prog)">–</span><span class="stat-label">ทำอยู่</span></div>
+      <div class="stat"><span class="stat-num" id="stw" style="color:var(--s-pend)">–</span><span class="stat-label">รอ</span></div>
+      <div class="stat"><span class="stat-num" id="stl" style="color:var(--s-late)">–</span><span class="stat-label">เกิน</span></div>
+      <div class="pb">
+        <div class="pb-seg" id="pbd" style="background:var(--s-done)"></div>
+        <div class="pb-seg" id="pbp" style="background:var(--s-prog)"></div>
+        <div class="pb-seg" id="pbw" style="background:var(--s-pend)"></div>
+        <div class="pb-seg" id="pbl" style="background:var(--s-late)"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="sb">
+        <span class="si">⌕</span>
+        <input type="text" id="q" placeholder="ค้นหา...">
+      </div>
+      <div class="vsep"></div>
+      <div class="chips" id="schips"></div>
+      <div class="vsep"></div>
+      <button class="filter-toggle" id="ftoggle">
+        ⚙ ตัวกรอง <span class="active-count" id="fcount" style="display:none">0</span>
+      </button>
+      <span class="rcount" id="rc">– rows</span>
+    </div>
+
+    <!-- FILTER PANEL -->
+    <div class="filter-panel" id="fpanel">
+      <div class="fp-group">
+        <span class="fp-label">สถานะ</span>
+        <select class="fp-select" id="fp-stat">
+          <option value="">ทั้งหมด</option>
+          <option>เสร็จแล้ว</option><option>กำลังทำ</option>
+          <option>รอดำเนินการ</option><option>เกินกำหนด</option>
+        </select>
+      </div>
+      <div class="fp-group">
+        <span class="fp-label">ประเภทงาน</span>
+        <select class="fp-select" id="fp-type">
+          <option value="">ทั้งหมด</option>
+          <option>Cut</option><option>Graphic</option><option>Caption</option>
+        </select>
+      </div>
+      <div class="fp-group">
+        <span class="fp-label">ช่องทาง</span>
+        <select class="fp-select" id="fp-ch"></select>
+      </div>
+      <div class="fp-group">
+        <span class="fp-label">ผู้รับผิดชอบ</span>
+        <select class="fp-select" id="fp-own"></select>
+      </div>
+      <div class="fp-group">
+        <span class="fp-label">วันที่ (จาก)</span>
+        <input type="date" class="fp-select" id="fp-df">
+      </div>
+      <div class="fp-group">
+        <span class="fp-label">วันที่ (ถึง)</span>
+        <input type="date" class="fp-select" id="fp-dt">
+      </div>
+      <button class="fp-clear" id="fp-clear-btn">✕ ล้าง Filter</button>
+    </div>
+
+    <div class="tscroll">
+      <table>
+        <thead><tr>
+          <th style="width:36px">#</th><th>วัน</th><th>วันที่</th><th>เพลง</th>
+          <th style="width:40px">ลำดับ</th><th>เวลา</th><th>ประเภท</th><th>ไซส์</th>
+          <th>รายละเอียดงาน</th><th>ช่องทาง</th><th>ผู้รับผิดชอบ</th>
+          <th>กำหนดส่ง</th><th style="min-width:140px">สถานะ</th><th>หมายเหตุ</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════ REPORT ════════ -->
+  <div class="page" id="page-report">
+    <div class="rscroll"><div class="rinner">
+      <div class="rfilt">
+        <span class="rl">ช่วงเวลา</span>
+        <input class="rd" type="date" id="rf">
+        <span class="rsep">–</span>
+        <input class="rd" type="date" id="rt">
+        <span class="rl" style="margin-left:8px">Source</span>
+        <select class="rsel" id="rs"><option value="all">ทั้งหมด</option></select>
+        <button class="btn-sm" id="reset-rf-btn">รีเซ็ต</button>
+        <button class="exbtn" id="export-csv-btn">⬇ CSV</button>
+      </div>
+
+      <div class="rsum">
+        <div class="rscard"><div class="rsnum" id="rpt" style="color:var(--text)">–</div><div class="rslbl">งานทั้งหมด</div></div>
+        <div class="rscard"><div class="rsnum" id="rpd" style="color:var(--s-done)">–</div><div class="rslbl">เสร็จแล้ว</div></div>
+        <div class="rscard"><div class="rsnum" id="rpp" style="color:var(--s-prog)">–</div><div class="rslbl">กำลังทำ / รอ</div></div>
+        <div class="rscard"><div class="rsnum" id="rpc" style="color:var(--accent)">–</div><div class="rslbl">% เสร็จ</div></div>
+      </div>
+
+      <div class="olsec" id="olsec">
+        <div class="ollbl">⚠ Overload — ต้องการความสนใจ</div>
+        <div class="olgrid" id="olgrid"></div>
+      </div>
+
+      <div class="olbanner" id="olbanner" style="display:none">
+        <span class="olico">⚠️</span>
+        <div class="olbody">
+          <div class="oltitle">พบสัญญาณ Overload</div>
+          <div class="oldtl" id="oldtl"></div>
+          <div class="olchips" id="olchips"></div>
+        </div>
+      </div>
+
+      <div class="csec">
+        <div class="ctitle">งานต่อคน</div>
+        <div class="csub">คลิกที่ชื่อเพื่อดูรายละเอียด · เรียงจากมากไปน้อย</div>
+        <div class="leg">
+          <div class="legi"><span class="legdot" style="background:var(--s-done)"></span>เสร็จแล้ว</div>
+          <div class="legi"><span class="legdot" style="background:var(--s-prog)"></span>กำลังทำ</div>
+          <div class="legi"><span class="legdot" style="background:var(--s-pend)"></span>รอดำเนินการ</div>
+          <div class="legi"><span class="legdot" style="background:var(--s-late)"></span>เกินกำหนด</div>
+        </div>
+        <div class="bchart" id="bchart"></div>
+      </div>
+
+      <div class="pdetail" id="pdet">
+        <div class="pdhead">
+          <div class="pdav" id="pdav" style="background:var(--accent)"></div>
+          <div><div class="pdname" id="pdnm"></div><div class="pdmeta" id="pdmt"></div></div>
+          <button class="pdclose" id="close-person-btn">✕ ปิด</button>
+        </div>
+        <div class="tklist" id="pdtk"></div>
+      </div>
+    </div></div>
+  </div>
+
+  <!-- ════════ SETTINGS ════════ -->
+  <div class="page" id="page-settings">
+    <div class="sscroll"><div class="sinner">
+      <div class="stitle">Settings</div>
+      <div class="ssub">จัดการ Google Sheet ที่ใช้ดึงข้อมูล</div>
+
+      <div class="ssec">
+        <div class="seclbl">Google Sheet Sources</div>
+        <div class="scards" id="scards"></div>
+        <button class="addbtn" id="addbtn">+ เชื่อมต่อ Google Sheet ใหม่</button>
+
+        <div class="addform" id="addform">
+          <div class="fgrid">
+            <div class="field">
+              <label>ชื่อเพลง / Project</label>
+              <input type="text" id="fn" placeholder="เช่น ฮักแท้แต่เก่า">
+            </div>
+            <div class="field">
+              <label>Sheet Tab Name</label>
+              <input type="text" id="fsh" value="Sheet1">
+              <span class="fhint">ชื่อ tab ใน Google Sheet</span>
+            </div>
+          </div>
+          <div class="fgrid full">
+            <div class="field">
+              <label>Google Sheet URL</label>
+              <input type="text" id="fu" placeholder="https://docs.google.com/spreadsheets/d/...">
+            </div>
+          </div>
+          <div class="color-row">
+            <div class="fp-label" style="width:36px;flex-shrink:0">สี</div>
+            <div class="color-preview-box" id="cprev" style="background:#e05555"></div>
+            <input class="color-hex-inp" id="fcolor" type="text" value="#E05555" maxlength="7" placeholder="#000000">
+            <span class="color-hex-label">พิมพ์ hex code</span>
+          </div>
+          <div class="vrow">
+            <button class="btn" id="valbtn">ทดสอบการเชื่อมต่อ</button>
+            <div class="vmsg" id="vmsg"></div>
+          </div>
+          <div class="fact">
+            <button class="btn" id="cancel-add">ยกเลิก</button>
+            <button class="btn pri" id="savebtn" disabled>บันทึก</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ssec">
+        <div class="seclbl">Config Sheet</div>
+        <div class="cfgcard">
+          <div class="cfgico">📋</div>
+          <div style="flex:1">
+            <div class="cfgname">plan-promote-config</div>
+            <div class="cfgdesc">Settings ถูกบันทึกใน Google Sheet แยกต่างหาก</div>
+          </div>
+          <button class="btn" id="open-config-btn" style="font-size:12px">เปิด ↗</button>
+        </div>
+      </div>
+
+      <div class="ssec">
+        <div class="seclbl">Danger Zone</div>
+        <div class="dancard">
+          <div style="flex:1">
+            <div class="dantitle">ยกเลิกการเชื่อมต่อทั้งหมด</div>
+            <div class="dandesc">ลบ source ออกทั้งหมด — ข้อมูลใน Google Sheets ไม่ได้รับผลกระทบ</div>
+          </div>
+          <button class="danbtn" id="reset-all-btn">ยกเลิกทั้งหมด</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ── MODALS ── -->
+
+<!-- Delete/Disconnect Modal -->
+<div class="overlay" id="delModal">
+  <div class="modal">
+    <div class="mtitle">ยกเลิกการเชื่อมต่อ Sheet นี้?</div>
+    <div class="mbody">
+      ต้องการยกเลิกการเชื่อมต่อ <strong id="delName"></strong>?<br>
+      ข้อมูลใน Google Sheet ต้นทางจะไม่ถูกลบ และ trigger จะถูกถอดออกอัตโนมัติ
+    </div>
+    <div class="mact">
+      <button class="btn" id="cancel-del">ยกเลิก</button>
+      <button class="danbtn" id="confirm-del">ยกเลิกการเชื่อมต่อ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Source Modal -->
+<div class="overlay" id="editModal">
+  <div class="modal">
+    <div class="em-title">
+      <span class="em-dot" id="em-dot"></span>
+      แก้ไข Source
+    </div>
+    <input type="hidden" id="em-id">
+    <div class="em-grid">
+      <div class="field"><label>ชื่อเพลง / Project</label><input type="text" id="em-name"></div>
+      <div class="field"><label>Sheet Tab Name</label><input type="text" id="em-sheet"></div>
+    </div>
+    <div class="em-grid full">
+      <div class="field"><label>Google Sheet URL</label><input type="text" id="em-url"></div>
+    </div>
+    <div class="color-row" style="margin-bottom:16px">
+      <div class="fp-label" style="width:36px;flex-shrink:0">สี</div>
+      <div class="color-preview-box" id="em-cprev"></div>
+      <input class="color-hex-inp" id="em-color" type="text" maxlength="7">
+      <span class="color-hex-label">พิมพ์ hex code</span>
+    </div>
+    <div class="mact">
+      <button class="btn" id="cancel-edit">ยกเลิก</button>
+      <button class="btn pri" id="save-edit-btn">บันทึกการแก้ไข</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCRIPTS ── -->
+<script type="module" src="../src/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,239 @@
+// ============================================================
+// File: frontend/src/components/settings.js
+// ============================================================
+import { toast, openModal, closeModal } from './ui.js';
+import { connectSheet, disconnectSheet,
+         editSource, pingSource }        from '../app.js';
+
+// ── RENDER ────────────────────────────────────────────────
+export function renderSettings(sources) {
+  const wrap = document.getElementById('scards');
+  if (!wrap) return;
+
+  wrap.innerHTML = sources.map((s, i) => `
+    <div class="scard" style="animation:fadeUp .2s ease ${i*.05}s both">
+      <span class="scdot" style="background:${s.color}"></span>
+      <div class="scbody">
+        <div class="scname">${s.name}</div>
+        <div class="scurl">${s.url}</div>
+        <div class="scmeta">
+          <span class="mbadge ${s.ok !== false ? 'mok' : 'merr'}">
+            ${s.ok !== false ? '✓ เชื่อมต่อได้' : '✕ เข้าไม่ได้'}
+          </span>
+          <span class="mbadge mrows">${s.rows ?? '?'} แถว</span>
+          <span class="msheet">tab: ${s.sheet}</span>
+        </div>
+      </div>
+      <div class="scact">
+        <button class="ibtn" data-ping="${s.id}" title="ทดสอบ">↻</button>
+        <button class="ibtn" data-edit="${s.id}" title="แก้ไข" style="font-size:11px">✎</button>
+        <button class="ibtn del" data-del="${s.id}" title="ยกเลิกการเชื่อมต่อ">✕</button>
+      </div>
+    </div>`).join('');
+
+  // Bind buttons
+  wrap.querySelectorAll('[data-ping]').forEach(btn =>
+    btn.addEventListener('click', () => doPing(btn.dataset.ping))
+  );
+  wrap.querySelectorAll('[data-edit]').forEach(btn =>
+    btn.addEventListener('click', () => openEditModal(btn.dataset.edit, sources))
+  );
+  wrap.querySelectorAll('[data-del]').forEach(btn =>
+    btn.addEventListener('click', () => openDisconnectModal(btn.dataset.del, sources))
+  );
+}
+
+// ── PING ──────────────────────────────────────────────────
+async function doPing(id) {
+  toast('ok', 'กำลังทดสอบ...', '');
+  try {
+    const res = await pingSource(id);
+    toast(
+      res.ok ? 'ok' : 'err',
+      res.ok ? '✓ เชื่อมต่อได้' : '✕ เข้าไม่ได้',
+      res.ok ? `พบ ${res.rows} แถว` : 'ตรวจสอบ sharing settings'
+    );
+  } catch (err) {
+    toast('err', 'ทดสอบไม่สำเร็จ', err.message);
+  }
+}
+
+// ── ADD FORM ──────────────────────────────────────────────
+let _validating = false;
+
+export function bindAddForm() {
+  const form   = document.getElementById('addform');
+  const btn    = document.getElementById('addbtn');
+  const savBtn = document.getElementById('savebtn');
+  const valBtn = document.getElementById('valbtn');
+  const colorInput = document.getElementById('fcolor');
+  const colorPrev  = document.getElementById('cprev');
+
+  btn?.addEventListener('click', () => {
+    form?.classList.toggle('open');
+    btn.style.display = form?.classList.contains('open') ? 'none' : 'block';
+  });
+
+  document.getElementById('cancel-add')?.addEventListener('click', () => {
+    form?.classList.remove('open');
+    btn.style.display = 'block';
+    resetAddForm();
+  });
+
+  colorInput?.addEventListener('input', () => {
+    let v = colorInput.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    colorInput.value = v.toUpperCase().slice(0, 7);
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      if (colorPrev) colorPrev.style.background = v;
+    }
+  });
+
+  // Enable save button when name + url filled
+  ['fn','fu'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      const n = document.getElementById('fn')?.value.trim();
+      const u = document.getElementById('fu')?.value.trim();
+      if (savBtn) savBtn.disabled = !(n && u.includes('spreadsheets'));
+    });
+  });
+
+  valBtn?.addEventListener('click', doValidate);
+  savBtn?.addEventListener('click', doSave);
+}
+
+async function doValidate() {
+  if (_validating) return;
+  const url = document.getElementById('fu')?.value.trim();
+  if (!url) { toast('err', 'กรุณาใส่ URL', ''); return; }
+
+  const vm = document.getElementById('vmsg');
+  if (vm) { vm.className = 'vmsg chk show'; vm.innerHTML = '<span class="vspin"></span> กำลังทดสอบ...'; }
+
+  _validating = true;
+  try {
+    // ทดสอบโดย ping ผ่าน API
+    const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
+    const res   = await fetch(`${import.meta.env.VITE_GAS_URL}?action=ping&url=${encodeURIComponent(url)}&sheet=${sheet}&token=${localStorage.getItem('gas_token')}`);
+    const json  = await res.json();
+
+    if (vm) {
+      vm.className = `vmsg ${json.ok ? 'ok' : 'err'} show`;
+      vm.innerHTML = json.ok
+        ? `✓ เชื่อมต่อได้ · พบ ${json.data?.rows || '?'} แถว`
+        : '✕ เข้าไม่ได้ — ตรวจสอบ sharing settings';
+    }
+    if (json.ok) document.getElementById('savebtn').disabled = false;
+  } catch (_) {
+    if (vm) { vm.className = 'vmsg err show'; vm.innerHTML = '✕ ทดสอบไม่สำเร็จ'; }
+  } finally {
+    _validating = false;
+  }
+}
+
+async function doSave() {
+  const name  = document.getElementById('fn')?.value.trim();
+  const url   = document.getElementById('fu')?.value.trim();
+  const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
+  const color = document.getElementById('fcolor')?.value.trim() || '#888888';
+
+  try {
+    await connectSheet(name, url, sheet, color);
+    document.getElementById('addform')?.classList.remove('open');
+    document.getElementById('addbtn').style.display = 'block';
+    resetAddForm();
+    toast('ok', `เชื่อมต่อ "${name}" แล้ว`, 'ติดตั้ง trigger อัตโนมัติเรียบร้อย');
+  } catch (err) {
+    toast('err', 'เชื่อมต่อไม่สำเร็จ', err.message);
+  }
+}
+
+function resetAddForm() {
+  ['fn','fu','fcolor'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = id === 'fcolor' ? '#E05555' : '';
+  });
+  const fsh = document.getElementById('fsh');
+  if (fsh) fsh.value = 'Sheet1';
+  const vm = document.getElementById('vmsg');
+  if (vm) vm.className = 'vmsg';
+  const savebtn = document.getElementById('savebtn');
+  if (savebtn) savebtn.disabled = true;
+  const cprev = document.getElementById('cprev');
+  if (cprev) cprev.style.background = '#e05555';
+}
+
+// ── EDIT MODAL ────────────────────────────────────────────
+let _editId = null;
+
+function openEditModal(id, sources) {
+  const s = sources.find(x => x.id === id);
+  if (!s) return;
+  _editId = id;
+
+  const fields = { 'em-name': s.name, 'em-sheet': s.sheet, 'em-url': s.url, 'em-color': s.color?.toUpperCase() };
+  Object.entries(fields).forEach(([fId, val]) => {
+    const el = document.getElementById(fId);
+    if (el) el.value = val;
+  });
+  const cprev = document.getElementById('em-cprev');
+  const dot   = document.getElementById('em-dot');
+  if (cprev) cprev.style.background = s.color;
+  if (dot)   dot.style.background   = s.color;
+
+  openModal('editModal');
+}
+
+export function bindEditModal() {
+  document.getElementById('em-color')?.addEventListener('input', function() {
+    let v = this.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    this.value = v.toUpperCase().slice(0, 7);
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      document.getElementById('em-cprev').style.background = v;
+      document.getElementById('em-dot').style.background   = v;
+    }
+  });
+
+  document.getElementById('save-edit-btn')?.addEventListener('click', async () => {
+    if (!_editId) return;
+    const name  = document.getElementById('em-name')?.value.trim();
+    const sheet = document.getElementById('em-sheet')?.value.trim();
+    const url   = document.getElementById('em-url')?.value.trim();
+    const color = document.getElementById('em-color')?.value.trim();
+    try {
+      await editSource(_editId, name, url, sheet, color);
+      closeModal('editModal');
+      toast('ok', `แก้ไข "${name}" แล้ว`, '');
+    } catch (err) {
+      toast('err', 'แก้ไขไม่สำเร็จ', err.message);
+    }
+  });
+}
+
+// ── DISCONNECT MODAL ──────────────────────────────────────
+let _disconnectId = null;
+
+function openDisconnectModal(id, sources) {
+  _disconnectId = id;
+  const src = sources.find(x => x.id === id);
+  const nameEl = document.getElementById('delName');
+  if (nameEl) nameEl.textContent = src?.name || '';
+  openModal('delModal');
+}
+
+export function bindDisconnectModal() {
+  document.getElementById('confirm-del')?.addEventListener('click', async () => {
+    if (!_disconnectId) return;
+    const src = document.getElementById('delName')?.textContent;
+    try {
+      await disconnectSheet(_disconnectId);
+      closeModal('delModal');
+      toast('ok', `ยกเลิกการเชื่อมต่อ "${src}" แล้ว`, 'ข้อมูลใน Google Sheet ยังคงอยู่');
+    } catch (err) {
+      toast('err', 'ยกเลิกไม่สำเร็จ', err.message);
+    } finally {
+      _disconnectId = null;
+    }
+  });
+}
