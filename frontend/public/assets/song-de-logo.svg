@@ -1,10 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">Song De' logo mark</title>
-  <desc id="desc">A grey Song De inspired music label mark.</desc>
-  <rect width="512" height="512" rx="96" fill="#f7f7f4"/>
-  <g fill="#777">
-    <path d="M257 426c-62 0-112-43-112-98 0-35 21-66 52-83 16-9 29-21 34-38 4-12 1-25-8-35-13-16-37-20-55-10-20 11-31 31-28 53-31-11-52-38-52-69 0-6 1-12 2-18 19 26 55 29 82 13 34-20 80-10 105 23 21 28 22 64 5 95-12 22-32 36-55 47-18 9-29 25-29 43 0 25 25 45 57 45s58-20 58-45c0-15-8-30-22-39-17-11-25-30-20-49 6-21 23-34 40-47 34-27 54-70 45-113-6-31-27-57-56-73 65 6 116 55 125 116 8 56-17 108-59 140-14 11-26 21-26 36 0 12 8 22 18 30 24 18 37 42 37 69 0 55-50 98-112 98z"/>
-    <path d="M310 36c11 45 44 67 82 83 48 21 77 63 76 110 0 35-14 66-38 90 8-62-19-110-76-137-43-21-72-57-62-105 3-14 9-28 18-41z" opacity=".86"/>
-    <path d="M379 175c-29 44-51 81-36 136-26-36-14-80 12-118 19-27 29-54 19-86 22 18 30 43 5 68z" opacity=".76"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1600" role="img" aria-labelledby="title desc">
+  <title id="title">ซองเดอ - Song De'</title>
+  <desc id="desc">Grey Song De music label logo with Thai and English wordmark.</desc>
+  <rect width="1600" height="1600" fill="#f8f8f8"/>
+  <defs>
+    <linearGradient id="silver" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#9b9b9b"/>
+      <stop offset=".48" stop-color="#777"/>
+      <stop offset="1" stop-color="#5f5f5f"/>
+    </linearGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#222" flood-opacity=".18"/>
+    </filter>
+  </defs>
+
+  <g fill="url(#silver)" filter="url(#softShadow)">
+    <path d="M727 169c-42 61-53 123-35 183 26 86 111 124 199 159 88 36 164 93 192 182 30 94 3 189-63 265 21-90-2-177-68-249-50-55-118-88-186-120-72-34-133-78-157-150-27-82 2-180 118-270z"/>
+    <path d="M977 471c77 51 122 123 122 205 0 70-26 135-72 189 11-89-18-161-86-214-30-23-69-43-112-64 66 0 112-36 148-116z" opacity=".78"/>
+    <path d="M878 604c-84 82-128 164-111 251 8 42 31 73 64 103 38 34 63 78 63 130 0 96-88 174-197 174-110 0-199-78-199-174 0-62 38-118 95-149 31-17 55-41 66-75 11-36 2-73-24-101-39-42-110-38-149 9-25 30-31 65-19 101-52-25-87-78-87-138 0-38 14-75 38-104 12 39 45 68 87 75 42 7 81-7 110-39 44-49 116-69 181-46 32 11 59 30 82 57z"/>
+    <path d="M433 467c26 45 71 58 120 59 58 2 102 26 129 68-34-15-72-10-104 15-37 29-76 43-119 33-47-11-83-50-90-97-5-33 4-60 24-86 6 4 19 8 40 8z"/>
+    <path d="M737 917c-61 21-101 73-101 131 0 58 45 105 101 105 57 0 102-47 102-105 0-51-34-95-86-122-6-3-11-6-16-9z" fill="#f8f8f8" filter="none"/>
+  </g>
+
+  <g fill="#696969" filter="url(#softShadow)" font-family="Sarabun, Th Sarabun New, Arial, sans-serif" font-weight="700">
+    <text x="800" y="1212" text-anchor="middle" font-size="142" letter-spacing="42">ซ อ ง เ ด อ</text>
+  </g>
+
+  <g fill="#707070" filter="url(#softShadow)" font-family="Arial, Helvetica, sans-serif" font-weight="700">
+    <rect x="250" y="1296" width="330" height="24" rx="3"/>
+    <rect x="1020" y="1296" width="330" height="24" rx="3"/>
+    <text x="800" y="1342" text-anchor="middle" font-size="92">Song De'</text>
   </g>
 </svg>
