@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./style.css">
 </head>
-<body>
+<body data-theme="light">
 
 <!-- LOADING BAR -->
 <div id="bar"></div>
@@ -37,79 +37,115 @@
 
   <!-- TOPBAR -->
   <div class="topbar">
-    <div class="app-name">PLAN PROMOTE</div>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-text">
+        <div class="brand-name">PLAN PROMOTE</div>
+        <div class="brand-tag">จัดตารางโปรโมตเพลง</div>
+      </div>
+    </div>
+    <button class="label-switcher" id="workspace-btn" type="button" title="เปลี่ยน workspace ค่ายเพลง">
+      <span class="label-cover">RV</span>
+      <span class="label-meta">
+        <span class="label-title">Riverside Records</span>
+        <span class="label-sub">Workspace · <span id="workspace-count">0</span> โปรเจกต์</span>
+      </span>
+      <span class="label-caret">▾</span>
+    </button>
     <nav class="nav">
-      <button class="nav-btn active" data-page="dash">Dashboard</button>
-      <button class="nav-btn" data-page="table">ตาราง</button>
-      <button class="nav-btn" data-page="report">Report</button>
-      <button class="nav-btn" data-page="settings">Settings</button>
+      <button class="nav-btn active" data-page="dash">แดชบอร์ด</button>
+      <button class="nav-btn" data-page="table">ตารางงาน</button>
+      <button class="nav-btn" data-page="report">รายงาน</button>
+      <button class="nav-btn" data-page="settings">ตั้งค่า</button>
     </nav>
     <div class="topbar-right">
       <div class="sync-info">
         <span class="live-dot"></span>
-        <span id="sync-time">–</span>
+        <span>ซิงค์แล้ว</span> · <span id="sync-time">–</span>
       </div>
-      <button class="btn-sm" id="sync-btn">↻ Sync</button>
-      <img class="user-avatar" id="user-pic" src="" alt="">
-      <span class="user-name-badge" id="user-name"></span>
+      <button class="btn-sm" id="sync-btn">↻ <span>ซิงค์</span></button>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="สลับธีม"><span id="themeIcon">☾</span></button>
+      <div class="user-chip">
+        <img class="user-avatar" id="user-pic" src="" alt="">
+        <span class="user-name-badge" id="user-name"></span>
+      </div>
       <button class="signout-btn" id="signout-btn">ออกจากระบบ</button>
     </div>
   </div>
 
   <!-- ════════ DASHBOARD ════════ -->
   <div class="page active" id="page-dash">
-    <div class="dash-scroll"><div class="dash-inner">
-      <div class="dash-eyebrow">Music Label Command Center</div>
-      <div class="dash-greeting">สวัสดี, ทีม Plan Promote</div>
-      <div class="dash-sub"><b>สรุปภาพรวมโปรเจกต์</b><span class="dash-sub-dot"></span><span>ตารางงานโปรโมตเพลงแบบ realtime</span></div>
+    <div class="dash-scroll">
+      <div class="dash-hero">
+        <div class="dash-inner">
+          <div class="dash-eyebrow">สัปดาห์ปล่อยเพลง · 24 — 30 เม.ย. 2026</div>
+          <div class="dash-greeting">สวัสดี, <span id="dash-user" style="color:var(--accent)">ทีม Plan Promote</span> — ทีมโปรโมต</div>
+          <div class="dash-sub">
+            <span>ซิงค์ล่าสุด</span> <b id="dashSync">–</b>
+            <span class="dash-sub-dot"></span>
+            <b id="dash-project-count">0</b> <span>โปรเจกต์ที่ทำอยู่</span>
+            <span class="dash-sub-dot"></span>
+            <b id="dash-team-count">0</b> <span>สมาชิกทีม</span>
+          </div>
 
       <div class="kpi-row">
         <div class="kpi-card">
-          <div class="kpi-icon">📋</div>
+          <div class="kpi-eyebrow"><span class="dot"></span><span>งานทั้งหมด</span></div>
           <div class="kpi-num" id="k-total" style="color:var(--text)">–</div>
-          <div class="kpi-label">งานทั้งหมด</div>
+          <div class="kpi-label">จากทุก release</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon">✅</div>
+          <div class="kpi-eyebrow" style="color:var(--s-done)"><span class="dot"></span><span>เสร็จแล้ว</span></div>
           <div class="kpi-num" id="k-done" style="color:var(--s-done)">–</div>
-          <div class="kpi-label">เสร็จแล้ว</div>
-          <div class="kpi-trend up" id="k-done-t"></div>
+          <div class="kpi-label" id="k-done-t"></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon">📊</div>
+          <div class="kpi-eyebrow" style="color:var(--accent)"><span class="dot"></span><span>ความคืบหน้ารวม</span></div>
           <div class="kpi-num" id="k-pct" style="color:var(--accent)">–</div>
-          <div class="kpi-label">% เสร็จโดยรวม</div>
+          <div class="kpi-label">ตามแผน release</div>
         </div>
         <div class="kpi-card urg">
-          <div class="kpi-icon">🔥</div>
+          <div class="kpi-eyebrow" style="color:var(--s-late)"><span class="dot"></span><span>ส่งภายใน 48 ชม.</span></div>
           <div class="kpi-num" id="k-urg" style="color:var(--s-late)">–</div>
-          <div class="kpi-label">ส่งภายใน 48 ชม.</div>
-          <div class="kpi-trend warn" id="k-urg-t"></div>
+          <div class="kpi-label" id="k-urg-t"></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-icon">🎵</div>
+          <div class="kpi-eyebrow" style="color:var(--s-prog)"><span class="dot"></span><span>Releases</span></div>
           <div class="kpi-num" id="k-src" style="color:var(--s-prog)">–</div>
-          <div class="kpi-label">Projects (เพลง)</div>
+          <div class="kpi-label">เพลงที่กำลังโปรโมต</div>
         </div>
       </div>
-
-      <div class="sec-title">ความคืบหน้าแต่ละเพลง</div>
-      <div class="sec-sub">% งานที่เสร็จแล้วในแต่ละ project</div>
-      <div class="src-prog-grid" id="spGrid"></div>
-
-      <div class="dl-section">
-        <div class="dl-head">
-          <div class="dl-title">🔔 งานที่ต้องส่งเร็วๆ นี้</div>
-          <span class="dl-badge" id="dlBadge">–</span>
         </div>
-        <div class="dl-list" id="dlList"></div>
       </div>
+      <div class="dash-body">
+        <div class="dash-inner">
+          <div class="dash-grid">
+            <div>
+              <div class="sec-block">
+                <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span><span class="sec-num">LIVE</span></div>
+                <div class="sec-sub">% งานโปรโมตที่เสร็จในแต่ละเพลง</div>
+                <div class="src-prog-grid" id="spGrid"></div>
+              </div>
 
-      <div class="act-section">
-        <div class="act-head"><div class="sec-title" style="margin:0">Activity ล่าสุด</div></div>
-        <div class="act-list" id="actList"></div>
+              <div class="dl-section">
+                <div class="dl-head">
+                  <div class="dl-title"><span class="dl-flame">!</span><span>งานที่ต้องส่งเร็วๆ นี้</span></div>
+                  <span class="dl-badge" id="dlBadge">–</span>
+                </div>
+                <div class="dl-list" id="dlList"></div>
+              </div>
+            </div>
+            <div>
+              <div class="act-section">
+                <div class="sec-title" style="margin-bottom:4px"><span>Activity ล่าสุด</span><span class="sec-num">LIVE</span></div>
+                <div class="sec-sub">การเปลี่ยนสถานะจากทีม</div>
+                <div class="act-list" id="actList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-    </div></div>
+    </div>
   </div>
 
   <!-- ════════ TABLE ════════ -->
@@ -195,6 +231,16 @@
   <!-- ════════ REPORT ════════ -->
   <div class="page" id="page-report">
     <div class="rscroll"><div class="rinner">
+      <div class="r-hero">
+        <div>
+          <div class="dash-eyebrow">รายงาน performance</div>
+          <div class="r-hero-title">ภาระงานทีม &amp; การส่งงาน</div>
+          <div class="r-hero-sub">มุมมองรอบด้านของแคมเปญ ยอดผลิต และจุดติดขัด</div>
+        </div>
+        <div class="r-hero-meta">
+          <button class="exbtn" id="export-pdf-btn">⬇ PDF</button>
+        </div>
+      </div>
       <div class="rfilt">
         <span class="rl">ช่วงเวลา</span>
         <input class="rd" type="date" id="rf">

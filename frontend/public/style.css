@@ -417,6 +417,22 @@ td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
   --s-late:#e85a45; --s-late-bg:#2d1714; --s-late-bd:#633029;
 }}
 body{font-family:'Sarabun','IBM Plex Sans Thai','IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+body[data-theme="light"]{
+  --bg:#fafaf7; --surface:#ffffff; --surface2:#f4f3ee; --surface3:#ebeae3;
+  --border:#e4e2d9; --border2:#cfccc0;
+  --text:#1a1a17; --text2:#4a4a44; --muted:#8a877d;
+  --accent:#c9472b; --accent2:#1a1a17; --gold:#b8893a;
+}
+body[data-theme="dark"]{
+  --bg:#161513; --surface:#1f1e1b; --surface2:#262521; --surface3:#2e2d29;
+  --border:#34332e; --border2:#4a4943;
+  --text:#f0eee6; --text2:#c0bdb1; --muted:#7a7770;
+  --accent:#e85a3e; --accent2:#f0eee6; --gold:#d4a050;
+  --s-done:#5fb070; --s-done-bg:#16261a; --s-done-bd:#2a4a30;
+  --s-prog:#5b9be8; --s-prog-bg:#162236; --s-prog-bd:#2a4070;
+  --s-pend:#e8b840; --s-pend-bg:#2a2010; --s-pend-bd:#5a4818;
+  --s-late:#e85a45; --s-late-bg:#2d1714; --s-late-bd:#633029;
+}
 @keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
 
 #login-screen{background:var(--bg);}
@@ -426,6 +442,38 @@ body{font-family:'Sarabun','IBM Plex Sans Thai','IBM Plex Sans',system-ui,sans-s
 .login-btn:hover{background:var(--surface3);border-color:var(--accent);}
 
 .topbar{height:56px;padding:0 24px;gap:24px;}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.brand-mark{
+  width:30px;height:30px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%, var(--text) 0 8%, var(--accent) 8% 14%, var(--text) 14% 22%, var(--surface3) 22% 100%);
+  position:relative;border:1px solid var(--border2);animation:spin 8s linear infinite;
+}
+.brand-mark::after{content:'';position:absolute;inset:11px;border-radius:50%;background:var(--accent);border:1px solid var(--border2);}
+.brand-text{display:flex;flex-direction:column;line-height:1;}
+.brand-name{font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--text);}
+.brand-tag{font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:9px;font-weight:500;letter-spacing:.16em;color:var(--muted);margin-top:3px;text-transform:uppercase;}
+.label-switcher{
+  display:flex;align-items:center;gap:8px;padding:5px 10px 5px 6px;
+  background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);
+  cursor:pointer;transition:border-color .15s;font-family:inherit;
+}
+.label-switcher:hover{border-color:var(--border2);}
+.label-cover{
+  width:22px;height:22px;border-radius:3px;background:linear-gradient(135deg,var(--accent),#7a2818);
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:10px;font-weight:700;flex-shrink:0;
+}
+.label-meta{display:flex;flex-direction:column;line-height:1.1;text-align:left;}
+.label-title{font-size:12px;font-weight:700;}
+.label-sub{font-size:10px;color:var(--muted);font-family:'JetBrains Mono','IBM Plex Mono',monospace;margin-top:2px;}
+.label-caret{font-size:9px;color:var(--muted);margin-left:4px;}
+.theme-toggle{
+  font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:11px;padding:6px 9px;border-radius:5px;
+  border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;
+  transition:all .15s;display:flex;align-items:center;gap:5px;
+}
+.theme-toggle:hover{background:var(--surface3);color:var(--text);border-color:var(--border2);}
+.user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;background:var(--surface2);border:1px solid var(--border);border-radius:18px;}
 .app-name{
   position:relative;display:flex;align-items:center;gap:10px;margin-right:0;
   font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.14em;
@@ -458,6 +506,23 @@ body{font-family:'Sarabun','IBM Plex Sans Thai','IBM Plex Sans',system-ui,sans-s
 
 .dash-scroll{padding:0;}
 .dash-scroll>.dash-inner{max-width:1200px;padding:32px;margin:0 auto;}
+.dash-hero{
+  background:var(--surface);border-bottom:1px solid var(--border);padding:32px 32px 28px;
+  position:relative;overflow:hidden;
+}
+.dash-hero::before{
+  content:'';position:absolute;right:-80px;top:-80px;width:280px;height:280px;border-radius:50%;
+  background:radial-gradient(circle,var(--accent) 0%,transparent 60%);opacity:.06;pointer-events:none;
+}
+.dash-hero .dash-inner{max-width:1200px;margin:0 auto;padding:0;}
+.dash-body{padding:28px 32px;}
+.dash-body .dash-inner{max-width:1200px;margin:0 auto;}
+.dash-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:24px;}
+.sec-block{margin-bottom:28px;}
+.sec-num{
+  font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:10px;color:var(--muted);font-weight:600;
+  background:var(--surface2);padding:1px 6px;border-radius:3px;
+}
 .dash-eyebrow{
   font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:10px;font-weight:700;
   letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px;
@@ -550,6 +615,17 @@ tr.ghd td{font-family:'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:
 
 .rscroll{padding:24px;}
 .rinner{max-width:1100px;}
+.r-hero{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px 24px;
+  margin-bottom:20px;display:flex;align-items:center;gap:24px;position:relative;overflow:hidden;
+}
+.r-hero::before{
+  content:'';position:absolute;right:-40px;top:-40px;width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,var(--gold) 0%,transparent 60%);opacity:.05;
+}
+.r-hero-title{font-size:20px;font-weight:700;letter-spacing:0;margin-bottom:4px;}
+.r-hero-sub{font-size:12px;color:var(--muted);}
+.r-hero-meta{margin-left:auto;display:flex;gap:8px;}
 .rfilt{padding:14px 18px;}
 .rd,.rsel,.field input,.fp-select,.color-hex-inp{background:var(--bg);border-color:var(--border);color:var(--text);font-family:inherit;}
 .rd:focus,.rsel:focus,.field input:focus,.fp-select:focus,.color-hex-inp:focus{border-color:var(--accent);}

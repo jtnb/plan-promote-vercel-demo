@@ -27,6 +27,7 @@ import { toast } from './components/ui.js';
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  restoreTheme();
   onAuthChange(handleAuthChange);
   bindNav();
   bindGlobalEvents();
@@ -76,6 +77,8 @@ function showApp() {
   const name = document.getElementById('user-name');
   if (pic && state.user?.picture) pic.src = state.user.picture;
   if (name) name.textContent = state.user?.name || '';
+  const dashUser = document.getElementById('dash-user');
+  if (dashUser) dashUser.textContent = state.user?.name || 'ทีม Plan Promote';
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
@@ -179,6 +182,7 @@ function bindNav() {
 
   document.addEventListener('filter:src', event => {
     state.filters.src = event.detail || 'all';
+    updateFilterCount();
     renderCurrentPage();
   });
 }
@@ -270,12 +274,22 @@ function setLoading(on) {
 
 function updateSyncBadge() {
   const el = document.getElementById('sync-time');
-  if (el) el.textContent = 'just now';
+  if (el) el.textContent = 'เมื่อกี้';
+  const dashSync = document.getElementById('dashSync');
+  if (dashSync) dashSync.textContent = new Date().toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 function bindGlobalEvents() {
   // Sync button
   document.getElementById('sync-btn')?.addEventListener('click', syncAll);
+
+  document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
+  document.getElementById('workspace-btn')?.addEventListener('click', () => {
+    toast('ok', 'Workspace', 'Riverside Records');
+  });
 
   // Sign in button
   document.getElementById('signin-btn')?.addEventListener('click', async () => {
@@ -288,10 +302,50 @@ function bindGlobalEvents() {
     await signOutUser();
   });
 
+  document.getElementById('open-config-btn')?.addEventListener('click', () => {
+    toast('ok', 'Config Sheet', 'เปิดจาก Google Apps Script workspace หรือเพิ่ม URL config ในรอบถัดไป');
+  });
+
+  document.getElementById('reset-all-btn')?.addEventListener('click', async () => {
+    if (!state.sources.length) return;
+    const ok = window.confirm('ยกเลิกการเชื่อมต่อทุก Google Sheet source? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
+    if (!ok) return;
+    setLoading(true);
+    try {
+      for (const source of [...state.sources]) {
+        await api.disconnectSheet(source.id);
+      }
+      state.sources = [];
+      state.tasks = [];
+      buildSourceChips(state.sources);
+      renderCurrentPage();
+      toast('ok', 'ยกเลิกทั้งหมดแล้ว', 'ข้อมูลใน Google Sheets ยังคงอยู่');
+    } catch (err) {
+      toast('err', 'ยกเลิกทั้งหมดไม่สำเร็จ', err.message);
+    } finally {
+      setLoading(false);
+    }
+  });
+
   // Close dropdowns on outside click
   document.addEventListener('click', () => {
     document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
   });
+}
+
+function restoreTheme() {
+  const saved = localStorage.getItem('pp_theme') || 'light';
+  document.body.dataset.theme = saved;
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = saved === 'dark' ? '☀' : '☾';
+}
+
+function toggleTheme() {
+  const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.body.dataset.theme = next;
+  localStorage.setItem('pp_theme', next);
+  const icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = next === 'dark' ? '☀' : '☾';
 }
 
 // Expose ให้ HTML inline handlers ใช้
@@ -328,15 +382,24 @@ function bindPageEvents() {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     const q = document.getElementById('q'); if (q) q.value = '';
+    updateFilterCount();
     renderCurrentPage();
   });
 
   // Filter inputs
   const filterMap = { 'fp-stat': 'status', 'fp-type': 'type', 'fp-ch': 'channel', 'fp-own': 'owner', 'fp-df': 'dateFrom', 'fp-dt': 'dateTo' };
   Object.entries(filterMap).forEach(([elId, key]) => {
-    document.getElementById(elId)?.addEventListener('change', e => { state.filters[key] = e.target.value; renderCurrentPage(); });
+    document.getElementById(elId)?.addEventListener('change', e => {
+      state.filters[key] = e.target.value;
+      updateFilterCount();
+      renderCurrentPage();
+    });
   });
-  document.getElementById('q')?.addEventListener('input', e => { state.filters.q = e.target.value; renderCurrentPage(); });
+  document.getElementById('q')?.addEventListener('input', e => {
+    state.filters.q = e.target.value;
+    updateFilterCount();
+    renderCurrentPage();
+  });
 
   // Report filters
   ['rf', 'rt', 'rs'].forEach(id => {
@@ -355,6 +418,9 @@ function bindPageEvents() {
   document.getElementById('export-csv-btn')?.addEventListener('click', () => {
     import('./components/report.js').then(m => m.exportCSV(getReportTasksFromDom()));
   });
+  document.getElementById('export-pdf-btn')?.addEventListener('click', () => {
+    toast('ok', 'Export PDF', 'ฟีเจอร์ PDF export จะพร้อมใช้งานในขั้นถัดไป');
+  });
 
   // Person detail close
   document.getElementById('close-person-btn')?.addEventListener('click', () => {
@@ -372,6 +438,26 @@ function bindPageEvents() {
   ['delModal', 'editModal'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
   });
+}
+
+function updateFilterCount() {
+  const values = [
+    state.filters.status,
+    state.filters.type,
+    state.filters.channel,
+    state.filters.owner,
+    state.filters.dateFrom,
+    state.filters.dateTo,
+    state.filters.q,
+    state.filters.src !== 'all' ? state.filters.src : '',
+  ].filter(Boolean);
+  const count = document.getElementById('fcount');
+  const toggle = document.getElementById('ftoggle');
+  if (count) {
+    count.style.display = values.length ? 'inline-block' : 'none';
+    count.textContent = values.length;
+  }
+  toggle?.classList.toggle('active', values.length > 0 || document.getElementById('fpanel')?.classList.contains('open'));
 }
 
 function getReportTasksFromDom() {

@@ -5,9 +5,23 @@ import { setText, todayStr, addDays, formatDateHeader } from './ui.js';
 
 export function renderDash(state, stats) {
   renderKPIs(state, stats);
+  renderHeroMeta(state);
   renderSourceProgress(state);
   renderDeadlineAlerts(state.tasks);
   renderActivityLog(state.tasks);
+}
+
+function renderHeroMeta(state) {
+  setText('workspace-count', state.sources.length);
+  setText('dash-project-count', state.sources.length);
+  setText('dash-team-count', new Set(state.tasks.map(t => t.owner).filter(Boolean)).size);
+  const dashSync = document.getElementById('dashSync');
+  if (dashSync && state.lastSync) {
+    dashSync.textContent = state.lastSync.toLocaleTimeString('th-TH', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
 }
 
 // ── KPI CARDS ─────────────────────────────────────────────
@@ -25,7 +39,7 @@ function renderKPIs(state, stats) {
   setText('k-pct',   pct + '%');
   setText('k-urg',   urgent.length);
   setText('k-src',   state.sources.length);
-  setText('k-done-t', `↑ ${stats.done} จาก ${stats.total}`);
+  setText('k-done-t', `${stats.done} จาก ${stats.total}`);
   setText('k-urg-t',  urgent.length > 0 ? '⚠ ต้องการความสนใจ' : '');
 }
 
