@@ -170,7 +170,9 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
 
   const requestedSheetName = sheetName || sheet || "Sheet1";
   const sourceColor = color || "#888888";
-  const sheetId = extractSheetId(url);
+  const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
+  const sheetId = sourceFile.id;
+  const sourceUrl = sourceFile.url;
   const ss = SpreadsheetApp.openById(sheetId);
   const targetSheet = ss.getSheetByName(requestedSheetName) || ss.getSheets()[0];
 
@@ -186,7 +188,7 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
   cfg.appendRow([
     srcId,
     name,
-    url,
+    sourceUrl,
     targetSheet.getName(),
     sourceColor,
     triggerId,
@@ -197,7 +199,7 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
   const tasks = readSheetTasks({
     id: srcId,
     name,
-    url,
+    url: sourceUrl,
     sheet: targetSheet.getName(),
     color: sourceColor,
   });
@@ -206,11 +208,13 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
   return {
     id: srcId,
     name,
-    url,
+    url: sourceUrl,
     sheet: targetSheet.getName(),
     color: sourceColor,
     rows: rowCount,
     ok: true,
+    converted: sourceFile.converted,
+    originalUrl: sourceFile.converted ? url : "",
   };
 }
 
@@ -220,7 +224,8 @@ function validateSheet({ url, sheet, sheetName }) {
   try {
     if (!url) throw new Error("Google Sheet URL required");
 
-    const sheetId = extractSheetId(url);
+    const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
+    const sheetId = sourceFile.id;
     const ss = SpreadsheetApp.openById(sheetId);
     const requestedSheetName = sheetName || sheet || "Sheet1";
     const targetSheet = ss.getSheetByName(requestedSheetName);
@@ -231,6 +236,9 @@ function validateSheet({ url, sheet, sheetName }) {
       ok: true,
       rows,
       sheet: targetSheet.getName(),
+      url: sourceFile.url,
+      converted: sourceFile.converted,
+      originalUrl: sourceFile.converted ? url : "",
     };
   } catch (ex) {
     return {
@@ -240,6 +248,77 @@ function validateSheet({ url, sheet, sheetName }) {
       error: "เข้า Google Sheet ไม่ได้: " + ex.message,
     };
   }
+}
+
+function ensureGoogleSpreadsheet(fileId) {
+  const file = DriveApp.getFileById(fileId);
+  const mime = file.getMimeType();
+  if (mime === MimeType.GOOGLE_SHEETS) {
+    return {
+      id: fileId,
+      url: file.getUrl(),
+      converted: false,
+    };
+  }
+
+  if (!isExcelMimeType(mime)) {
+    throw new Error(
+      "ไฟล์นี้ไม่ใช่ Google Sheets หรือ Excel ที่แปลงได้ (" + mime + ")",
+    );
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const cacheKey = "convertedSheet:" + fileId;
+  const cachedId = props.getProperty(cacheKey);
+  if (cachedId) {
+    try {
+      const cachedFile = DriveApp.getFileById(cachedId);
+      if (cachedFile.getMimeType() === MimeType.GOOGLE_SHEETS) {
+        return {
+          id: cachedId,
+          url: cachedFile.getUrl(),
+          converted: true,
+        };
+      }
+    } catch (_) {
+      props.deleteProperty(cacheKey);
+    }
+  }
+
+  if (typeof Drive === "undefined" || !Drive.Files || !Drive.Files.create) {
+    throw new Error(
+      "ต้องเปิดใช้ Advanced Google Service: Drive API ก่อน จึงจะแปลงไฟล์ Excel เป็น Google Sheets อัตโนมัติได้",
+    );
+  }
+
+  const convertedName = file.getName().replace(/\.(xlsx|xls|xlsm)$/i, "") + " (Google Sheets)";
+  const resource = {
+    name: convertedName,
+    mimeType: MimeType.GOOGLE_SHEETS,
+  };
+
+  const parents = file.getParents();
+  if (parents.hasNext()) resource.parents = [parents.next().getId()];
+
+  const converted = Drive.Files.create(resource, file.getBlob(), {
+    fields: "id,name,mimeType,webViewLink",
+    supportsAllDrives: true,
+  });
+
+  props.setProperty(cacheKey, converted.id);
+  return {
+    id: converted.id,
+    url: converted.webViewLink || DriveApp.getFileById(converted.id).getUrl(),
+    converted: true,
+  };
+}
+
+function isExcelMimeType(mime) {
+  return [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-excel",
+    "application/vnd.ms-excel.sheet.macroEnabled.12",
+  ].includes(mime);
 }
 
 // ── INSTALL TRIGGER ───────────────────────────────────────

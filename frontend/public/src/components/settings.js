@@ -118,10 +118,16 @@ async function doValidate() {
     const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
     const data = await api.validateSheet(url, sheet);
     if (data?.ok === false) throw new Error(data.error || 'เข้า Google Sheet ไม่ได้');
+    if (data?.url) {
+      const urlInput = document.getElementById('fu');
+      if (urlInput) urlInput.value = data.url;
+    }
 
     if (vm) {
       vm.className = 'vmsg ok show';
-      vm.innerHTML = `✓ เชื่อมต่อได้ · พบ ${data?.rows || '?'} แถว`;
+      vm.innerHTML = data?.converted
+        ? `✓ แปลงเป็น Google Sheets แล้ว · พบ ${data?.rows || '?'} แถว`
+        : `✓ เชื่อมต่อได้ · พบ ${data?.rows || '?'} แถว`;
     }
     document.getElementById('savebtn').disabled = false;
   } catch (err) {
