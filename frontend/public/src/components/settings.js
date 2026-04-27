@@ -2,6 +2,7 @@
 // File: frontend/src/components/settings.js
 // ============================================================
 import { toast, openModal, closeModal } from './ui.js';
+import { api } from '../lib/api.js';
 import {
   connectSheet, disconnectSheet,
   editSource, pingSource
@@ -10,7 +11,7 @@ import {
 // ── RENDER ────────────────────────────────────────────────
 export function renderSettings(sources) {
   const wrap = document.getElementById('scards');
-  if (!wrap) return;๓
+  if (!wrap) return;
 
   wrap.innerHTML = sources.map((s, i) => `
     <div class="scard" style="animation:fadeUp .2s ease ${i * .05}s both">
@@ -114,22 +115,16 @@ async function doValidate() {
 
   _validating = true;
   try {
-    // ทดสอบโดย ping ผ่าน API
     const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
-
-    import { config } from '../lib/config.js';
-    const res = await fetch(`${config.GAS_URL}?action=ping&url=${encodeURIComponent(url)}&sheet=${sheet}&token=${localStorage.getItem('gas_token')}`);
-    const json = await res.json();
+    const data = await api.validateSheet(url, sheet);
 
     if (vm) {
-      vm.className = `vmsg ${json.ok ? 'ok' : 'err'} show`;
-      vm.innerHTML = json.ok
-        ? `✓ เชื่อมต่อได้ · พบ ${json.data?.rows || '?'} แถว`
-        : '✕ เข้าไม่ได้ — ตรวจสอบ sharing settings';
+      vm.className = 'vmsg ok show';
+      vm.innerHTML = `✓ เชื่อมต่อได้ · พบ ${data?.rows || '?'} แถว`;
     }
-    if (json.ok) document.getElementById('savebtn').disabled = false;
-  } catch (_) {
-    if (vm) { vm.className = 'vmsg err show'; vm.innerHTML = '✕ ทดสอบไม่สำเร็จ'; }
+    document.getElementById('savebtn').disabled = false;
+  } catch (err) {
+    if (vm) { vm.className = 'vmsg err show'; vm.innerHTML = `✕ ${err.message || 'ทดสอบไม่สำเร็จ'}`; }
   } finally {
     _validating = false;
   }

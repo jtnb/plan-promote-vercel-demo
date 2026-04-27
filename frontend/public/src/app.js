@@ -2,20 +2,28 @@
 // File: frontend/src/app.js
 // Entry point — bootstrap auth, realtime, routing
 // ============================================================
-import { signInWithGoogle, signOutUser,
-         onAuthChange, listenTasks }       from './lib/firebase.js';
-import { api, exchangeToken, clearToken,
-         hasToken }                         from './lib/api.js';
-import { state, getFilteredTasks,
-         getStats,
-         applyTaskUpdate, rollbackTaskUpdate,
-         applyFirestoreChange }             from './lib/store.js';
-import { renderDash }                       from './components/dashboard.js';
-import { renderTable, buildSourceChips,
-         initFilterOptions }                from './components/table.js';
-import { renderReport, initReportFilter }   from './components/report.js';
-import { renderSettings }                   from './components/settings.js';
-import { toast }                            from './components/ui.js';
+import {
+  signInWithGoogle, signOutUser,
+  onAuthChange, listenTasks
+} from './lib/firebase.js';
+import {
+  api, exchangeToken, clearToken,
+  hasToken
+} from './lib/api.js';
+import {
+  state, getFilteredTasks,
+  getStats, getReportTasks as selectReportTasks,
+  applyTaskUpdate, rollbackTaskUpdate,
+  applyFirestoreChange
+} from './lib/store.js';
+import { renderDash } from './components/dashboard.js';
+import {
+  renderTable, buildSourceChips,
+  initFilterOptions
+} from './components/table.js';
+import { renderReport, initReportFilter } from './components/report.js';
+import { renderSettings } from './components/settings.js';
+import { toast } from './components/ui.js';
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
@@ -31,9 +39,9 @@ async function handleAuthChange(firebaseUser) {
     try {
       // แลก Firebase ID Token เป็น GAS session token
       const idToken = await firebaseUser.getIdToken();
-      const info    = await exchangeToken(idToken);
+      const info = await exchangeToken(idToken);
 
-      state.user  = { email: info.email, name: info.name, picture: info.picture };
+      state.user = { email: info.email, name: info.name, picture: info.picture };
       state.authed = true;
 
       showApp();
@@ -42,12 +50,13 @@ async function handleAuthChange(firebaseUser) {
 
     } catch (err) {
       // email ไม่ได้รับอนุญาต
-      toast('err', 'ไม่มีสิทธิ์เข้าใช้งาน', err.message);
+      const title = hasToken() ? 'ไม่มีสิทธิ์เข้าใช้งาน' : 'Login ไม่สำเร็จ';
+      toast('err', title, err.message);
       await signOutUser();
     }
   } else {
     state.authed = false;
-    state.user   = null;
+    state.user = null;
     clearToken();
     showLoginScreen();
   }
@@ -55,15 +64,15 @@ async function handleAuthChange(firebaseUser) {
 
 function showLoginScreen() {
   document.getElementById('login-screen').style.display = 'flex';
-  document.getElementById('app').style.display          = 'none';
+  document.getElementById('app').style.display = 'none';
 }
 
 function showApp() {
   document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('app').style.display          = 'block';
+  document.getElementById('app').style.display = 'block';
 
   // แสดง user info
-  const pic  = document.getElementById('user-pic');
+  const pic = document.getElementById('user-pic');
   const name = document.getElementById('user-name');
   if (pic && state.user?.picture) pic.src = state.user.picture;
   if (name) name.textContent = state.user?.name || '';
@@ -77,8 +86,8 @@ async function initialLoad() {
       api.getSources(),
       api.getAllTasks(),
     ]);
-    state.sources  = sources;
-    state.tasks    = tasks;
+    state.sources = sources;
+    state.tasks = tasks;
     state.lastSync = new Date();
 
     // cache ใน localStorage เพื่อ stale-while-revalidate
@@ -96,7 +105,7 @@ async function initialLoad() {
     if (cached) {
       const { sources, tasks } = JSON.parse(cached);
       state.sources = sources;
-      state.tasks   = tasks;
+      state.tasks = tasks;
       buildSourceChips(state.sources);
       renderCurrentPage();
       toast('err', 'โหลดข้อมูลไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
@@ -143,8 +152,8 @@ export async function syncAll() {
       api.getSources(),
       api.getAllTasks(),
     ]);
-    state.sources  = sources;
-    state.tasks    = tasks;
+    state.sources = sources;
+    state.tasks = tasks;
     state.lastSync = new Date();
 
     localStorage.setItem('pp_cache', JSON.stringify({
@@ -167,6 +176,11 @@ function bindNav() {
   document.querySelectorAll('[data-page]').forEach(btn => {
     btn.addEventListener('click', () => navigateTo(btn.dataset.page, btn));
   });
+
+  document.addEventListener('filter:src', event => {
+    state.filters.src = event.detail || 'all';
+    renderCurrentPage();
+  });
 }
 
 export function navigateTo(page, btn) {
@@ -180,16 +194,16 @@ export function navigateTo(page, btn) {
 
 function renderCurrentPage() {
   switch (state.page) {
-    case 'dash':     renderDash(state, getStats());                          break;
-    case 'table':    initFilterOptions(state.tasks); renderTable(getFilteredTasks(), state.sources); break;
-    case 'report':   initReportFilter(state); renderReport(getReportTasks(), state.sources); break;
-    case 'settings': renderSettings(state.sources);                          break;
+    case 'dash': renderDash(state, getStats()); break;
+    case 'table': initFilterOptions(state.tasks); renderTable(getFilteredTasks(), state.sources); break;
+    case 'report': initReportFilter(state); renderReport(getReportTasksFromDom(), state.sources); break;
+    case 'settings': renderSettings(state.sources); break;
   }
 }
 
 // ── STATUS UPDATE ─────────────────────────────────────────
 export async function updateStatus(sourceId, rowNumber, newStatus) {
-  const task      = state.tasks.find(t => t.sourceId === sourceId && t.rowNumber === rowNumber);
+  const task = state.tasks.find(t => t.sourceId === sourceId && t.rowNumber === rowNumber);
   const oldStatus = task?.status;
 
   // Optimistic update
@@ -221,8 +235,8 @@ export async function connectSheet(name, url, sheet, color) {
 
 export async function disconnectSheet(id) {
   await api.disconnectSheet(id);
-  state.sources  = state.sources.filter(s => s.id !== id);
-  state.tasks    = state.tasks.filter(t => t.sourceId !== id);
+  state.sources = state.sources.filter(s => s.id !== id);
+  state.tasks = state.tasks.filter(t => t.sourceId !== id);
   buildSourceChips(state.sources);
   renderCurrentPage();
 }
@@ -238,7 +252,7 @@ export async function editSource(id, name, url, sheet, color) {
 
 export async function pingSource(id) {
   const result = await api.pingSource(id);
-  const src    = state.sources.find(s => s.id === id);
+  const src = state.sources.find(s => s.id === id);
   if (src) { src.ok = result.ok; src.rows = result.rows; }
   renderSettings(state.sources);
   return result;
@@ -250,7 +264,7 @@ function setLoading(on) {
   const bar = document.getElementById('bar');
   if (!bar) return;
   bar.style.transition = on ? 'none' : 'width .35s ease';
-  bar.style.width      = on ? '70%' : '100%';
+  bar.style.width = on ? '70%' : '100%';
   if (!on) setTimeout(() => (bar.style.width = '0%'), 350);
 }
 
@@ -309,8 +323,8 @@ function bindPageEvents() {
 
   // Filter clear
   document.getElementById('fp-clear-btn')?.addEventListener('click', () => {
-    state.filters = { src:'all', status:'', type:'', channel:'', owner:'', dateFrom:'', dateTo:'', q:'' };
-    ['fp-stat','fp-type','fp-ch','fp-own','fp-df','fp-dt'].forEach(id => {
+    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: '', dateTo: '', q: '' };
+    ['fp-stat', 'fp-type', 'fp-ch', 'fp-own', 'fp-df', 'fp-dt'].forEach(id => {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     const q = document.getElementById('q'); if (q) q.value = '';
@@ -318,28 +332,28 @@ function bindPageEvents() {
   });
 
   // Filter inputs
-  const filterMap = { 'fp-stat':'status','fp-type':'type','fp-ch':'channel','fp-own':'owner','fp-df':'dateFrom','fp-dt':'dateTo' };
+  const filterMap = { 'fp-stat': 'status', 'fp-type': 'type', 'fp-ch': 'channel', 'fp-own': 'owner', 'fp-df': 'dateFrom', 'fp-dt': 'dateTo' };
   Object.entries(filterMap).forEach(([elId, key]) => {
     document.getElementById(elId)?.addEventListener('change', e => { state.filters[key] = e.target.value; renderCurrentPage(); });
   });
   document.getElementById('q')?.addEventListener('input', e => { state.filters.q = e.target.value; renderCurrentPage(); });
 
   // Report filters
-  ['rf','rt','rs'].forEach(id => {
+  ['rf', 'rt', 'rs'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
       import('./components/report.js').then(m => {
-        const tasks = getReportTasks(); m.renderReport(tasks, state.sources);
+        const tasks = getReportTasksFromDom(); m.renderReport(tasks, state.sources);
       });
     });
   });
   document.getElementById('reset-rf-btn')?.addEventListener('click', () => {
     const dates = state.tasks.map(t => t.date).sort();
-    if (dates.length) { document.getElementById('rf').value = dates[0]; document.getElementById('rt').value = dates[dates.length-1]; }
+    if (dates.length) { document.getElementById('rf').value = dates[0]; document.getElementById('rt').value = dates[dates.length - 1]; }
     document.getElementById('rs').value = 'all';
-    import('./components/report.js').then(m => m.renderReport(getReportTasks(), state.sources));
+    import('./components/report.js').then(m => m.renderReport(getReportTasksFromDom(), state.sources));
   });
   document.getElementById('export-csv-btn')?.addEventListener('click', () => {
-    import('./components/report.js').then(m => m.exportCSV(getReportTasks()));
+    import('./components/report.js').then(m => m.exportCSV(getReportTasksFromDom()));
   });
 
   // Person detail close
@@ -355,17 +369,16 @@ function bindPageEvents() {
   import('./components/settings.js').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
 
   // Modal overlay click close
-  ['delModal','editModal'].forEach(id => {
+  ['delModal', 'editModal'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
   });
 }
 
-function getReportTasks() {
-  const from = document.getElementById('rf')?.value || '';
-  const to   = document.getElementById('rt')?.value || '';
-  const src  = document.getElementById('rs')?.value || 'all';
-  return state.tasks.filter(t => (!from||t.date>=from)&&(!to||t.date<=to)&&(src==='all'||t.sourceId===src));
+function getReportTasksFromDom() {
+  state.reportFilter.from = document.getElementById('rf')?.value || '';
+  state.reportFilter.to = document.getElementById('rt')?.value || '';
+  state.reportFilter.src = document.getElementById('rs')?.value || 'all';
+  return selectReportTasks();
 }
 
 function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
-

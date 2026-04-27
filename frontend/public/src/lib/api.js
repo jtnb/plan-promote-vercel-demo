@@ -2,7 +2,7 @@
 // File: frontend/src/lib/api.js
 // ============================================================
 
-import { config } from './config.js';
+import { assertConfig, config } from './config.js';
 const GAS_URL = config.GAS_URL;
 
 // ── TOKEN MANAGEMENT ──────────────────────────────────────
@@ -24,38 +24,51 @@ export function hasToken() {
 
 // ── BASE FETCH ────────────────────────────────────────────
 async function gasGet(action, params = {}) {
+  assertConfig();
   const url = new URL(GAS_URL);
   url.searchParams.set('action', action);
   url.searchParams.set('token', _token);
   Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
 
-  const res  = await fetch(url.toString());
-  const json = await res.json();
+  const json = await fetchJson(url.toString());
   if (!json.ok) throw new Error(json.error || 'API error');
   return json.data;
 }
 
 async function gasPost(action, body = {}) {
-  const res  = await fetch(GAS_URL, {
+  assertConfig();
+  const json = await fetchJson(GAS_URL, {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body:    JSON.stringify({ action, token: _token, ...body }),
   });
-  const json = await res.json();
   if (!json.ok) throw new Error(json.error || 'API error');
   return json.data;
+}
+
+async function fetchJson(url, options) {
+  const res = await fetch(url, options);
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const msg = res.ok
+      ? 'API response ไม่ใช่ JSON'
+      : `API request failed (${res.status})`;
+    throw new Error(msg);
+  }
 }
 
 // ── AUTH ──────────────────────────────────────────────────
 // แลก Google ID Token เป็น GAS token
 export async function exchangeToken(googleIdToken) {
-  const res  = await fetch(GAS_URL, {
+  assertConfig();
+  const json = await fetchJson(GAS_URL, {
     method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body:    JSON.stringify({ action: 'exchangeToken', googleIdToken }),
   });
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error);
+  if (!json.ok) throw new Error(json.error || 'Login API rejected token');
   setToken(json.data.token);
   return json.data;
 }
@@ -68,5 +81,6 @@ export const api = {
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color) => gasPost('editSource',   { id, name, url, sheet, color }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
+  validateSheet:    (url, sheet)                => gasGet('ping',             { url, sheet }),
   updateStatus:     (sourceId, rowNumber, status) => gasPost('updateStatus', { sourceId, rowNumber, status }),
 };
