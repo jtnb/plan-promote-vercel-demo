@@ -37,8 +37,20 @@ module.exports = async function handler(req, res) {
       : '';
 
     const upstream = await requestText(target, req.method, body);
+    const contentType = upstream.contentType || '';
+    if (!contentType.includes('application/json')) {
+      res.status(200);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.send(JSON.stringify({
+        ok: false,
+        error: htmlToText(upstream.text) || `Apps Script returned HTTP ${upstream.statusCode || 500}`,
+        upstreamStatus: upstream.statusCode || 500,
+      }));
+      return;
+    }
+
     res.status(upstream.statusCode || 200);
-    res.setHeader('Content-Type', upstream.contentType || 'application/json; charset=utf-8');
+    res.setHeader('Content-Type', contentType);
     res.send(upstream.text);
   } catch (err) {
     res.status(502).json({
@@ -98,4 +110,13 @@ function requestText(url, method, body, redirects = 0) {
     if (method === 'POST') request.write(body);
     request.end();
   });
+}
+
+function htmlToText(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

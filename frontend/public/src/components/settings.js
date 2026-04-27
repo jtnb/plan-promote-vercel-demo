@@ -117,6 +117,7 @@ async function doValidate() {
   try {
     const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
     const data = await api.validateSheet(url, sheet);
+    if (data?.ok === false) throw new Error(data.error || 'เข้า Google Sheet ไม่ได้');
 
     if (vm) {
       vm.className = 'vmsg ok show';

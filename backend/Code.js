@@ -217,19 +217,29 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
 // ── VALIDATE SHEET ────────────────────────────────────────
 // body/query: { url, sheet | sheetName }
 function validateSheet({ url, sheet, sheetName }) {
-  if (!url) throw new Error("Google Sheet URL required");
+  try {
+    if (!url) throw new Error("Google Sheet URL required");
 
-  const sheetId = extractSheetId(url);
-  const ss = SpreadsheetApp.openById(sheetId);
-  const requestedSheetName = sheetName || sheet || "Sheet1";
-  const targetSheet = ss.getSheetByName(requestedSheetName) || ss.getSheets()[0];
-  const rows = Math.max(0, targetSheet.getLastRow() - 1);
+    const sheetId = extractSheetId(url);
+    const ss = SpreadsheetApp.openById(sheetId);
+    const requestedSheetName = sheetName || sheet || "Sheet1";
+    const targetSheet = ss.getSheetByName(requestedSheetName);
+    if (!targetSheet) throw new Error("Sheet tab not found: " + requestedSheetName);
 
-  return {
-    ok: true,
-    rows,
-    sheet: targetSheet.getName(),
-  };
+    const rows = Math.max(0, targetSheet.getLastRow() - 1);
+    return {
+      ok: true,
+      rows,
+      sheet: targetSheet.getName(),
+    };
+  } catch (ex) {
+    return {
+      ok: false,
+      rows: 0,
+      sheet: sheetName || sheet || "Sheet1",
+      error: "เข้า Google Sheet ไม่ได้: " + ex.message,
+    };
+  }
 }
 
 // ── INSTALL TRIGGER ───────────────────────────────────────
