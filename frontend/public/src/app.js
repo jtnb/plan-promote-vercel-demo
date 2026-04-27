@@ -351,9 +351,6 @@ function bindGlobalEvents() {
   document.getElementById('sync-btn')?.addEventListener('click', syncAll);
 
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
-  document.getElementById('workspace-btn')?.addEventListener('click', () => {
-    toast('ok', 'Workspace', "ซองเดอ - Song De'");
-  });
 
   // Sign in button
   document.getElementById('signin-btn')?.addEventListener('click', async () => {

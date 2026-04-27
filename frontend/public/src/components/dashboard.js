@@ -12,7 +12,6 @@ export function renderDash(state, stats) {
 }
 
 function renderHeroMeta(state) {
-  setText('workspace-count', state.sources.length);
   setText('dash-project-count', state.sources.length);
   setText('dash-team-count', new Set(state.tasks.map(t => t.owner).filter(Boolean)).size);
   const dashSync = document.getElementById('dashSync');
