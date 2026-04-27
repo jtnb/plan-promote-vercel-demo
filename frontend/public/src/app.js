@@ -319,10 +319,6 @@ function bindGlobalEvents() {
     await signOutUser();
   });
 
-  document.getElementById('open-config-btn')?.addEventListener('click', () => {
-    toast('ok', 'Config Sheet', 'เปิดจาก Google Apps Script workspace หรือเพิ่ม URL config ในรอบถัดไป');
-  });
-
   document.getElementById('reset-all-btn')?.addEventListener('click', async () => {
     if (!state.sources.length) return;
     const ok = window.confirm('ยกเลิกการเชื่อมต่อทุก Google Sheet source? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
