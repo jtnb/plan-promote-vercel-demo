@@ -81,6 +81,6 @@ export const api = {
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color) => gasPost('editSource',   { id, name, url, sheet, color }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
-  validateSheet:    (url, sheet)                => gasGet('ping',             { url, sheet }),
+  validateSheet:    (url, sheet)                => gasPost('validateSheet',    { url, sheet }),
   updateStatus:     (sourceId, rowNumber, status) => gasPost('updateStatus', { sourceId, rowNumber, status }),
 };

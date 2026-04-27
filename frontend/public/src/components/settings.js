@@ -124,7 +124,11 @@ async function doValidate() {
     }
     document.getElementById('savebtn').disabled = false;
   } catch (err) {
-    if (vm) { vm.className = 'vmsg err show'; vm.innerHTML = `✕ ${err.message || 'ทดสอบไม่สำเร็จ'}`; }
+    const msg = err.message || 'ทดสอบไม่สำเร็จ';
+    const help = msg.includes('Unknown action')
+      ? 'Apps Script ยังไม่มี action validateSheet หรือยังไม่ได้ deploy เวอร์ชันล่าสุด'
+      : msg;
+    if (vm) { vm.className = 'vmsg err show'; vm.innerHTML = `✕ ${help}`; }
   } finally {
     _validating = false;
   }
