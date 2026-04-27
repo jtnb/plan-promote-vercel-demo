@@ -88,7 +88,7 @@ function showApp() {
   if (pic && state.user?.picture) pic.src = state.user.picture;
   if (name) name.textContent = state.user?.name || '';
   const dashUser = document.getElementById('dash-user');
-  if (dashUser) dashUser.textContent = state.user?.name || 'ทีม Plan Promote';
+  if (dashUser) dashUser.textContent = state.user?.name || 'ทีมซองเดอ';
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
@@ -298,7 +298,7 @@ function bindGlobalEvents() {
 
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
   document.getElementById('workspace-btn')?.addEventListener('click', () => {
-    toast('ok', 'Workspace', 'Riverside Records');
+    toast('ok', 'Workspace', "ซองเดอ - Song De'");
   });
 
   // Sign in button
