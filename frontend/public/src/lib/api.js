@@ -63,7 +63,7 @@ async function fetchJson(url, options) {
   } catch {
     const msg = res.ok
       ? 'API response ไม่ใช่ JSON'
-      : `API request failed (${res.status})`;
+      : `API request failed (${res.status})${text ? ': ' + text.slice(0, 160) : ''}`;
     throw new Error(msg);
   }
 }

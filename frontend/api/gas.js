@@ -1,3 +1,5 @@
+import https from 'node:https';
+
 const GAS_URL =
   process.env.GAS_URL ||
   'https://script.google.com/macros/s/AKfycby7ujgQm2-SmnizZ-xyN8e-4YbXV3GNQcIuWiTYZa52vH0_kXdBMuMs-2S7mc0a6iuXfA/exec';
@@ -12,10 +14,14 @@ export default async function handler(req, res) {
     return;
   }
 
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return;
+  }
+
   try {
     const target = new URL(GAS_URL);
 
-    let init = { method: req.method, redirect: 'follow' };
     if (req.method === 'GET') {
       Object.entries(req.query || {}).forEach(([key, value]) => {
         if (Array.isArray(value)) {
@@ -24,23 +30,72 @@ export default async function handler(req, res) {
           target.searchParams.set(key, value);
         }
       });
-    } else if (req.method === 'POST') {
-      init.headers = { 'Content-Type': 'text/plain;charset=utf-8' };
-      init.body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {});
-    } else {
-      res.status(405).json({ ok: false, error: 'Method not allowed' });
-      return;
     }
 
-    const upstream = await fetch(target.toString(), init);
-    const text = await upstream.text();
-    res.status(upstream.status);
-    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/json; charset=utf-8');
-    res.send(text);
+    const body = req.method === 'POST'
+      ? (typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}))
+      : '';
+
+    const upstream = await requestText(target, req.method, body);
+    res.status(upstream.statusCode || 200);
+    res.setHeader('Content-Type', upstream.contentType || 'application/json; charset=utf-8');
+    res.send(upstream.text);
   } catch (err) {
     res.status(502).json({
       ok: false,
       error: err.message || 'Apps Script proxy failed',
     });
   }
+}
+
+function requestText(url, method, body, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    const options = {
+      method,
+      headers: {},
+    };
+
+    if (method === 'POST') {
+      options.headers['Content-Type'] = 'text/plain;charset=utf-8';
+      options.headers['Content-Length'] = Buffer.byteLength(body);
+    }
+
+    const request = https.request(url, options, response => {
+      const location = response.headers.location;
+      if (location && response.statusCode >= 300 && response.statusCode < 400) {
+        response.resume();
+        if (redirects >= 5) {
+          reject(new Error('Apps Script redirect limit exceeded'));
+          return;
+        }
+
+        const nextUrl = new URL(location, url);
+        const nextMethod = response.statusCode === 307 || response.statusCode === 308 ? method : 'GET';
+        const nextBody = nextMethod === 'POST' ? body : '';
+        resolve(requestText(nextUrl, nextMethod, nextBody, redirects + 1));
+        return;
+      }
+
+      let text = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => {
+        text += chunk;
+      });
+      response.on('end', () => {
+        resolve({
+          statusCode: response.statusCode,
+          contentType: response.headers['content-type'],
+          text,
+        });
+      });
+    });
+
+    request.on('error', reject);
+    request.setTimeout(25000, () => {
+      request.destroy(new Error('Apps Script request timed out'));
+    });
+
+    if (method === 'POST') request.write(body);
+    request.end();
+  });
 }
