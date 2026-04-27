@@ -434,9 +434,32 @@ function getAllTasks() {
 
 function getBootstrap() {
   const sources = getSources();
+  const enrichedSources = [];
+  const allTasks = [];
+
+  sources.forEach((src) => {
+    try {
+      const result = readSheetTasksWithMeta(src);
+      enrichedSources.push({
+        ...src,
+        ok: true,
+        rows: result.rows,
+      });
+      allTasks.push(...result.tasks);
+    } catch (ex) {
+      console.error("Error reading " + src.name + ":", ex.message);
+      enrichedSources.push({
+        ...src,
+        ok: false,
+        rows: 0,
+        error: ex.message,
+      });
+    }
+  });
+
   return {
-    sources,
-    tasks: getAllTasksForSources(sources),
+    sources: enrichedSources,
+    tasks: sortTasks(allTasks),
   };
 }
 
@@ -445,14 +468,18 @@ function getAllTasksForSources(sources) {
 
   sources.forEach((src) => {
     try {
-      const tasks = readSheetTasks(src);
-      allTasks.push(...tasks);
+      const result = readSheetTasksWithMeta(src);
+      allTasks.push(...result.tasks);
     } catch (ex) {
       console.error("Error reading " + src.name + ":", ex.message);
     }
   });
 
-  return allTasks.sort((a, b) =>
+  return sortTasks(allTasks);
+}
+
+function sortTasks(tasks) {
+  return tasks.sort((a, b) =>
     a.date !== b.date
       ? a.date.localeCompare(b.date)
       : (a.order || 0) - (b.order || 0),
@@ -460,13 +487,20 @@ function getAllTasksForSources(sources) {
 }
 
 function readSheetTasks(src) {
+  return readSheetTasksWithMeta(src).tasks;
+}
+
+function readSheetTasksWithMeta(src) {
   const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
   const rows = sheet.getDataRange().getValues().slice(1);
-  return rows
-    .filter((r) => r[COL.DATE])
-    .map((r, i) => buildTask(src, r, i + 2));
+  return {
+    rows: Math.max(0, sheet.getLastRow() - 1),
+    tasks: rows
+      .filter((r) => r[COL.DATE])
+      .map((r, i) => buildTask(src, r, i + 2)),
+  };
 }
 
 function buildTask(src, r, rowNumber) {

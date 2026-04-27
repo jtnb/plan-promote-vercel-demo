@@ -20,7 +20,7 @@ export function renderSettings(sources) {
         <div class="scname">${s.name}</div>
         <div class="scurl">${s.url}</div>
         <div class="scmeta">
-          <span class="mbadge ${s.ok !== false ? 'mok' : 'merr'}">
+          <span class="mbadge ${s.ok !== false ? 'mok' : 'merr'}" title="${escapeAttr(s.error || '')}">
             ${s.ok !== false ? '✓ เชื่อมต่อได้' : '✕ เข้าไม่ได้'}
           </span>
           <span class="mbadge mrows">${s.rows ?? '?'} แถว</span>
@@ -44,6 +44,14 @@ export function renderSettings(sources) {
   wrap.querySelectorAll('[data-del]').forEach(btn =>
     btn.addEventListener('click', () => openDisconnectModal(btn.dataset.del, sources))
   );
+}
+
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 // ── PING ──────────────────────────────────────────────────
