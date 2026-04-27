@@ -108,11 +108,25 @@ function showApp() {
 // ── INITIAL LOAD ──────────────────────────────────────────
 async function initialLoad() {
   setLoading(true);
+  let renderedCache = false;
+  const cached = localStorage.getItem('pp_cache');
+  if (cached) {
+    try {
+      const { sources, tasks, at } = JSON.parse(cached);
+      state.sources = sources || [];
+      state.tasks = tasks || [];
+      state.lastSync = at ? new Date(at) : null;
+      buildSourceChips(state.sources);
+      renderCurrentPage();
+      updateSyncBadge();
+      renderedCache = true;
+    } catch (_) {
+      localStorage.removeItem('pp_cache');
+    }
+  }
+
   try {
-    const [sources, tasks] = await Promise.all([
-      api.getSources(),
-      api.getAllTasks(),
-    ]);
+    const { sources, tasks } = await loadFreshData();
     state.sources = sources;
     state.tasks = tasks;
     state.lastSync = new Date();
@@ -128,8 +142,9 @@ async function initialLoad() {
 
   } catch (err) {
     // ถ้า fresh load ล้มเหลว ลอง load จาก cache
-    const cached = localStorage.getItem('pp_cache');
-    if (cached) {
+    if (renderedCache) {
+      toast('err', 'โหลดข้อมูลสดไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
+    } else if (cached) {
       const { sources, tasks } = JSON.parse(cached);
       state.sources = sources;
       state.tasks = tasks;
@@ -151,7 +166,13 @@ function startRealtimeListener() {
   // ยกเลิก listener เก่าถ้ามี
   if (_unsubscribe) _unsubscribe();
 
+  let firstSnapshot = true;
   _unsubscribe = listenTasks(changes => {
+    if (firstSnapshot) {
+      firstSnapshot = false;
+      return;
+    }
+
     let hasChange = false;
 
     changes.forEach(({ type, id, data }) => {
@@ -175,10 +196,7 @@ function startRealtimeListener() {
 export async function syncAll() {
   setLoading(true);
   try {
-    const [sources, tasks] = await Promise.all([
-      api.getSources(),
-      api.getAllTasks(),
-    ]);
+    const { sources, tasks } = await loadFreshData();
     state.sources = sources;
     state.tasks = tasks;
     state.lastSync = new Date();
@@ -195,6 +213,21 @@ export async function syncAll() {
     toast('err', 'Sync ล้มเหลว', err.message);
   } finally {
     setLoading(false);
+  }
+}
+
+async function loadFreshData() {
+  try {
+    return await api.bootstrap();
+  } catch (err) {
+    if (!String(err.message || '').includes('Unknown action: bootstrap')) {
+      throw err;
+    }
+    const [sources, tasks] = await Promise.all([
+      api.getSources(),
+      api.getAllTasks(),
+    ]);
+    return { sources, tasks };
   }
 }
 

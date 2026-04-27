@@ -84,6 +84,7 @@ export async function exchangeToken(googleIdToken) {
 
 // ── API FUNCTIONS ─────────────────────────────────────────
 export const api = {
+  bootstrap:        ()                          => gasGet('bootstrap'),
   getSources:       ()                          => gasGet('getSources'),
   getAllTasks:       ()                          => gasGet('getAllTasks'),
   connectSheet:     (name, url, sheet, color)   => gasPost('connectSheet',    { name, url, sheet, color }),

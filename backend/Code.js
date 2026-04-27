@@ -71,6 +71,8 @@ function doGet(e) {
         return respond(getSources());
       case "getAllTasks":
         return respond(getAllTasks());
+      case "bootstrap":
+        return respond(getBootstrap());
       case "validateSheet":
         return respond(validateSheet(e.parameter));
       default:
@@ -427,6 +429,18 @@ function getSources() {
 // ── GET ALL TASKS ─────────────────────────────────────────
 function getAllTasks() {
   const sources = getSources();
+  return getAllTasksForSources(sources);
+}
+
+function getBootstrap() {
+  const sources = getSources();
+  return {
+    sources,
+    tasks: getAllTasksForSources(sources),
+  };
+}
+
+function getAllTasksForSources(sources) {
   const allTasks = [];
 
   sources.forEach((src) => {
