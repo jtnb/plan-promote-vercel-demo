@@ -2,7 +2,8 @@
 // File: frontend/src/lib/api.js
 // ============================================================
 
-const GAS_URL = import.meta.env.VITE_GAS_URL; // ใส่ใน .env
+import { config } from './config.js';
+const GAS_URL = config.GAS_URL;
 
 // ── TOKEN MANAGEMENT ──────────────────────────────────────
 let _token = localStorage.getItem('gas_token') || '';

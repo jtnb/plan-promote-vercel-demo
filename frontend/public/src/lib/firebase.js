@@ -1,26 +1,23 @@
 // ============================================================
 // File: frontend/src/lib/firebase.js
 // ============================================================
-import { initializeApp }              from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider,
-         signInWithPopup, signOut,
-         onAuthStateChanged }         from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { getFirestore, collection,
-         onSnapshot, doc }            from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import {
+  getAuth, GoogleAuthProvider,
+  signInWithPopup, signOut,
+  onAuthStateChanged
+} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import {
+  getFirestore, collection,
+  onSnapshot, doc
+} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
-// ── แก้ค่าเหล่านี้ตาม Firebase project ──
-export const firebaseConfig = {
-  apiKey:            'YOUR_FIREBASE_API_KEY',
-  authDomain:        'YOUR_PROJECT.firebaseapp.com',
-  projectId:         'YOUR_PROJECT_ID',
-  storageBucket:     'YOUR_PROJECT.appspot.com',
-  messagingSenderId: 'YOUR_SENDER_ID',
-  appId:             'YOUR_APP_ID',
-};
+import { config } from './config.js';
+export const firebaseConfig = config.FIREBASE;
 
-const app      = initializeApp(firebaseConfig);
+const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db   = getFirestore(app);
+export const db = getFirestore(app);
 
 // ── Google OAuth ──────────────────────────────────────────
 const provider = new GoogleAuthProvider();
@@ -47,9 +44,9 @@ export function listenTasks(callback) {
     collection(db, 'tasks'),
     snapshot => {
       const changes = snapshot.docChanges().map(change => ({
-        type:  change.type,   // 'added' | 'modified' | 'removed'
-        id:    change.doc.id,
-        data:  change.doc.data(),
+        type: change.type,   // 'added' | 'modified' | 'removed'
+        id: change.doc.id,
+        data: change.doc.data(),
       }));
       callback(changes);
     },

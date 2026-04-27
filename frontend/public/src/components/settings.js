@@ -2,16 +2,18 @@
 // File: frontend/src/components/settings.js
 // ============================================================
 import { toast, openModal, closeModal } from './ui.js';
-import { connectSheet, disconnectSheet,
-         editSource, pingSource }        from '../app.js';
+import {
+  connectSheet, disconnectSheet,
+  editSource, pingSource
+} from '../app.js';
 
 // ── RENDER ────────────────────────────────────────────────
 export function renderSettings(sources) {
   const wrap = document.getElementById('scards');
-  if (!wrap) return;
+  if (!wrap) return;๓
 
   wrap.innerHTML = sources.map((s, i) => `
-    <div class="scard" style="animation:fadeUp .2s ease ${i*.05}s both">
+    <div class="scard" style="animation:fadeUp .2s ease ${i * .05}s both">
       <span class="scdot" style="background:${s.color}"></span>
       <div class="scbody">
         <div class="scname">${s.name}</div>
@@ -62,12 +64,12 @@ async function doPing(id) {
 let _validating = false;
 
 export function bindAddForm() {
-  const form   = document.getElementById('addform');
-  const btn    = document.getElementById('addbtn');
+  const form = document.getElementById('addform');
+  const btn = document.getElementById('addbtn');
   const savBtn = document.getElementById('savebtn');
   const valBtn = document.getElementById('valbtn');
   const colorInput = document.getElementById('fcolor');
-  const colorPrev  = document.getElementById('cprev');
+  const colorPrev = document.getElementById('cprev');
 
   btn?.addEventListener('click', () => {
     form?.classList.toggle('open');
@@ -90,7 +92,7 @@ export function bindAddForm() {
   });
 
   // Enable save button when name + url filled
-  ['fn','fu'].forEach(id => {
+  ['fn', 'fu'].forEach(id => {
     document.getElementById(id)?.addEventListener('input', () => {
       const n = document.getElementById('fn')?.value.trim();
       const u = document.getElementById('fu')?.value.trim();
@@ -114,8 +116,10 @@ async function doValidate() {
   try {
     // ทดสอบโดย ping ผ่าน API
     const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
-    const res   = await fetch(`${import.meta.env.VITE_GAS_URL}?action=ping&url=${encodeURIComponent(url)}&sheet=${sheet}&token=${localStorage.getItem('gas_token')}`);
-    const json  = await res.json();
+
+    import { config } from '../lib/config.js';
+    const res = await fetch(`${config.GAS_URL}?action=ping&url=${encodeURIComponent(url)}&sheet=${sheet}&token=${localStorage.getItem('gas_token')}`);
+    const json = await res.json();
 
     if (vm) {
       vm.className = `vmsg ${json.ok ? 'ok' : 'err'} show`;
@@ -132,8 +136,8 @@ async function doValidate() {
 }
 
 async function doSave() {
-  const name  = document.getElementById('fn')?.value.trim();
-  const url   = document.getElementById('fu')?.value.trim();
+  const name = document.getElementById('fn')?.value.trim();
+  const url = document.getElementById('fu')?.value.trim();
   const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
   const color = document.getElementById('fcolor')?.value.trim() || '#888888';
 
@@ -149,7 +153,7 @@ async function doSave() {
 }
 
 function resetAddForm() {
-  ['fn','fu','fcolor'].forEach(id => {
+  ['fn', 'fu', 'fcolor'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = id === 'fcolor' ? '#E05555' : '';
   });
@@ -177,29 +181,29 @@ function openEditModal(id, sources) {
     if (el) el.value = val;
   });
   const cprev = document.getElementById('em-cprev');
-  const dot   = document.getElementById('em-dot');
+  const dot = document.getElementById('em-dot');
   if (cprev) cprev.style.background = s.color;
-  if (dot)   dot.style.background   = s.color;
+  if (dot) dot.style.background = s.color;
 
   openModal('editModal');
 }
 
 export function bindEditModal() {
-  document.getElementById('em-color')?.addEventListener('input', function() {
+  document.getElementById('em-color')?.addEventListener('input', function () {
     let v = this.value.trim();
     if (!v.startsWith('#')) v = '#' + v;
     this.value = v.toUpperCase().slice(0, 7);
     if (/^#[0-9a-fA-F]{6}$/.test(v)) {
       document.getElementById('em-cprev').style.background = v;
-      document.getElementById('em-dot').style.background   = v;
+      document.getElementById('em-dot').style.background = v;
     }
   });
 
   document.getElementById('save-edit-btn')?.addEventListener('click', async () => {
     if (!_editId) return;
-    const name  = document.getElementById('em-name')?.value.trim();
+    const name = document.getElementById('em-name')?.value.trim();
     const sheet = document.getElementById('em-sheet')?.value.trim();
-    const url   = document.getElementById('em-url')?.value.trim();
+    const url = document.getElementById('em-url')?.value.trim();
     const color = document.getElementById('em-color')?.value.trim();
     try {
       await editSource(_editId, name, url, sheet, color);
