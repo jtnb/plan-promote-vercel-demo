@@ -7,7 +7,7 @@ import { signInWithGoogle, signOutUser,
 import { api, exchangeToken, clearToken,
          hasToken }                         from './lib/api.js';
 import { state, getFilteredTasks,
-         getReportTasks, getStats,
+         getStats,
          applyTaskUpdate, rollbackTaskUpdate,
          applyFirestoreChange }             from './lib/store.js';
 import { renderDash }                       from './components/dashboard.js';
@@ -22,6 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
   onAuthChange(handleAuthChange);
   bindNav();
   bindGlobalEvents();
+  bindPageEvents();
 });
 
 // ── AUTH ──────────────────────────────────────────────────
@@ -368,5 +369,3 @@ function getReportTasks() {
 
 function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
 
-// Run after DOM ready
-document.addEventListener('DOMContentLoaded', bindPageEvents);
