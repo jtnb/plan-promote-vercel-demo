@@ -73,20 +73,6 @@ body{background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans
 }
 .login-brand-lockup,.login-card-top,.login-visual-footer{display:flex;align-items:center;}
 .login-brand-lockup{gap:12px;position:relative;z-index:1;}
-.login-mark{
-  width:42px;height:42px;border-radius:50%;
-  background:#f7f7f4;
-  border:1px solid rgba(255,255,255,.28);
-  box-shadow:0 0 0 8px rgba(255,255,255,.06);
-  flex-shrink:0;
-  object-fit:cover;
-}
-.login-mark.compact{
-  width:34px;height:34px;
-  background:#f7f7f4;
-  border-color:var(--border2);
-  box-shadow:none;
-}
 .login-logo{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;}
 .login-brand-lockup .login-logo{color:#fff;}
 .login-brand-sub{font-size:12px;color:rgba(255,255,255,.58);margin-top:2px;}
@@ -167,7 +153,7 @@ body{background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans
   justify-content:center;
   min-width:0;
 }
-.login-card-top{justify-content:space-between;gap:12px;margin-bottom:54px;}
+.login-card-top{justify-content:flex-end;gap:12px;margin-bottom:54px;}
 .login-status{
   font-family:'JetBrains Mono',monospace;
   font-size:10px;
