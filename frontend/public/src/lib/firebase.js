@@ -5,6 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/fireba
 import {
   getAuth, GoogleAuthProvider,
   signInWithPopup, signOut,
+  setPersistence, inMemoryPersistence,
   onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import {
@@ -24,6 +25,7 @@ const provider = new GoogleAuthProvider();
 provider.addScope('https://www.googleapis.com/auth/userinfo.email');
 
 export async function signInWithGoogle() {
+  await setPersistence(auth, inMemoryPersistence);
   const result = await signInWithPopup(auth, provider);
   return result;
 }

@@ -28,6 +28,7 @@ import { toast } from './components/ui.js';
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   restoreTheme();
+  showLoginScreen();
   onAuthChange(handleAuthChange);
   bindNav();
   bindGlobalEvents();
@@ -37,6 +38,14 @@ document.addEventListener('DOMContentLoaded', () => {
 // ── AUTH ──────────────────────────────────────────────────
 async function handleAuthChange(firebaseUser) {
   if (firebaseUser) {
+    const loginIntent = sessionStorage.getItem('pp_login_intent') === '1';
+    if (!loginIntent && !state.authed) {
+      clearSessionData();
+      await signOutUser();
+      showLoginScreen();
+      return;
+    }
+
     try {
       // แลก Firebase ID Token เป็น GAS session token
       const idToken = await firebaseUser.getIdToken();
@@ -44,6 +53,7 @@ async function handleAuthChange(firebaseUser) {
 
       state.user = { email: info.email, name: info.name, picture: info.picture };
       state.authed = true;
+      sessionStorage.removeItem('pp_login_intent');
 
       showApp();
       await initialLoad();
@@ -58,7 +68,7 @@ async function handleAuthChange(firebaseUser) {
   } else {
     state.authed = false;
     state.user = null;
-    clearToken();
+    clearSessionData();
     showLoginScreen();
   }
 }
@@ -293,12 +303,19 @@ function bindGlobalEvents() {
 
   // Sign in button
   document.getElementById('signin-btn')?.addEventListener('click', async () => {
-    try { await signInWithGoogle(); }
-    catch (err) { toast('err', 'Login ไม่สำเร็จ', err.message); }
+    try {
+      sessionStorage.setItem('pp_login_intent', '1');
+      await signInWithGoogle();
+    }
+    catch (err) {
+      sessionStorage.removeItem('pp_login_intent');
+      toast('err', 'Login ไม่สำเร็จ', err.message);
+    }
   });
 
   // Sign out
   document.getElementById('signout-btn')?.addEventListener('click', async () => {
+    clearSessionData();
     await signOutUser();
   });
 
@@ -338,6 +355,20 @@ function restoreTheme() {
   document.body.dataset.theme = saved;
   const icon = document.getElementById('themeIcon');
   if (icon) icon.textContent = saved === 'dark' ? '☀' : '☾';
+}
+
+function clearSessionData() {
+  clearToken();
+  localStorage.removeItem('pp_cache');
+  sessionStorage.removeItem('pp_login_intent');
+  state.authed = false;
+  state.user = null;
+  state.sources = [];
+  state.tasks = [];
+  if (_unsubscribe) {
+    _unsubscribe();
+    _unsubscribe = null;
+  }
 }
 
 function toggleTheme() {
