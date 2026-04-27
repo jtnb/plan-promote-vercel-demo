@@ -307,6 +307,13 @@ function updateSyncBadge() {
 }
 
 function bindGlobalEvents() {
+  document.querySelectorAll('.mail-link').forEach(link => {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      window.location.href = link.href;
+    });
+  });
+
   // Sync button
   document.getElementById('sync-btn')?.addEventListener('click', syncAll);
 
