@@ -1,10 +1,10 @@
-import https from 'node:https';
+const https = require('https');
 
 const GAS_URL =
   process.env.GAS_URL ||
   'https://script.google.com/macros/s/AKfycby7ujgQm2-SmnizZ-xyN8e-4YbXV3GNQcIuWiTYZa52vH0_kXdBMuMs-2S7mc0a6iuXfA/exec';
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       error: err.message || 'Apps Script proxy failed',
     });
   }
-}
+};
 
 function requestText(url, method, body, redirects = 0) {
   return new Promise((resolve, reject) => {
