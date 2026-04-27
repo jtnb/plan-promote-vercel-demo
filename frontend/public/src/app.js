@@ -27,6 +27,7 @@ import { toast } from './components/ui.js';
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  removeDeprecatedWorkspaceSwitcher();
   restoreTheme();
   startLoginClock();
   showLoginScreen();
@@ -35,6 +36,10 @@ document.addEventListener('DOMContentLoaded', () => {
   bindGlobalEvents();
   bindPageEvents();
 });
+
+function removeDeprecatedWorkspaceSwitcher() {
+  document.getElementById('workspace-btn')?.remove();
+}
 
 function startLoginClock() {
   const clock = document.getElementById('login-clock');
