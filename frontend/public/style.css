@@ -1903,14 +1903,18 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #page-table .tscroll{
   flex:1 1 auto;
   min-width:0;
+  max-width:100%;
   width:100%;
+  display:block;
   overflow-x:auto;
   overflow-y:auto;
   -webkit-overflow-scrolling:touch;
 }
 #page-table table{
-  width:max-content;
-  min-width:1780px;
+  width:1900px !important;
+  min-width:1900px !important;
+  max-width:none;
+  table-layout:auto;
 }
 #page-table th,
 #page-table td{
@@ -1922,6 +1926,12 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #page-table td.wrap{
   white-space:normal;
   min-width:240px;
+}
+
+/* Keep table overflow inside the table page, not the full app width. */
+#page-table{
+  min-width:0;
+  overflow:hidden;
 }
 @media(max-width:760px){
   #app .topbar .nav{
