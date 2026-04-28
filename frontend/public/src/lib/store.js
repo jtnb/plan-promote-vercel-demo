@@ -79,11 +79,24 @@ export function getStats() {
 }
 
 export function normalizeTasks(tasks = []) {
-  return tasks.filter(hasVisibleDetail);
+  return tasks.filter(hasVisibleDetail).map(withComputedWeekday);
 }
 
 function hasVisibleDetail(task) {
   return String(task?.detail || '').trim() !== '';
+}
+
+function withComputedWeekday(task) {
+  return {
+    ...task,
+    day: computeWeekday(task.date),
+  };
+}
+
+function computeWeekday(dateStr) {
+  if (!dateStr) return '';
+  const date = new Date(dateStr + 'T00:00:00');
+  return ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'][date.getDay()] || '';
 }
 
 // ── TASK UPDATER (Optimistic) ─────────────────────────────
@@ -112,12 +125,13 @@ export function applyFirestoreChange(type, id, data) {
     state.tasks = state.tasks.filter(t => t.id !== id);
     return;
   }
+  const nextData = withComputedWeekday(data);
   const idx = state.tasks.findIndex(t => t.id === id);
   if (idx >= 0) {
     // modified — merge เฉพาะ field ที่มีใน data
-    Object.assign(state.tasks[idx], data);
+    Object.assign(state.tasks[idx], nextData);
   } else if (type === 'added') {
-    state.tasks.push({ id, ...data });
+    state.tasks.push({ id, ...nextData });
     // sort ใหม่
     state.tasks.sort((a, b) =>
       a.date !== b.date ? a.date.localeCompare(b.date) : (a.order||0) - (b.order||0)

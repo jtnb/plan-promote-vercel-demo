@@ -95,6 +95,18 @@ export function formatDateHeader(dateStr) {
   return `${DAY_TH[d.getDay()]} · ${day} ${MONTH_TH[m]} ${y - 2500 + 543}`;
 }
 
+export function formatDateCell(dateStr) {
+  const [y, m, day] = String(dateStr || '').split('-');
+  if (!y || !m || !day) return dateStr || '';
+  return `${day.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+}
+
+export function formatWeekday(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  return DAY_TH[d.getDay()] || '';
+}
+
 export function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }

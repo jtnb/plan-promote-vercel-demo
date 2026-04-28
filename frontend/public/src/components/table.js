@@ -3,7 +3,8 @@
 // ============================================================
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
-         setText, setWidth }                  from './ui.js';
+         setText, setWidth, formatDateCell,
+         formatWeekday }                      from './ui.js';
 import { updateStatus }                        from '../app.js';
 
 // ── SOURCE CHIPS ──────────────────────────────────────────
@@ -68,8 +69,8 @@ export function renderTable(tasks, sources) {
 
         html += `<tr class="row${isUrg ? ' urg-row' : ''}">
           <td class="tnum">${String(n++).padStart(2,'0')}</td>
-          <td class="tm">${t.date}</td>
-          <td class="tmut">${t.day}</td>
+          <td class="tm">${formatDateCell(t.date)}</td>
+          <td class="tmut">${formatWeekday(t.date)}</td>
           <td class="tm" style="color:var(--accent)">${t.time}</td>
           <td><span class="tbadge">${t.type}</span></td>
           <td class="wrap">${t.title || t.song || t.sourceName}</td>

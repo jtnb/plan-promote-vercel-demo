@@ -65,7 +65,7 @@ const VALID_STATUS = [
   "ยังไม่เริ่ม",
   "เกินกำหนด",
 ];
-const APP_VERSION = "2026-04-28-hide-empty-detail-v1";
+const APP_VERSION = "2026-04-28-computed-weekday-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -595,7 +595,7 @@ function buildTask(src, r, rowNumber, col) {
     sourceColor: src.color,
     rowNumber,
     date,
-    day: cell(r, col.DAY) || "",
+    day: formatWeekday(date),
     order: cell(r, col.ORDER) || rowNumber - 1,
     time: cell(r, col.TIME) || "",
     type: cell(r, col.TYPE) || "",
@@ -849,6 +849,13 @@ function fmtDate(val) {
     return `${slash[3]}-${month}-${day}`;
   }
   return text;
+}
+
+function formatWeekday(dateStr) {
+  if (!dateStr) return "";
+  const date = new Date(dateStr + "T00:00:00");
+  const days = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+  return days[date.getDay()] || "";
 }
 
 function logActivity(sourceName, rowNumber, status) {
