@@ -616,6 +616,8 @@ window.pp = {
 // Added here to handle elements defined in index.html
 
 function bindPageEvents() {
+  bindAddSheetToggle();
+
   // Filter toggle
   document.getElementById('ftoggle')?.addEventListener('click', () => {
     const p = document.getElementById('fpanel');
@@ -687,6 +689,19 @@ function bindPageEvents() {
   // Modal overlay click close
   ['delModal', 'editModal'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
+  });
+}
+
+function bindAddSheetToggle() {
+  const form = document.getElementById('addform');
+  const btn = document.getElementById('addbtn');
+  if (!form || !btn || btn.dataset.boundAddToggle === '1') return;
+
+  btn.dataset.boundAddToggle = '1';
+  btn.addEventListener('click', event => {
+    event.preventDefault();
+    form.classList.add('open');
+    btn.style.display = 'none';
   });
 }
 

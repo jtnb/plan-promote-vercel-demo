@@ -80,10 +80,14 @@ export function bindAddForm() {
   const colorInput = document.getElementById('fcolor');
   const colorPrev = document.getElementById('cprev');
 
-  btn?.addEventListener('click', () => {
-    form?.classList.toggle('open');
-    btn.style.display = form?.classList.contains('open') ? 'none' : 'block';
-  });
+  if (btn && btn.dataset.boundAddToggle !== '1') {
+    btn.dataset.boundAddToggle = '1';
+    btn.addEventListener('click', event => {
+      event.preventDefault();
+      form?.classList.add('open');
+      btn.style.display = 'none';
+    });
+  }
 
   document.getElementById('cancel-add')?.addEventListener('click', () => {
     form?.classList.remove('open');
