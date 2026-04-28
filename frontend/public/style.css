@@ -267,12 +267,12 @@ body{background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans
 .tscroll{flex:1;overflow:auto;}
 table{width:100%;border-collapse:collapse;}
 thead{position:sticky;top:0;z-index:50;}
-thead th{background:var(--surface2);border-bottom:1px solid var(--border2);border-right:1px solid var(--border);padding:7px 8px;text-align:left;font-size:12px;font-weight:600;color:var(--text2);white-space:nowrap;font-family:'Sarabun',system-ui,sans-serif;letter-spacing:0;text-transform:none;}
+thead th{background:var(--surface2);border-bottom:1px solid var(--border2);border-right:1px solid var(--border);padding:9px 9px;text-align:left;font-size:13px;font-weight:700;color:var(--text2);white-space:nowrap;font-family:'Sarabun',system-ui,sans-serif;letter-spacing:0;text-transform:none;line-height:1.45;}
 thead th:last-child{border-right:none;}
-.th-filter-btn{position:relative;width:100%;min-height:28px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;font:inherit;letter-spacing:0;text-transform:none;padding:4px 22px 4px 7px;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,color .14s;}
+.th-filter-btn{position:relative;width:100%;min-height:34px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;font:inherit;letter-spacing:0;text-transform:none;padding:6px 24px 6px 8px;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,color .14s;}
 .th-filter-btn:hover{background:var(--surface);border-color:var(--border);}
 .th-filter-btn.active{background:var(--s-prog-bg);border-color:var(--s-prog-bd);color:var(--accent);}
-.th-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;line-height:1.15;}
+.th-label{display:block;min-width:0;overflow:visible;text-align:center;line-height:1.45;}
 .filter-ico{position:absolute;right:7px;top:50%;width:10px;height:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);transform:translateY(-50%);}
 .filter-ico::before{content:'';width:5px;height:5px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);}
 .th-filter-btn:hover .filter-ico,.th-filter-btn.active .filter-ico{color:var(--accent);}
@@ -295,16 +295,17 @@ thead th:last-child{border-right:none;}
 .hfm-clear{padding:0 12px;border:1px solid var(--border);background:var(--surface);color:var(--text2);}
 .hfm-apply:hover,.hfm-clear:hover{filter:brightness(.96);}
 .hfm-empty{padding:16px 8px;color:var(--muted);font-family:'Sarabun',sans-serif;font-size:13px;text-align:center;}
-tr.ghd td{background:var(--bg);padding:4px 10px;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border);border-top:1px solid var(--border2);}
+tr.ghd td{background:var(--bg);padding:4px 10px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#000;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border);border-top:1px solid var(--border2);}
 tbody tr.row{background:var(--surface);border-bottom:1px solid var(--border);transition:background .1s;}
 tbody tr.row:hover{background:var(--surface2);}
 tbody tr.row.urg-row td:first-child{border-left:2px solid var(--s-late);}
 td{padding:8px 10px;font-size:13px;vertical-align:middle;border-right:1px solid var(--border);white-space:nowrap;}
 td:last-child{border-right:none;}
 td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
-.tm{font-family:'JetBrains Mono',monospace;font-size:11px;}
-.tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);text-align:right;}
-.tmut{color:var(--muted);font-size:12px;}
+.tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;}
+.tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;text-align:right;}
+.tmut{color:#000;font-size:12px;}
+.tmut-sun{color:#888;}
 .stag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;}
 .tbadge{
   display:inline-flex;align-items:center;justify-content:center;

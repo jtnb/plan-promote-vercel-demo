@@ -121,8 +121,8 @@ export function renderTable(tasks, sources, onStatusChange) {
         html += `<tr class="row${isUrg ? ' urg-row' : ''}">
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center">${formatDateCell(t.date)}</td>
-          <td class="tmut t-center">${formatWeekday(t.date)}</td>
-          <td class="tm t-center" style="color:var(--accent)">${t.time}</td>
+          <td class="tmut t-center${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
+          <td class="tm t-center" style="color:#000">${t.time}</td>
           <td>${typeBadge(t.type)}</td>
           <td class="wrap">${t.title || ''}</td>
           <td>${artistBadge(t.artist)}</td>
