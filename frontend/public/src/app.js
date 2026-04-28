@@ -518,6 +518,9 @@ function bindGlobalEvents() {
         btn.dataset.loading = '1';
         btn.disabled = true;
       }
+      localStorage.removeItem('pp_dev_bypass');
+      localStorage.removeItem('pp_cache');
+      clearToken();
       sessionStorage.setItem('pp_login_intent', '1');
       await signInWithGoogle();
     }

@@ -12,7 +12,7 @@ export function renderDash(state, stats) {
 }
 
 function renderHeroMeta(state) {
-  setText('dash-user-name', state.user?.name || 'ทีมซองเดอ');
+  setText('dash-user-name', state.user?.name || 'ผู้ใช้งาน');
   setText('dash-user-role', state.user?.role || 'Promotion Team');
   const userName = document.getElementById('dash-user-name');
   if (userName) userName.style.color = state.user?.color || '';

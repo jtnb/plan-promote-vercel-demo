@@ -1898,6 +1898,28 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #app #fpanel.filter-panel.open{
   display:flex !important;
 }
+
+/* ── TABLE HORIZONTAL SCROLL FINAL ── */
+#page-table .tscroll{
+  flex:1 1 auto;
+  min-width:0;
+  width:100%;
+  overflow-x:auto;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+#page-table table{
+  width:max-content;
+  min-width:1780px;
+}
+#page-table th,
+#page-table td{
+  white-space:nowrap;
+}
+#page-table td.wrap{
+  white-space:normal;
+  min-width:240px;
+}
 @media(max-width:760px){
   #app .topbar .nav{
     height:42px;
