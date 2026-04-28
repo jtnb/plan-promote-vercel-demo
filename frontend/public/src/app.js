@@ -10,6 +10,7 @@ import {
   api, exchangeToken, clearToken,
   hasToken
 } from './lib/api.js';
+import { resolveUserProfile } from './lib/config.js';
 import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
@@ -108,11 +109,11 @@ function exposeDevBypassHelpers() {
 }
 
 function startDevBypass() {
-  state.user = {
+  state.user = resolveUserProfile({
     email: 'dev@songde.local',
     name: 'ทีมซองเดอ',
     picture: './assets/song-de-logo.png',
-  };
+  });
   state.authed = true;
 
   const cached = localStorage.getItem('pp_cache');
@@ -213,7 +214,11 @@ async function handleAuthChange(firebaseUser) {
       const idToken = await firebaseUser.getIdToken();
       const info = await exchangeToken(idToken);
 
-      state.user = { email: info.email, name: info.name, picture: info.picture };
+      state.user = resolveUserProfile({
+        email: info.email,
+        name: info.name,
+        picture: info.picture,
+      });
       state.authed = true;
       sessionStorage.removeItem('pp_login_intent');
 
@@ -248,7 +253,10 @@ function showApp() {
   const pic = document.getElementById('user-pic');
   const name = document.getElementById('user-name');
   if (pic && state.user?.picture) pic.src = state.user.picture;
-  if (name) name.textContent = state.user?.name || '';
+  if (name) {
+    name.textContent = state.user?.name || '';
+    name.style.color = state.user?.color || '';
+  }
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
@@ -479,10 +487,13 @@ function updateSyncBadge() {
   const el = document.getElementById('sync-time');
   if (el) el.textContent = 'เมื่อกี้';
   const dashSync = document.getElementById('dashSync');
-  if (dashSync) dashSync.textContent = new Date().toLocaleTimeString('th-TH', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  if (dashSync) {
+    const syncTime = new Date().toLocaleTimeString('th-TH', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    dashSync.textContent = `วันนี้ ${syncTime}`;
+  }
 }
 
 function bindGlobalEvents() {

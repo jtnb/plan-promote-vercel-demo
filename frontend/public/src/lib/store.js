@@ -6,7 +6,7 @@
 // ── STATE ─────────────────────────────────────────────────
 export const state = {
   // Auth
-  user:     null,   // { email, name, picture }
+  user:     null,   // { email, name, role, picture, color }
   authed:   false,
 
   // Data

@@ -12,14 +12,19 @@ export function renderDash(state, stats) {
 }
 
 function renderHeroMeta(state) {
+  setText('dash-user-name', state.user?.name || 'ทีมซองเดอ');
+  setText('dash-user-role', state.user?.role || 'Promotion Team');
+  const userName = document.getElementById('dash-user-name');
+  if (userName) userName.style.color = state.user?.color || '';
   setText('dash-project-count', state.sources.length);
   setText('dash-team-count', new Set(state.tasks.map(t => t.owner).filter(Boolean)).size);
   const dashSync = document.getElementById('dashSync');
   if (dashSync && state.lastSync) {
-    dashSync.textContent = state.lastSync.toLocaleTimeString('th-TH', {
+    const syncTime = state.lastSync.toLocaleTimeString('th-TH', {
       hour: '2-digit',
       minute: '2-digit',
     });
+    dashSync.textContent = `วันนี้ ${syncTime}`;
   }
 }
 

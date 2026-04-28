@@ -3,6 +3,23 @@ const runtimeConfig = window.__PLAN_PROMOTE_CONFIG__ || {};
 export const config = {
   GAS_URL: runtimeConfig.GAS_URL ||
     '/api/gas',
+  USER_PROFILES: runtimeConfig.USER_PROFILES || {
+    'dev@songde.local': {
+      name: 'ทีมซองเดอ',
+      role: 'Dev Preview',
+      color: '#5EA529',
+    },
+    'jantanath.pang@gmail.com': {
+      name: 'Jantanath Busaba',
+      role: 'Admin',
+      color: '#C27AFF',
+    },
+    'jantanathb@gmail.com': {
+      name: 'Jantanath Busaba',
+      role: 'Graphic',
+      color: '#21BCFF',
+    },
+  },
   FIREBASE: {
     apiKey: runtimeConfig.FIREBASE_API_KEY || 'AIzaSyA3i8POV_TVrD9UfRul8g5R5VJwHbZn0d0',
     authDomain: runtimeConfig.FIREBASE_AUTH_DOMAIN || 'vercel-demo-aeced.firebaseapp.com',
@@ -12,6 +29,17 @@ export const config = {
     appId: runtimeConfig.FIREBASE_APP_ID || '1:566791986641:web:9e458ab1a1f8f4dfb194f0',
   },
 };
+
+export function resolveUserProfile(user = {}) {
+  const email = (user.email || '').toLowerCase();
+  const profile = config.USER_PROFILES[email] || {};
+  return {
+    ...user,
+    name: profile.name || user.name || user.email || 'ทีมซองเดอ',
+    role: profile.role || user.role || 'Promotion Team',
+    color: profile.color || user.color || '#5EA529',
+  };
+}
 
 export function assertConfig() {
   if (!config.GAS_URL || config.GAS_URL.includes('XXXXX')) {

@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=session-design-4">
+<link rel="stylesheet" href="./style.css?v=topbar-nav-line-wide-1">
 </head>
 <body data-theme="light">
 
@@ -171,7 +171,7 @@
       <img class="brand-mark" src="./assets/song-de-logo.png" alt="Song De'">
       <div class="brand-text">
         <div class="brand-name">SONG DE'</div>
-        <div class="brand-sub">RELEASE BOARD</div>
+        <div class="brand-sub">MUSIC PROMOTION SCHEDULE</div>
       </div>
     </div>
     <nav class="nav">
@@ -211,25 +211,25 @@
         <div class="dash-inner">
           <div class="dash-hero-head">
             <div>
-              <div class="dash-kicker">SONG DE' MUSIC PROMOTION SCHEDULE</div>
-              <div class="dash-greeting">ตารางโปรโมตเพลงของ <span class="dash-brand-name">ซองเดอ</span></div>
+              <!-- <div class="dash-kicker">SONG DE' MUSIC PROMOTION SCHEDULE</div> -->
+              <div class="dash-greeting">
+                สวัสดี,<span id="dash-user-name">ทีมซองเดอ</span>
+                <span class="dash-greeting-sep">—</span>
+                <span class="dash-user-role" id="dash-user-role">Promotion Team</span>
+              </div>
               <div class="dash-copy">ติดตามคิวปล่อยงาน สถานะชิ้นงาน ช่องทางโพสต์ และคนรับผิดชอบในที่เดียว</div>
             </div>
           </div>
 
-          <div class="dash-meta-row">
-            <div class="dash-meta-pill">
-              <span class="meta-label">ซิงค์ล่าสุด</span>
-              <b id="dashSync">–</b>
-            </div>
-            <div class="dash-meta-pill">
-              <span class="meta-label">โปรเจกต์</span>
-              <b id="dash-project-count">0</b>
-            </div>
-            <div class="dash-meta-pill">
-              <span class="meta-label">ทีมงาน</span>
-              <b id="dash-team-count">0</b>
-            </div>
+          <div class="dash-meta-row" aria-label="ข้อมูลสรุปแดชบอร์ด">
+            <span class="dash-meta-label">ซิงค์ล่าสุด</span>
+            <strong id="dashSync">วันนี้ --:--</strong>
+            <span class="dash-meta-dot">•</span>
+            <strong id="dash-project-count">0</strong>
+            <span>โปรเจกต์ที่ทำอยู่</span>
+            <span class="dash-meta-dot">•</span>
+            <strong id="dash-team-count">0</strong>
+            <span>สมาชิกทีม</span>
           </div>
 
       <div class="kpi-row">
@@ -589,7 +589,7 @@
     return true;
   };
 </script>
-<script type="module" src="./src/app.js?v=auth-popup-lock-1"></script>
+<script type="module" src="./src/app.js?v=user-profile-color-1"></script>
 
 </body>
 </html>

@@ -908,30 +908,38 @@ body[data-theme="dark"] #page-dash .dash-hero{
   margin-bottom:10px;
 }
 #page-dash .dash-greeting{
-  font-size:34px;line-height:1.15;font-weight:800;letter-spacing:0;margin:0;
+  font-size:28px;line-height:1.2;font-weight:750;letter-spacing:0;margin:0;
   color:var(--ink-900,var(--text));
 }
 body[data-theme="dark"] #page-dash .dash-greeting{color:var(--text);}
 #page-dash .dash-brand-name{color:var(--accent);}
+#page-dash .dash-user-role{color:#1f1d1b;}
+#page-dash .dash-greeting-sep{color:#1f1d1b;font-weight:600;}
+body[data-theme="dark"] #page-dash .dash-user-role,
+body[data-theme="dark"] #page-dash .dash-greeting-sep{color:var(--text);}
 #page-dash .dash-copy{
   max-width:620px;margin-top:10px;font-size:14px;line-height:1.75;color:var(--muted);
 }
 #page-dash .dash-meta-row{
-  position:relative;display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;
+  position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:7px;
+  margin-top:18px;font-size:13px;line-height:1.65;color:var(--muted);
 }
 #page-dash .dash-meta-pill{
-  display:flex;align-items:baseline;gap:8px;padding:8px 12px;border-radius:999px;
-  background:rgba(255,255,255,.7);border:1px solid #eadfd4;
+  display:contents;
 }
 body[data-theme="dark"] #page-dash .dash-meta-pill{
-  background:var(--surface2);border-color:var(--border);
+  background:transparent;border-color:transparent;
 }
+#page-dash .dash-meta-label,
 #page-dash .meta-label{
-  font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--muted);
+  color:var(--muted);
 }
-#page-dash .dash-meta-pill b{
-  font-family:'JetBrains Mono','IBM Plex Mono',monospace;font-size:12px;color:var(--text);
+#page-dash .dash-meta-row strong,
+#page-dash .dash-meta-row b{
+  color:var(--text);font-size:13px;font-weight:700;letter-spacing:0;
+}
+#page-dash .dash-meta-dot{
+  color:var(--muted);margin:0 1px;
 }
 #page-dash .kpi-row{
   position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;
@@ -1727,5 +1735,172 @@ body[data-theme="dark"] #app .topbar .session-panel .user-chip::after{border-col
   }
   #app .topbar .session-panel .user-chip{
     max-width:30px;
+  }
+}
+
+/* ── GLOBAL TYPOGRAPHY FINAL ──
+   JetBrains Mono renders Latin text, numbers, and symbols.
+   Thai characters fall back to IBM Plex Sans Thai. */
+:root{
+  --font-thai:'IBM Plex Sans Thai',system-ui,sans-serif;
+  --font-bilingual:'JetBrains Mono','IBM Plex Sans Thai',system-ui,sans-serif;
+  --font-display:var(--font-bilingual);
+  --font-text:var(--font-bilingual);
+  --font-mono:'JetBrains Mono','IBM Plex Sans Thai',ui-monospace,monospace;
+}
+html,
+body,
+button,
+input,
+select,
+textarea,
+#login-screen,
+#app{
+  font-family:var(--font-bilingual);
+}
+#login-screen *,
+#app *{
+  font-family:inherit;
+}
+
+/* ── TOPBAR BRAND ALIGN FINAL ── */
+#app .topbar .brand{
+  width:auto;
+  min-width:0;
+  height:64px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:16px;
+  padding:0 28px 0 0;
+  border-right:0;
+  position:relative;
+}
+#app .topbar{
+  gap:0;
+}
+#app .topbar .nav{
+  margin-left:14px;
+}
+#app .topbar .brand::after{
+  content:'';
+  position:absolute;
+  right:0;
+  top:13px;
+  width:1px;
+  height:38px;
+  background:#ede1d6;
+}
+#app .topbar .brand-mark{
+  width:48px;
+  height:48px;
+  border-radius:9px;
+  flex:0 0 auto;
+}
+#app .topbar .brand-text{
+  height:48px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+  text-align:left;
+}
+#app .topbar .brand .brand-name{
+  color:var(--accent) !important;
+  font-size:22px;
+  font-weight:800;
+  line-height:1;
+  letter-spacing:.22em;
+  white-space:nowrap;
+}
+#app .topbar .brand .brand-sub{
+  display:block;
+  color:var(--text) !important;
+  font-size:10px;
+  font-weight:700;
+  line-height:1;
+  letter-spacing:.14em;
+  white-space:nowrap;
+  text-align:left;
+}
+body[data-theme="dark"] #app .topbar .brand{
+  border-right-color:transparent;
+}
+body[data-theme="dark"] #app .topbar .brand::after{
+  background:var(--border);
+}
+@media(max-width:760px){
+  #app .topbar .brand{
+    min-width:auto;
+    padding-right:16px;
+    gap:10px;
+  }
+  #app .topbar .nav{
+    margin-left:0;
+  }
+  #app .topbar .brand-mark{
+    width:38px;
+    height:38px;
+  }
+  #app .topbar .brand .brand-name{
+    font-size:16px;
+    letter-spacing:.16em;
+  }
+  #app .topbar .brand .brand-sub{
+    display:none;
+  }
+}
+
+/* ── TOPBAR NAV SCALE FINAL ── */
+#app .topbar .nav{
+  height:64px;
+  display:flex;
+  align-items:stretch;
+  gap:8px;
+}
+#app .topbar .nav-btn{
+  position:relative;
+  height:64px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:0 18px;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  font-size:15px;
+  font-weight:700;
+  line-height:1;
+  letter-spacing:0;
+}
+#app .topbar .nav-btn::after{
+  content:'';
+  position:absolute;
+  left:10px;
+  right:10px;
+  bottom:0;
+  height:2px;
+  background:transparent;
+}
+#app .topbar .nav-btn.active{
+  background:transparent;
+  box-shadow:none;
+  border-bottom-color:transparent;
+  color:var(--text);
+}
+#app .topbar .nav-btn.active::after{
+  background:var(--accent);
+}
+@media(max-width:760px){
+  #app .topbar .nav{
+    height:42px;
+    gap:4px;
+  }
+  #app .topbar .nav-btn{
+    height:36px;
+    padding:0 12px;
+    font-size:13px;
   }
 }
