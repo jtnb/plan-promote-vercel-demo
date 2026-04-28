@@ -16,12 +16,12 @@ import {
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=raw-mv-title-1';
+} from './lib/store.js?v=artist-badges-1';
 import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=raw-mv-title-1';
+} from './components/table.js?v=artist-badges-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js';

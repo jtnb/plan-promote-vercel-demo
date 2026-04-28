@@ -27,6 +27,28 @@ const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
   return map;
 }, {});
 
+const ARTIST_OPTIONS = [
+  { label: 'ยังไม่ระบุ', color: '#6F7480', bg: '#F3F4F6' },
+  { label: 'จ่อย รวมมิตร', color: '#8A5A44', bg: '#F8EFEA' },
+  { label: 'ดำ ดัสกร', color: '#4F5F73', bg: '#EEF2F6' },
+  { label: 'หนิงๆ คำพะนาง', color: '#9B5374', bg: '#FBEFF5' },
+  { label: 'ตัส ชนะชัย', color: '#3F6F86', bg: '#EAF4F7' },
+  { label: 'มายด์หมี วิยะดา', color: '#7B5EA7', bg: '#F2EEFA' },
+  { label: 'เต้ อธิรัตน์', color: '#8A6A24', bg: '#F8F1DF' },
+  { label: 'เอิร์น วราภรณ์', color: '#A15F6D', bg: '#FBEDEF' },
+  { label: 'บอล ธนากร', color: '#4F7288', bg: '#EAF3F7' },
+  { label: 'หลิว บุญญารัตน์', color: '#5F7B3A', bg: '#EFF6E6' },
+  { label: "Song de' GUEST / แขกรับเชิญ", color: '#6B4FA1', bg: '#F2EEFA' },
+  { label: 'เอิร์ธ อนาวิน', color: '#34785C', bg: '#EAF7F0' },
+  { label: 'ศิลปิน GMM / โปรเจคพิเศษ', color: '#2563A8', bg: '#EAF2FB' },
+  { label: 'ครูสลา', color: '#A66A2B', bg: '#FFF0E1' },
+];
+
+const ARTIST_STYLE = ARTIST_OPTIONS.reduce((map, item) => {
+  map[item.label] = item;
+  return map;
+}, {});
+
 // ── SOURCE CHIPS ──────────────────────────────────────────
 export function buildSourceChips(sources) {
   const wrap = document.getElementById('schips');
@@ -103,7 +125,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="tm t-center" style="color:var(--accent)">${t.time}</td>
           <td>${typeBadge(t.type)}</td>
           <td class="wrap">${t.title || ''}</td>
-          <td>${t.artist || ''}</td>
+          <td>${artistBadge(t.artist)}</td>
           <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
           <td><span class="sztag">${t.size || ''}</span></td>
           <td>
@@ -145,10 +167,20 @@ function typeBadge(type) {
   return `<span class="tbadge" style="--type-color:${style.color};--type-bg:${style.bg}">${escapeHtml(label)}</span>`;
 }
 
+function artistBadge(artist) {
+  const label = String(artist || '').trim() || 'ยังไม่ระบุ';
+  const style = getArtistStyle(label);
+  return `<span class="artist-badge" style="--artist-color:${style.color};--artist-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
 function getTypeStyle(label) {
   if (TYPE_STYLE[label]) return TYPE_STYLE[label];
   if (label.startsWith('ถ่ายMV / CONTENT')) return TYPE_STYLE['ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'];
   return { color: 'var(--muted)', bg: 'var(--surface2)' };
+}
+
+function getArtistStyle(label) {
+  return ARTIST_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
 function escapeHtml(value) {
