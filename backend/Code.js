@@ -143,6 +143,8 @@ function doPost(e) {
         return respond(validateSheet(body));
       case "updateStatus":
         return respond(updateStatus(body));
+      case "updatePublishStatus":
+        return respond(updatePublishStatus(body));
       default:
         return respondErr("Unknown action: " + body.action);
     }
@@ -651,6 +653,26 @@ function updateStatus({ sourceId, rowNumber, status }) {
 
   logActivity(src.name, rowNumber, status);
   return { taskId, status, updatedAt: new Date().toISOString() };
+}
+
+function updatePublishStatus({ sourceId, rowNumber, status }) {
+  if (!VALID_STATUS.includes(status)) throw new Error("Invalid status");
+
+  const src = getSources().find((s) => s.id === String(sourceId));
+  if (!src) throw new Error("Source not found");
+
+  const ss = SpreadsheetApp.openById(extractSheetId(src.url));
+  const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
+  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 14)).getValues()[0];
+  const col = resolveColumns(headers);
+
+  sheet.getRange(rowNumber, col.PUBLISH_STATUS + 1).setValue(status);
+
+  const taskId = `${sourceId}_${rowNumber}`;
+  writeFirestore(`tasks/${taskId}`, { publishStatus: status, updatedAt: new Date().toISOString(), updatedVia: "webapp" }, true);
+  writeFirestore("meta/version", { version: Date.now().toString(), updatedAt: new Date().toISOString() });
+
+  return { taskId, publishStatus: status, updatedAt: new Date().toISOString() };
 }
 
 // ── EDIT SOURCE ───────────────────────────────────────────

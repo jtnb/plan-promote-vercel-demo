@@ -4,7 +4,7 @@
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js?v=date-format-1';
+         formatWeekday }                      from './ui.js?v=pub-status-1';
 
 const TYPE_OPTIONS = [
   { label: 'KV', color: '#2563A8', bg: '#EAF2FB' },
@@ -59,6 +59,20 @@ const OWNER_OPTIONS = [
 ];
 
 const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
+  map[item.label] = item;
+  return map;
+}, {});
+
+const PUBLISH_OWNER_OPTIONS = [
+  { label: 'เอิร์ธ',        color: '#4A6FA5', bg: '#EAF0F8' },
+  { label: 'เบลล์',         color: '#A0683A', bg: '#F8EFE6' },
+  { label: 'แพรวา',         color: '#4A7B5A', bg: '#EAF3EE' },
+  { label: 'ยังไม่ระบุ',    color: '#7A7570', bg: '#F4F2F0' },
+  { label: 'JIPATA PROD.',  color: '#2A7080', bg: '#E4F2F5' },
+  { label: 'XOFTCORE ST.',  color: '#6A4E8A', bg: '#EDE8F5' },
+];
+
+const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
   map[item.label] = item;
   return map;
 }, {});
@@ -178,13 +192,8 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td style="text-align:center">${ownerBadge(t.owner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td class="t-center">${channelBadge(t.channel)}</td>
-          <td>
-            <span class="owner-cell">
-              <span class="owner-av">${ownerInitials(t.publishOwner)}</span>
-              <span class="owner-name">${t.publishOwner || ''}</span>
-            </span>
-          </td>
-          <td><span class="sztag">${t.publishStatus || ''}</span></td>
+          <td class="t-center">${publishOwnerBadge(t.publishOwner)}</td>
+          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่เริ่ม', 'publishStatus')}</td>
           <td class="tmut">${t.note}</td>
         </tr>`;
       });
@@ -206,6 +215,13 @@ function ownerInitials(owner) {
 function ownerBadge(owner) {
   const label = String(owner || '').trim() || 'ยังไม่ระบุ';
   const style = OWNER_STYLE[label];
+  if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
+  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
+function publishOwnerBadge(owner) {
+  const label = String(owner || '').trim() || 'ยังไม่ระบุ';
+  const style = PUBLISH_OWNER_STYLE[label];
   if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
   return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}">${escapeHtml(label)}</span>`;
 }

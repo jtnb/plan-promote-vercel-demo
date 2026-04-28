@@ -92,5 +92,6 @@ export const api = {
   editSource:       (id, name, url, sheet, color) => gasPost('editSource',   { id, name, url, sheet, color }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
   validateSheet:    (url, sheet)                => gasGet('validateSheet',     { url, sheet }),
-  updateStatus:     (sourceId, rowNumber, status) => gasPost('updateStatus', { sourceId, rowNumber, status }),
+  updateStatus:        (sourceId, rowNumber, status) => gasPost('updateStatus',        { sourceId, rowNumber, status }),
+  updatePublishStatus: (sourceId, rowNumber, status) => gasPost('updatePublishStatus', { sourceId, rowNumber, status }),
 };

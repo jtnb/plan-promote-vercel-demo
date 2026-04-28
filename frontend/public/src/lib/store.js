@@ -130,18 +130,18 @@ function computeWeekday(dateStr) {
 }
 
 // ── TASK UPDATER (Optimistic) ─────────────────────────────
-export function applyTaskUpdate(sourceId, rowNumber, status) {
+export function applyTaskUpdate(sourceId, rowNumber, status, field = 'status') {
   const task = state.tasks.find(
     t => t.sourceId === String(sourceId) && t.rowNumber === rowNumber
   );
-  if (task) task.status = status;
+  if (task) task[field] = status;
 }
 
-export function rollbackTaskUpdate(sourceId, rowNumber, oldStatus) {
+export function rollbackTaskUpdate(sourceId, rowNumber, oldStatus, field = 'status') {
   const task = state.tasks.find(
     t => t.sourceId === String(sourceId) && t.rowNumber === rowNumber
   );
-  if (task) task.status = oldStatus;
+  if (task) task[field] = oldStatus;
 }
 
 // ── FIRESTORE PATCH ───────────────────────────────────────

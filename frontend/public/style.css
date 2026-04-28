@@ -345,7 +345,7 @@ th:has([data-col="size"]){width:140px;}
   background:var(--ch-bg,transparent);
   color:var(--ch-color,currentColor);
   font-size:11px;font-weight:700;letter-spacing:.02em;
-  font-family:'Sarabun',system-ui,sans-serif;white-space:nowrap;
+  font-family:'Sarabun',system-ui,sans-serif;white-space:normal;text-align:center;line-height:1.4;
 }
 .artist-badge{
   display:inline-flex;align-items:center;justify-content:center;
@@ -794,8 +794,8 @@ tr.ghd td{font-family:'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:
   border:1px solid var(--owner-color,currentColor);
   background:var(--owner-bg,transparent);
   color:var(--owner-color,currentColor);
-  font-size:12px;font-weight:700;line-height:1.2;
-  font-family:'Sarabun',system-ui,sans-serif;white-space:nowrap;
+  font-size:12px;font-weight:700;line-height:1.4;
+  font-family:'Sarabun',system-ui,sans-serif;white-space:normal;text-align:center;
 }
 .sdd{
   border-color:var(--border2);border-radius:7px;box-shadow:0 6px 20px rgba(0,0,0,.14);

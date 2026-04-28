@@ -37,14 +37,14 @@ export function statusBadge(status) {
   return `<span class="sbtn ${c.cls}" style="pointer-events:none;font-size:11px">${status}</span>`;
 }
 
-export function statusDropdown(sourceId, rowNumber, currentStatus) {
+export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'status') {
   const opts = STATUS_LIST.map(s => {
     const c = STATUS_CFG[s];
     return `<div class="dopt"
       data-src="${sourceId}"
       data-row="${rowNumber}"
-      data-status="${s}">
-      <span class="ddot" style="background:${c.dot}"></span>
+      data-status="${s}"
+      data-col-type="${colType}">
       ${s}
       ${currentStatus === s ? '<span class="dchk">✓</span>' : ''}
     </div>`;
@@ -55,7 +55,6 @@ export function statusDropdown(sourceId, rowNumber, currentStatus) {
     <div class="swrap">
       <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
         ${currentStatus}
-        <span class="ca">▾</span>
       </button>
       <div class="sdd">${opts}</div>
     </div>`;
@@ -80,7 +79,8 @@ export function bindStatusDropdowns(container, onStatusChange) {
       const sourceId  = opt.dataset.src;
       const rowNumber = parseInt(opt.dataset.row);
       const status    = opt.dataset.status;
-      await onStatusChange(sourceId, rowNumber, status);
+      const colType   = opt.dataset.colType || 'status';
+      await onStatusChange(sourceId, rowNumber, status, colType);
     });
   });
 }

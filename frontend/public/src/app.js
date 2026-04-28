@@ -21,10 +21,10 @@ import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=artist-badges-1';
+} from './components/table.js?v=pub-status-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
-import { toast } from './components/ui.js';
+import { toast } from './components/ui.js?v=pub-status-1';
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
@@ -417,20 +417,22 @@ function renderCurrentPage() {
 }
 
 // ── STATUS UPDATE ─────────────────────────────────────────
-export async function updateStatus(sourceId, rowNumber, newStatus) {
+export async function updateStatus(sourceId, rowNumber, newStatus, colType = 'status') {
   const task = state.tasks.find(t => t.sourceId === sourceId && t.rowNumber === rowNumber);
-  const oldStatus = task?.status;
+  const oldStatus = task?.[colType];
 
-  // Optimistic update
-  applyTaskUpdate(sourceId, rowNumber, newStatus);
+  applyTaskUpdate(sourceId, rowNumber, newStatus, colType);
   renderCurrentPage();
 
   try {
-    await api.updateStatus(sourceId, rowNumber, newStatus);
+    if (colType === 'publishStatus') {
+      await api.updatePublishStatus(sourceId, rowNumber, newStatus);
+    } else {
+      await api.updateStatus(sourceId, rowNumber, newStatus);
+    }
     toast('ok', 'บันทึกแล้ว', `→ ${newStatus}`);
   } catch (err) {
-    // Rollback
-    rollbackTaskUpdate(sourceId, rowNumber, oldStatus);
+    rollbackTaskUpdate(sourceId, rowNumber, oldStatus, colType);
     renderCurrentPage();
     toast('err', 'บันทึกไม่สำเร็จ', err.message);
   }
