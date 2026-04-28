@@ -1902,19 +1902,23 @@ body[data-theme="dark"] #app .topbar .brand::after{
 /* ── TABLE HORIZONTAL SCROLL FINAL ── */
 #page-table .tscroll{
   flex:1 1 auto;
+  min-height:0;
   min-width:0;
   max-width:100%;
   width:100%;
   display:block;
-  overflow-x:auto;
-  overflow-y:auto;
+  overflow-x:scroll !important;
+  overflow-y:auto !important;
   -webkit-overflow-scrolling:touch;
+  scrollbar-gutter:stable;
+  padding-bottom:10px;
 }
 #page-table table{
   width:1900px !important;
   min-width:1900px !important;
   max-width:none;
   table-layout:auto;
+  border-collapse:collapse;
 }
 #page-table th,
 #page-table td{
@@ -1931,7 +1935,30 @@ body[data-theme="dark"] #app .topbar .brand::after{
 /* Keep table overflow inside the table page, not the full app width. */
 #page-table{
   min-width:0;
+  height:calc(100vh - 64px);
+  min-height:0;
   overflow:hidden;
+}
+#page-table .stats-bar,
+#page-table .toolbar,
+#page-table .filter-panel{
+  flex:0 0 auto;
+}
+#page-table .tscroll::-webkit-scrollbar{
+  height:12px;
+}
+#page-table .tscroll::-webkit-scrollbar-track{
+  background:#f3ede7;
+  border-top:1px solid #e5d8cc;
+}
+#page-table .tscroll::-webkit-scrollbar-thumb{
+  background:#c9472b;
+  border-radius:999px;
+  border:3px solid #f3ede7;
+}
+body[data-theme="dark"] #page-table .tscroll::-webkit-scrollbar-track{
+  background:var(--surface2);
+  border-top-color:var(--border);
 }
 @media(max-width:760px){
   #app .topbar .nav{
