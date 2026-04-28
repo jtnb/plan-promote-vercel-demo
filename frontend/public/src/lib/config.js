@@ -10,12 +10,12 @@ export const config = {
       color: '#5EA529',
     },
     'jantanath.pang@gmail.com': {
-      name: 'Jantanath Busaba',
+      name: 'Pang',
       role: 'Admin',
       color: '#C27AFF',
     },
     'jantanathb@gmail.com': {
-      name: 'Jantanath Busaba',
+      name: 'Gnap',
       role: 'Graphic',
       color: '#21BCFF',
     },
