@@ -344,8 +344,8 @@ th:has([data-col="type"]){min-width:120px;max-width:160px;}
   border:1px solid var(--artist-color,currentColor);
   background:var(--artist-bg,transparent);
   color:var(--artist-color,currentColor);
-  font-size:12px;font-weight:700;line-height:1.2;
-  font-family:'Sarabun',system-ui,sans-serif;white-space:nowrap;
+  font-size:12px;font-weight:700;line-height:1.4;
+  font-family:'Sarabun',system-ui,sans-serif;white-space:normal;text-align:center;
 }
 .sztag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);background:var(--surface2);padding:1px 6px;border-radius:3px;border:1px solid var(--border);}
 .urgbadge{font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px;background:var(--s-late-bg);color:var(--s-late);border:1px solid var(--s-late-bd);margin-left:4px;animation:blink 1.5s infinite;}
