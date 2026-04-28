@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./style.css?v=session-design-4">
 </head>
 <body data-theme="light">
 
@@ -171,7 +171,7 @@
       <img class="brand-mark" src="./assets/song-de-logo.png" alt="Song De'">
       <div class="brand-text">
         <div class="brand-name">SONG DE'</div>
-        <div class="brand-tag">จัดตารางโปรโมตเพลง</div>
+        <div class="brand-sub">RELEASE BOARD</div>
       </div>
     </div>
     <nav class="nav">
@@ -187,11 +187,20 @@
       </div>
       <button class="btn-sm" id="sync-btn">↻ <span>ซิงค์</span></button>
       <button class="theme-toggle" id="theme-toggle" type="button" title="สลับธีม"><span id="themeIcon">☾</span></button>
-      <div class="user-chip">
-        <img class="user-avatar" id="user-pic" src="" alt="">
-        <span class="user-name-badge" id="user-name"></span>
+      <div class="session-panel" aria-label="สถานะผู้ใช้งาน">
+        <div class="user-chip">
+          <img class="user-avatar" id="user-pic" src="" alt="">
+          <span class="user-name-badge" id="user-name"></span>
+        </div>
+        <button class="signout-btn" id="signout-btn" type="button" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3.75H6.75A1.75 1.75 0 0 0 5 5.5v13A1.75 1.75 0 0 0 6.75 20.25H14"/>
+            <path d="M11 12h8.25"/>
+            <path d="m16.5 8.75 3.25 3.25-3.25 3.25"/>
+          </svg>
+          <span class="sr-only">ออกจากระบบ</span>
+        </button>
       </div>
-      <button class="signout-btn" id="signout-btn">ออกจากระบบ</button>
     </div>
   </div>
 
@@ -200,14 +209,27 @@
     <div class="dash-scroll">
       <div class="dash-hero">
         <div class="dash-inner">
-          <div class="dash-eyebrow">สัปดาห์ปล่อยเพลง · 24 — 30 เม.ย. 2026</div>
-          <div class="dash-greeting">สวัสดี, <span id="dash-user" style="color:var(--accent)">ทีมซองเดอ</span> — ทีมโปรโมต</div>
-          <div class="dash-sub">
-            <span>ซิงค์ล่าสุด</span> <b id="dashSync">–</b>
-            <span class="dash-sub-dot"></span>
-            <b id="dash-project-count">0</b> <span>โปรเจกต์ที่ทำอยู่</span>
-            <span class="dash-sub-dot"></span>
-            <b id="dash-team-count">0</b> <span>สมาชิกทีม</span>
+          <div class="dash-hero-head">
+            <div>
+              <div class="dash-kicker">SONG DE' MUSIC PROMOTION SCHEDULE</div>
+              <div class="dash-greeting">ตารางโปรโมตเพลงของ <span class="dash-brand-name">ซองเดอ</span></div>
+              <div class="dash-copy">ติดตามคิวปล่อยงาน สถานะชิ้นงาน ช่องทางโพสต์ และคนรับผิดชอบในที่เดียว</div>
+            </div>
+          </div>
+
+          <div class="dash-meta-row">
+            <div class="dash-meta-pill">
+              <span class="meta-label">ซิงค์ล่าสุด</span>
+              <b id="dashSync">–</b>
+            </div>
+            <div class="dash-meta-pill">
+              <span class="meta-label">โปรเจกต์</span>
+              <b id="dash-project-count">0</b>
+            </div>
+            <div class="dash-meta-pill">
+              <span class="meta-label">ทีมงาน</span>
+              <b id="dash-team-count">0</b>
+            </div>
           </div>
 
       <div class="kpi-row">
@@ -245,7 +267,10 @@
             <div>
               <div class="dl-section">
                 <div class="dl-head">
-                  <div class="dl-title"><span class="dl-flame">!</span><span>งานที่ต้องส่งเร็วๆ นี้</span></div>
+                  <div>
+                    <div class="dl-title"><span class="dl-flame">!</span><span>งานที่ต้องส่งเร็วๆ นี้</span></div>
+                    <div class="sec-sub">รายการที่ต้องตามก่อนถึงคิวปล่อยงาน</div>
+                  </div>
                   <span class="dl-badge" id="dlBadge">–</span>
                 </div>
                 <div class="dl-list" id="dlList"></div>
@@ -253,13 +278,13 @@
 
               <div class="sec-block">
                 <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span><span class="sec-num">LIVE</span></div>
-                <div class="sec-sub">% งานโปรโมตที่เสร็จในแต่ละเพลง</div>
+                <div class="sec-sub">ภาพรวมงานโปรโมตแยกตามเพลงและแคมเปญ</div>
                 <div class="src-prog-grid" id="spGrid"></div>
               </div>
             </div>
             <div>
               <div class="act-section">
-                <div class="sec-title" style="margin-bottom:4px"><span>Activity ล่าสุด</span><span class="sec-num">LIVE</span></div>
+                <div class="sec-title" style="margin-bottom:4px"><span>อัปเดตล่าสุด</span><span class="sec-num">LIVE</span></div>
                 <div class="sec-sub">การเปลี่ยนสถานะจากทีม</div>
                 <div class="act-list" id="actList"></div>
               </div>
@@ -529,11 +554,32 @@
 <script>
   window.__PP_DEV_BYPASS = (() => {
     const params = new URLSearchParams(window.location.search);
+    const hashDev = window.location.hash === '#dev';
     const localHost = ['', 'localhost', '127.0.0.1'].includes(window.location.hostname);
-    return params.get('dev') === '1' && (window.location.protocol === 'file:' || localHost);
+    const localRuntime = window.location.protocol === 'file:' || localHost;
+    const requested = params.get('dev') === '1' || hashDev;
+    if (localRuntime && requested) localStorage.setItem('pp_dev_bypass', '1');
+    return localRuntime && (requested || localStorage.getItem('pp_dev_bypass') === '1');
   })();
+
+  window.enablePlanPromoteDevBypass = () => {
+    localStorage.setItem('pp_dev_bypass', '1');
+    const params = new URLSearchParams(window.location.search);
+    params.set('dev', '1');
+    window.location.search = params.toString();
+    return true;
+  };
+
+  window.disablePlanPromoteDevBypass = () => {
+    localStorage.removeItem('pp_dev_bypass');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('dev');
+    url.hash = '';
+    window.location.href = url.toString();
+    return true;
+  };
 </script>
-<script type="module" src="./src/app.js?v=dev-bypass-1"></script>
+<script type="module" src="./src/app.js?v=dev-bypass-2"></script>
 
 </body>
 </html>

@@ -33,6 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindNav();
   bindGlobalEvents();
   bindPageEvents();
+  exposeDevBypassHelpers();
 
   if (isDevBypass()) {
     startDevBypass();
@@ -61,9 +62,38 @@ function startLoginClock() {
 }
 
 function isDevBypass() {
-  const dev = new URLSearchParams(window.location.search).get('dev') === '1';
-  const localHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
-  return window.__PP_DEV_BYPASS || (dev && (window.location.protocol === 'file:' || localHost));
+  if (!isLocalRuntime()) return false;
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('dev') === '1' || window.location.hash === '#dev';
+  if (requested) localStorage.setItem('pp_dev_bypass', '1');
+  return window.__PP_DEV_BYPASS || requested || localStorage.getItem('pp_dev_bypass') === '1';
+}
+
+function isLocalRuntime() {
+  return window.location.protocol === 'file:' ||
+    ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+}
+
+function exposeDevBypassHelpers() {
+  window.enablePlanPromoteDevBypass = () => {
+    if (!isLocalRuntime()) {
+      console.warn('Dev bypass ใช้ได้เฉพาะ file://, localhost หรือ 127.0.0.1');
+      return false;
+    }
+    localStorage.setItem('pp_dev_bypass', '1');
+    window.location.reload();
+    return true;
+  };
+
+  window.disablePlanPromoteDevBypass = () => {
+    localStorage.removeItem('pp_dev_bypass');
+    clearToken();
+    const cleanUrl = window.location.origin === 'null'
+      ? window.location.pathname
+      : `${window.location.origin}${window.location.pathname}`;
+    window.location.href = cleanUrl;
+    return true;
+  };
 }
 
 function startDevBypass() {
@@ -208,8 +238,6 @@ function showApp() {
   const name = document.getElementById('user-name');
   if (pic && state.user?.picture) pic.src = state.user.picture;
   if (name) name.textContent = state.user?.name || '';
-  const dashUser = document.getElementById('dash-user');
-  if (dashUser) dashUser.textContent = state.user?.name || 'ทีมซองเดอ';
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
@@ -473,6 +501,10 @@ function bindGlobalEvents() {
 
   // Sign out
   document.getElementById('signout-btn')?.addEventListener('click', async () => {
+    if (isDevBypass()) {
+      window.disablePlanPromoteDevBypass?.();
+      return;
+    }
     clearSessionData();
     await signOutUser();
   });

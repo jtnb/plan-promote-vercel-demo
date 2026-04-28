@@ -39,7 +39,7 @@ function renderKPIs(state, stats) {
   setText('k-urg',   urgent.length);
   setText('k-src',   state.sources.length);
   setText('k-done-t', `${stats.done} จาก ${stats.total}`);
-  setText('k-urg-t',  urgent.length > 0 ? '⚠ ต้องการความสนใจ' : '');
+  setText('k-urg-t',  urgent.length > 0 ? 'ต้องติดตามก่อนปล่อยงาน' : 'ไม่มีงานเร่งด่วน');
 }
 
 // ── SOURCE PROGRESS ───────────────────────────────────────
@@ -97,7 +97,7 @@ function renderDeadlineAlerts(tasks) {
         const isLate = t.deadline < today;
         return `
           <div class="dl-row${isLate ? '' : ' warn'}">
-            <span class="dl-time">${isLate ? '🔴 เกินกำหนด' : '🟡 ' + t.deadline.slice(5)}</span>
+            <span class="dl-time">${isLate ? 'เกินกำหนด' : t.deadline.slice(5)}</span>
             <span class="dl-src" style="background:${t.sourceColor}22;color:${t.sourceColor}">
               ${t.sourceName.slice(0, 6)}
             </span>
@@ -108,7 +108,7 @@ function renderDeadlineAlerts(tasks) {
             </span>
           </div>`;
       }).join('')
-    : '<div style="font-size:12px;color:var(--muted);padding:8px 0">ไม่มีงานด่วน 🎉</div>';
+    : '<div class="dash-empty">ไม่มีงานด่วนใน 48 ชั่วโมงข้างหน้า</div>';
 }
 
 // ── ACTIVITY LOG ──────────────────────────────────────────
