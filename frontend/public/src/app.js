@@ -500,13 +500,24 @@ function bindGlobalEvents() {
 
   // Sign in button
   document.getElementById('signin-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('signin-btn');
+    if (btn?.dataset.loading === '1') return;
     try {
+      if (btn) {
+        btn.dataset.loading = '1';
+        btn.disabled = true;
+      }
       sessionStorage.setItem('pp_login_intent', '1');
       await signInWithGoogle();
     }
     catch (err) {
       sessionStorage.removeItem('pp_login_intent');
       toast('err', 'Login ไม่สำเร็จ', err.message);
+    } finally {
+      if (btn) {
+        btn.dataset.loading = '0';
+        btn.disabled = false;
+      }
     }
   });
 

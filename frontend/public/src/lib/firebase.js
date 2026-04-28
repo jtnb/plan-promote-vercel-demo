@@ -24,13 +24,24 @@ export const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.addScope('https://www.googleapis.com/auth/userinfo.email');
 
+let signInPromise = null;
+
 export async function signInWithGoogle() {
   if (window.location.protocol === 'file:') {
     throw new Error('Google Login ใช้กับ file:// ไม่ได้ กรุณาเปิดผ่าน http://127.0.0.1:5174/index.html หรือ Vercel');
   }
-  await setPersistence(auth, inMemoryPersistence);
-  const result = await signInWithPopup(auth, provider);
-  return result;
+  if (signInPromise) return signInPromise;
+
+  signInPromise = (async () => {
+    await setPersistence(auth, inMemoryPersistence);
+    return signInWithPopup(auth, provider);
+  })();
+
+  try {
+    return await signInPromise;
+  } finally {
+    signInPromise = null;
+  }
 }
 
 export async function signOutUser() {
