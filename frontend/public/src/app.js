@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindGlobalEvents();
   bindPageEvents();
   exposeDevBypassHelpers();
+  enforceProductionAuth();
 
   if (isDevBypass()) {
     startDevBypass();
@@ -62,7 +63,10 @@ function startLoginClock() {
 }
 
 function isDevBypass() {
-  if (!isLocalRuntime()) return false;
+  if (!isLocalRuntime()) {
+    localStorage.removeItem('pp_dev_bypass');
+    return false;
+  }
   const params = new URLSearchParams(window.location.search);
   const requested = params.get('dev') === '1' || window.location.hash === '#dev';
   if (requested) localStorage.setItem('pp_dev_bypass', '1');
@@ -72,6 +76,13 @@ function isDevBypass() {
 function isLocalRuntime() {
   return window.location.protocol === 'file:' ||
     ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+}
+
+function enforceProductionAuth() {
+  if (isLocalRuntime()) return;
+  localStorage.removeItem('pp_dev_bypass');
+  sessionStorage.removeItem('pp_login_intent');
+  window.__PP_DEV_BYPASS = false;
 }
 
 function exposeDevBypassHelpers() {
