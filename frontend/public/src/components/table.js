@@ -185,17 +185,17 @@ export function renderTable(tasks, sources, onStatusChange) {
         html += `<tr class="row${isUrg ? ' urg-row' : ''}">
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center">${formatDateCell(t.date)}</td>
-          <td class="tmut t-center${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
+          <td class="tmut t-center tday${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
           <td class="tm t-center tm-time" style="color:#000">${t.time}</td>
           <td class="t-center td-type">${typeBadge(t.type)}</td>
           <td class="wrap t-center">${t.title || ''}</td>
           <td class="t-center">${artistBadge(t.artist)}</td>
           <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
-          <td style="color:#000;text-align:center">${t.size || ''}</td>
-          <td style="text-align:center">${ownerBadge(t.owner)}</td>
+          <td class="size-cell">${t.size || ''}</td>
+          <td class="owner-cell-td">${ownerBadge(t.owner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td class="t-center">${channelBadge(t.channel)}</td>
-          <td class="t-center">${publishOwnerBadge(t.publishOwner)}</td>
+          <td class="publish-owner-cell-td">${publishOwnerBadge(t.publishOwner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่เริ่ม', 'publishStatus')}</td>
           <td class="tmut note-cell">${t.note ?? ''}</td>
         </tr>`;

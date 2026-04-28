@@ -21,7 +21,7 @@ import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=raw-note-wrap-1';
+} from './components/table.js?v=publish-owner-col-wrap-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js?v=status-caret-align-2';
