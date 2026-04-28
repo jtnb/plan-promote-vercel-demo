@@ -63,6 +63,39 @@ const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
   return map;
 }, {});
 
+// keyword → style (longest/most-specific keywords first)
+const CHANNEL_RULES = [
+  { key: 'ทุกช่องทาง',      color: '#A84F1A', bg: '#FFF0E6' },
+  { key: 'หมัดหลอย',        color: '#7A5230', bg: '#F5EDE5' },
+  { key: 'ส่องเด้ออ้าย',    color: '#2A7868', bg: '#E4F3F0' },
+  { key: 'บ้านครูสลา',      color: '#2560A0', bg: '#E4EEF8' },
+  { key: 'จิปาถะ',          color: '#246038', bg: '#E4F2EA' },
+  { key: 'Softtalk',        color: '#8A4060', bg: '#F6EAF0' },
+  { key: 'ช่อง FC',         color: '#7050A8', bg: '#EEE8F8' },
+  { key: 'ส่วนตัว',         color: '#7050A8', bg: '#EEE8F8' },
+  { key: 'ส่งให้ศิลปิน',    color: '#502880', bg: '#EBE4F6' },
+  { key: 'ช่องแยก',         color: '#8A7020', bg: '#F8F2DC' },
+  { key: 'TikTok',          color: '#1A1A1A', bg: '#EBEBEB' },
+  { key: 'SHORTS',          color: '#B02020', bg: '#FCEAEA' },
+  { key: 'YouTube',         color: '#B02020', bg: '#FCEAEA' },
+  { key: 'Facebook',        color: '#1A4FA3', bg: '#E8EEF7' },
+  { key: 'IG',              color: '#1A4FA3', bg: '#E8EEF7' },
+  { key: 'ยังไม่ระบุ',      color: '#6F7480', bg: '#F3F4F6' },
+];
+
+function getChannelStyle(label) {
+  for (const rule of CHANNEL_RULES) {
+    if (label.includes(rule.key)) return rule;
+  }
+  return { color: '#6F7480', bg: '#F3F4F6' };
+}
+
+function channelBadge(channel) {
+  const label = String(channel || '').trim() || 'ยังไม่ระบุ';
+  const style = getChannelStyle(label);
+  return `<span class="chbadge" style="--ch-color:${style.color};--ch-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
 // ── SOURCE CHIPS ──────────────────────────────────────────
 export function buildSourceChips(sources) {
   const wrap = document.getElementById('schips');
@@ -137,14 +170,14 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="tm t-center">${formatDateCell(t.date)}</td>
           <td class="tmut t-center${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
           <td class="tm t-center" style="color:#000">${t.time}</td>
-          <td>${typeBadge(t.type)}</td>
+          <td class="t-center">${typeBadge(t.type)}</td>
           <td class="wrap">${t.title || ''}</td>
           <td>${artistBadge(t.artist)}</td>
           <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
-          <td style="color:#000">${t.size || ''}</td>
-          <td>${ownerBadge(t.owner)}</td>
-          <td>${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
-          <td style="font-size:12px">${t.channel}</td>
+          <td style="color:#000;text-align:center">${t.size || ''}</td>
+          <td style="text-align:center">${ownerBadge(t.owner)}</td>
+          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
+          <td class="t-center">${channelBadge(t.channel)}</td>
           <td>
             <span class="owner-cell">
               <span class="owner-av">${ownerInitials(t.publishOwner)}</span>
