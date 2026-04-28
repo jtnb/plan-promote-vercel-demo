@@ -750,6 +750,15 @@ tr.ghd td{font-family:'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:
 .owner-cell{display:flex;align-items:center;gap:7px;}
 .owner-av{width:22px;height:22px;border-radius:50%;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;}
 .owner-name{font-size:12px;}
+.owner-badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:24px;padding:3px 10px;border-radius:999px;
+  border:1px solid var(--owner-color,currentColor);
+  background:var(--owner-bg,transparent);
+  color:var(--owner-color,currentColor);
+  font-size:12px;font-weight:700;line-height:1.2;
+  font-family:'Sarabun',system-ui,sans-serif;white-space:nowrap;
+}
 .sdd{
   border-color:var(--border2);border-radius:7px;box-shadow:0 6px 20px rgba(0,0,0,.14);
   opacity:0;transform:translateY(-4px) scale(.97);pointer-events:none;transition:opacity .13s,transform .13s;

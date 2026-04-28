@@ -49,6 +49,20 @@ const ARTIST_STYLE = ARTIST_OPTIONS.reduce((map, item) => {
   return map;
 }, {});
 
+const OWNER_OPTIONS = [
+  { label: 'เอิร์ธ',        color: '#2E7D6A', bg: '#E6F4F1' },
+  { label: 'เบลล์',         color: '#9C6070', bg: '#F6EAED' },
+  { label: 'แพรวา',         color: '#7264A3', bg: '#EEEAF6' },
+  { label: 'ยังไม่ระบุ',    color: '#6F7480', bg: '#F3F4F6' },
+  { label: 'JIPATA PROD.',  color: '#3C5E8A', bg: '#E8EFF7' },
+  { label: 'XOFTCORE ST.',  color: '#7A4A5E', bg: '#F3E9ED' },
+];
+
+const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
+  map[item.label] = item;
+  return map;
+}, {});
+
 // ── SOURCE CHIPS ──────────────────────────────────────────
 export function buildSourceChips(sources) {
   const wrap = document.getElementById('schips');
@@ -127,13 +141,8 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="wrap">${t.title || ''}</td>
           <td>${artistBadge(t.artist)}</td>
           <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
-          <td><span class="sztag">${t.size || ''}</span></td>
-          <td>
-            <span class="owner-cell">
-              <span class="owner-av">${ownerInitials(t.owner)}</span>
-              <span class="owner-name">${t.owner}</span>
-            </span>
-          </td>
+          <td style="color:#000">${t.size || ''}</td>
+          <td>${ownerBadge(t.owner)}</td>
           <td>${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td style="font-size:12px">${t.channel}</td>
           <td>
@@ -158,7 +167,14 @@ export function renderTable(tasks, sources, onStatusChange) {
 }
 
 function ownerInitials(owner) {
-  return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
+  return owner ? owner.slice(0, 2) : '?';
+}
+
+function ownerBadge(owner) {
+  const label = String(owner || '').trim() || 'ยังไม่ระบุ';
+  const style = OWNER_STYLE[label];
+  if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
+  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}">${escapeHtml(label)}</span>`;
 }
 
 function typeBadge(type) {
