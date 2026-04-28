@@ -6,19 +6,20 @@ import { statusDropdown, bindStatusDropdowns,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=date-format-1';
 
-const CONTENT_TYPE_STYLE = { color: '#6941C6', bg: '#F4EBFF' };
-
 const TYPE_OPTIONS = [
-  { label: 'KV', color: '#155EEF', bg: '#EAF1FF' },
-  { label: 'AD', color: '#B42318', bg: '#FEE4E2' },
-  { label: 'MV MASTER 4K', color: '#B54708', bg: '#FEF0C7' },
-  { label: 'MV ANOTHER VER.', color: '#026AA2', bg: '#E0F2FE' },
-  { label: 'AD CLIP', color: '#344054', bg: '#EAECF0' },
-  { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', ...CONTENT_TYPE_STYLE },
-  { label: 'ประชุม', color: '#92400E', bg: '#FEF3C7' },
-  { label: 'ยังไม่เลือก', color: '#C1121F', bg: '#FFE4E6' },
-  { label: 'ใส่เสียง', color: '#3B7C0F', bg: '#ECFDF3' },
-  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#C2410C', bg: '#FFEDD5' },
+  { label: 'KV', color: '#2563A8', bg: '#EAF2FB' },
+  { label: 'AD', color: '#A33A4A', bg: '#FCECEF' },
+  { label: 'MV MASTER 4K', color: '#9A6A18', bg: '#FFF4D8' },
+  { label: 'MV ANOTHER VER.', color: '#237C8E', bg: '#E8F6F8' },
+  { label: 'AD CLIP', color: '#5B6472', bg: '#F0F2F5' },
+  { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', color: '#6B4FA1', bg: '#F2EEFA' },
+  { label: 'ประชุม', color: '#7C5E22', bg: '#F8F1DF' },
+  { label: 'ยังไม่เลือก', color: '#6F7480', bg: '#F3F4F6' },
+  { label: 'ใส่เสียง', color: '#34785C', bg: '#EAF7F0' },
+  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#4F7288', bg: '#EAF3F7' },
+  { label: 'TEASER', color: '#B05E2E', bg: '#FFF0E6' },
+  { label: 'Softtalk', color: '#9B5374', bg: '#FBEFF5' },
+  { label: 'บ้านครูสลา', color: '#5F7B3A', bg: '#EFF6E6' },
 ];
 
 const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
@@ -146,7 +147,7 @@ function typeBadge(type) {
 
 function getTypeStyle(label) {
   if (TYPE_STYLE[label]) return TYPE_STYLE[label];
-  if (label.startsWith('ถ่ายMV / CONTENT')) return CONTENT_TYPE_STYLE;
+  if (label.startsWith('ถ่ายMV / CONTENT')) return TYPE_STYLE['ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'];
   return { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
