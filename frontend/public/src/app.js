@@ -21,7 +21,7 @@ import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=type-badge-colors-1';
+} from './components/table.js?v=type-badge-colors-2';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js';
@@ -154,7 +154,7 @@ function applyDevMockData() {
     buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 3, tomorrow, '14:30', 'ส่ง Pitch เพลย์ลิสต์', 'Spotify / JOOX', 'พี่แป้ง', nextDay, 'รอดำเนินการ', 'AD'),
     buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 4, nextDay, '19:00', 'โพสต์ Live Session Cut', 'YouTube Shorts', 'น้องมายด์', nextDay, 'เสร็จแล้ว', 'MV MASTER 4K'),
     buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 2, ymd, '11:00', 'เตรียม Caption โปรโมต', 'Facebook', 'ทีมคอนเทนต์', tomorrow, 'เสร็จแล้ว', 'MV ANOTHER VER.'),
-    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'พี่แป้ง', nextDay, 'กำลังทำ', 'ถ่ายMV / CONTENT /'),
+    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'พี่แป้ง', nextDay, 'กำลังทำ', 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'),
     buildDevTask('dev_3', 'อยากสิฮักได้ด้', '#7B2CFF', 2, ymd, '18:00', 'ตรวจ Artwork ก่อนโพสต์', 'Instagram', 'น้องมายด์', tomorrow, 'รอดำเนินการ', 'ส่งลงระบบ/ลิขสิทธิ์'),
   ];
   state.lastSync = new Date();

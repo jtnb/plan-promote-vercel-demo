@@ -6,13 +6,15 @@ import { statusDropdown, bindStatusDropdowns,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=date-format-1';
 
+const CONTENT_TYPE_STYLE = { color: '#67349A', bg: '#F0E7FA' };
+
 const TYPE_OPTIONS = [
   { label: 'KV', color: '#0B57D0', bg: '#E8F0FE' },
   { label: 'AD', color: '#F4B6AE', bg: '#FFF0ED' },
   { label: 'MV MASTER 4K', color: '#F9D77E', bg: '#FFF8E1' },
   { label: 'MV ANOTHER VER.', color: '#BFE3F5', bg: '#EEF8FD' },
   { label: 'AD CLIP', color: '#DADCE0', bg: '#F5F6F7' },
-  { label: 'ถ่ายMV / CONTENT /', color: '#67349A', bg: '#F0E7FA' },
+  { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', ...CONTENT_TYPE_STYLE },
   { label: 'ประชุม', color: '#8A4300', bg: '#F8E9D8' },
   { label: 'ยังไม่เลือก', color: '#C90000', bg: '#FCE8E6' },
   { label: 'ใส่เสียง', color: '#D7EEC8', bg: '#F2FAED' },
@@ -61,8 +63,10 @@ export function initFilterOptions(tasks) {
   if (ownEl) ownEl.innerHTML = '<option value="">ทั้งหมด</option>' + owners.map(o => `<option>${o}</option>`).join('');
   if (typeEl) {
     const currentType = typeEl.value;
+    const taskTypes = [...new Set(tasks.map(t => String(t.type || '').trim()).filter(Boolean))];
+    const typeLabels = [...new Set([...TYPE_OPTIONS.map(t => t.label), ...taskTypes])];
     typeEl.innerHTML = '<option value="">ทั้งหมด</option>' +
-      TYPE_OPTIONS.map(t => `<option value="${escapeHtml(t.label)}">${escapeHtml(t.label)}</option>`).join('');
+      typeLabels.map(label => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join('');
     typeEl.value = currentType;
   }
 
@@ -136,8 +140,14 @@ function ownerInitials(owner) {
 
 function typeBadge(type) {
   const label = String(type || '').trim() || 'ยังไม่เลือก';
-  const style = TYPE_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
+  const style = getTypeStyle(label);
   return `<span class="tbadge" style="--type-color:${style.color};--type-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
+function getTypeStyle(label) {
+  if (TYPE_STYLE[label]) return TYPE_STYLE[label];
+  if (label.startsWith('ถ่ายMV / CONTENT')) return CONTENT_TYPE_STYLE;
+  return { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
 function escapeHtml(value) {

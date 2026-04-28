@@ -1905,6 +1905,9 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #app #fpanel.filter-panel.open{
   display:flex !important;
 }
+#app #fp-type{
+  min-width:320px;
+}
 
 /* ── TABLE HORIZONTAL SCROLL FINAL ── */
 #page-table .tscroll{
