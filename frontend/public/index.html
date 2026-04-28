@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=publish-owner-header-2">
+<link rel="stylesheet" href="./style.css?v=clear-filter-sep-1">
 </head>
 <body data-theme="light">
 
@@ -320,58 +320,19 @@
       <div class="vsep"></div>
       <div class="chips" id="schips"></div>
       <div class="vsep"></div>
-      <button class="filter-toggle" id="ftoggle">
-        ⚙ ตัวกรอง <span class="active-count" id="fcount" style="display:none">0</span>
-      </button>
+      <div class="toolbar-dates" aria-label="กรองวันที่">
+        <label><span>วันที่ (จาก)</span><input type="date" id="fp-df"></label>
+        <label><span>วันที่ (ถึง)</span><input type="date" id="fp-dt"></label>
+        <span class="toolbar-date-sep" aria-hidden="true"></span>
+        <button class="date-clear-btn" id="fp-clear-btn" type="button" title="ล้างฟิลเตอร์" aria-label="ล้างฟิลเตอร์">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+            <path d="M5 19 19 5"/>
+          </svg>
+          <span>ล้างฟิลเตอร์</span>
+        </button>
+      </div>
       <span class="rcount" id="rc">– rows</span>
-    </div>
-
-    <!-- FILTER PANEL -->
-    <div class="filter-panel" id="fpanel">
-      <div class="fp-group">
-        <span class="fp-label">สถานะ</span>
-        <select class="fp-select" id="fp-stat">
-          <option value="">ทั้งหมด</option>
-          <option>เสร็จแล้ว</option><option>กำลังทำ</option>
-          <option>รอดำเนินการ</option><option>เกินกำหนด</option>
-        </select>
-      </div>
-      <div class="fp-group">
-        <span class="fp-label">ประเภทงาน</span>
-        <select class="fp-select" id="fp-type">
-          <option value="">ทั้งหมด</option>
-          <option>KV</option>
-          <option>AD</option>
-          <option>MV MASTER 4K</option>
-          <option>MV ANOTHER VER.</option>
-          <option>AD CLIP</option>
-          <option>ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ</option>
-          <option>ประชุม</option>
-          <option>ยังไม่เลือก</option>
-          <option>ใส่เสียง</option>
-          <option>ส่งลงระบบ/ลิขสิทธิ์</option>
-          <option>TEASER</option>
-          <option>Softtalk</option>
-          <option>บ้านครูสลา</option>
-        </select>
-      </div>
-      <div class="fp-group">
-        <span class="fp-label">ช่องทาง</span>
-        <select class="fp-select" id="fp-ch"></select>
-      </div>
-      <div class="fp-group">
-        <span class="fp-label">ผู้รับผิดชอบ</span>
-        <select class="fp-select" id="fp-own"></select>
-      </div>
-      <div class="fp-group">
-        <span class="fp-label">วันที่ (จาก)</span>
-        <input type="date" class="fp-select" id="fp-df">
-      </div>
-      <div class="fp-group">
-        <span class="fp-label">วันที่ (ถึง)</span>
-        <input type="date" class="fp-select" id="fp-dt">
-      </div>
-      <button class="fp-clear" id="fp-clear-btn">✕ ล้าง Filter</button>
     </div>
 
     <div class="tscroll">
@@ -613,7 +574,7 @@
     return true;
   };
 </script>
-<script type="module" src="./src/app.js?v=publish-owner-col-wrap-1"></script>
+<script type="module" src="./src/app.js?v=clear-filter-sep-1"></script>
 
 </body>
 </html>
