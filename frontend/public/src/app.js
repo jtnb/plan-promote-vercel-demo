@@ -16,12 +16,12 @@ import {
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=weekday-detail-filter-1';
+} from './lib/store.js?v=header-menu-filters-2';
 import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=type-badge-colors-3';
+} from './components/table.js?v=header-menu-filters-2';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js';
@@ -621,16 +621,22 @@ window.pp = {
 function bindPageEvents() {
   bindAddSheetToggle();
   bindFilterToggle();
+  bindHeaderFilters();
 
   // Filter toggle
 
   // Filter clear
   document.getElementById('fp-clear-btn')?.addEventListener('click', () => {
-    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: '', dateTo: '', q: '' };
+    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: '', dateTo: '', q: '', columnSets: {} };
     ['fp-stat', 'fp-type', 'fp-ch', 'fp-own', 'fp-df', 'fp-dt'].forEach(id => {
       const el = document.getElementById(id); if (el) el.value = '';
     });
     const q = document.getElementById('q'); if (q) q.value = '';
+    document.querySelectorAll('#schips [data-src]').forEach(el => {
+      el.classList.toggle('on', el.dataset.src === 'all');
+    });
+    closeHeaderFilterMenu();
+    syncHeaderFilterButtons();
     updateFilterCount();
     renderCurrentPage();
   });
@@ -718,6 +724,7 @@ function bindAddSheetToggle() {
 }
 
 function updateFilterCount() {
+  const columnValues = Object.values(state.filters.columnSets || {}).filter(values => values?.length);
   const values = [
     state.filters.status,
     state.filters.type,
@@ -727,6 +734,7 @@ function updateFilterCount() {
     state.filters.dateTo,
     state.filters.q,
     state.filters.src !== 'all' ? state.filters.src : '',
+    ...columnValues,
   ].filter(Boolean);
   const count = document.getElementById('fcount');
   const toggle = document.getElementById('ftoggle');
@@ -735,6 +743,7 @@ function updateFilterCount() {
     count.textContent = values.length;
   }
   toggle?.classList.toggle('active', values.length > 0 || document.getElementById('fpanel')?.classList.contains('open'));
+  syncHeaderFilterButtons();
 }
 
 function getReportTasksFromDom() {
@@ -745,3 +754,164 @@ function getReportTasksFromDom() {
 }
 
 function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+const HEADER_FILTERS = {
+  no: t => [t.order, t.rowNumber].filter(Boolean),
+  date: t => [t.date],
+  day: t => [t.day],
+  time: t => [t.time],
+  type: t => [t.type],
+  title: t => [t.title || t.song || t.sourceName],
+  artist: t => [t.artist],
+  detail: t => [t.detail],
+  size: t => [t.size],
+  owner: t => [t.owner],
+  status: t => [t.status],
+  channel: t => [t.channel],
+  publishOwner: t => [t.publishOwner],
+  publishStatus: t => [t.publishStatus],
+  note: t => [t.note],
+};
+
+const HEADER_FILTER_LABELS = {
+  no: 'ลำดับ',
+  date: 'วัน/เดือน/ปี',
+  day: 'วัน',
+  time: 'เวลา',
+  type: 'ประเภทงาน',
+  title: 'งานจาก MV',
+  artist: 'ศิลปิน',
+  detail: 'รายละเอียดชิ้นงาน',
+  size: 'ขนาดภาพ',
+  owner: 'ผู้รับผิดชอบ',
+  status: 'สถานะชิ้นงาน',
+  channel: 'ช่องทางปล่อยงาน',
+  publishOwner: 'คนลงระบบ',
+  publishStatus: 'สถานะลงระบบ',
+  note: 'หมายเหตุ',
+};
+
+function bindHeaderFilters() {
+  if (document.body.dataset.boundHeaderFilters === '1') return;
+  document.body.dataset.boundHeaderFilters = '1';
+
+  document.addEventListener('click', event => {
+    const btn = event.target.closest('.th-filter-btn');
+    const menu = event.target.closest('.header-filter-menu');
+    if (btn) {
+      event.preventDefault();
+      openHeaderFilterMenu(btn);
+      return;
+    }
+    if (!menu) closeHeaderFilterMenu();
+  });
+}
+
+function openHeaderFilterMenu(btn) {
+  const col = btn.dataset.col;
+  if (!col) return;
+
+  const existing = document.querySelector('.header-filter-menu');
+  if (existing?.dataset.col === col) {
+    closeHeaderFilterMenu();
+    return;
+  }
+  closeHeaderFilterMenu();
+
+  const options = getHeaderFilterOptions(col);
+  const selected = new Set(state.filters.columnSets?.[col] || []);
+  const label = HEADER_FILTER_LABELS[col] || btn.textContent.trim() || 'Filter';
+  const menu = document.createElement('div');
+  menu.className = 'header-filter-menu';
+  menu.dataset.col = col;
+  menu.innerHTML = `
+    <div class="hfm-head">
+      <div>
+        <div class="hfm-kicker">FILTER BY</div>
+        <div class="hfm-title">${escapeHtml(label)}</div>
+      </div>
+      <div class="hfm-count">${selected.size || 'ALL'}</div>
+    </div>
+    ${options.length > 8 ? '<input class="hfm-search" type="search" placeholder="ค้นหาตัวเลือก...">' : ''}
+    <div class="hfm-list">
+      ${options.length ? options.map(value => `
+        <label class="hfm-option">
+          <input type="checkbox" value="${escapeAttr(value)}" ${selected.has(value) ? 'checked' : ''}>
+          <span>${escapeHtml(value)}</span>
+        </label>
+      `).join('') : '<div class="hfm-empty">ไม่มีข้อมูล</div>'}
+    </div>
+    <div class="hfm-actions">
+      <button class="hfm-clear" type="button">ล้าง</button>
+      <button class="hfm-apply" type="button">Apply</button>
+    </div>
+  `;
+
+  document.body.appendChild(menu);
+  const rect = btn.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const left = Math.min(Math.max(12, rect.left), window.innerWidth - menuRect.width - 12);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${rect.bottom + 8}px`;
+
+  menu.querySelector('.hfm-search')?.addEventListener('input', event => {
+    const query = event.target.value.trim().toLowerCase();
+    menu.querySelectorAll('.hfm-option').forEach(option => {
+      option.hidden = !option.textContent.toLowerCase().includes(query);
+    });
+  });
+
+  menu.querySelector('.hfm-apply')?.addEventListener('click', () => {
+    const values = [...menu.querySelectorAll('input:checked')].map(input => input.value);
+    state.filters.columnSets = state.filters.columnSets || {};
+    if (values.length) {
+      state.filters.columnSets[col] = values;
+    } else {
+      delete state.filters.columnSets[col];
+    }
+    closeHeaderFilterMenu();
+    updateFilterCount();
+    renderCurrentPage();
+  });
+
+  menu.querySelector('.hfm-clear')?.addEventListener('click', () => {
+    state.filters.columnSets = state.filters.columnSets || {};
+    delete state.filters.columnSets[col];
+    closeHeaderFilterMenu();
+    updateFilterCount();
+    renderCurrentPage();
+  });
+}
+
+function closeHeaderFilterMenu() {
+  document.querySelector('.header-filter-menu')?.remove();
+}
+
+function getHeaderFilterOptions(col) {
+  const read = HEADER_FILTERS[col];
+  if (!read) return [];
+  return [...new Set(state.tasks.flatMap(task => read(task)
+    .map(value => String(value || '').trim())
+    .filter(Boolean)))]
+    .sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+}
+
+function syncHeaderFilterButtons() {
+  document.querySelectorAll('.th-filter-btn').forEach(btn => {
+    const active = Boolean(state.filters.columnSets?.[btn.dataset.col]?.length);
+    btn.classList.toggle('active', active);
+  });
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeAttr(value) {
+  return escapeHtml(value);
+}

@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=type-badge-colors-3">
+<link rel="stylesheet" href="./style.css?v=header-menu-filters-7">
 </head>
 <body data-theme="light">
 
@@ -373,13 +373,25 @@
 
     <div class="tscroll">
       <table>
-        <thead><tr>
-          <th style="width:52px">ลำดับ</th><th>วัน/เดือน/ปี</th><th>วัน</th><th>เวลา</th>
-          <th>ประเภทงาน</th><th>งานจาก MV</th><th>ศิลปิน</th><th>รายละเอียดชิ้นงาน</th>
-          <th>ขนาดภาพ</th><th>ผู้รับผิดชอบ</th><th style="min-width:140px">สถานะชิ้นงาน</th>
-          <th>ช่องทางที่ปล่อยผลงาน</th><th>ผู้รับผิดชอบลงระบบ</th>
-          <th>สถานะลงระบบ</th><th>หมายเหตุ</th>
-        </tr></thead>
+        <thead>
+          <tr>
+            <th style="width:64px"><button class="th-filter-btn" data-col="no" type="button"><span class="th-label">ลำดับ</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="date" type="button"><span class="th-label">วัน/เดือน/ปี</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="day" type="button"><span class="th-label">วัน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="time" type="button"><span class="th-label">เวลา</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="type" type="button"><span class="th-label">ประเภทงาน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="title" type="button"><span class="th-label">งานจาก MV</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="artist" type="button"><span class="th-label">ศิลปิน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="detail" type="button"><span class="th-label">รายละเอียดชิ้นงาน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="size" type="button"><span class="th-label">ขนาดภาพ</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="owner" type="button"><span class="th-label">ผู้รับผิดชอบ</span><span class="filter-ico"></span></button></th>
+            <th style="min-width:150px"><button class="th-filter-btn" data-col="status" type="button"><span class="th-label">สถานะชิ้นงาน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="channel" type="button"><span class="th-label">ช่องทางปล่อยงาน</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="publishOwner" type="button"><span class="th-label">คนลงระบบ</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="publishStatus" type="button"><span class="th-label">สถานะลงระบบ</span><span class="filter-ico"></span></button></th>
+            <th><button class="th-filter-btn" data-col="note" type="button"><span class="th-label">หมายเหตุ</span><span class="filter-ico"></span></button></th>
+          </tr>
+        </thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
@@ -598,7 +610,7 @@
     return true;
   };
 </script>
-<script type="module" src="./src/app.js?v=type-badge-colors-3"></script>
+<script type="module" src="./src/app.js?v=header-menu-filters-2"></script>
 
 </body>
 </html>

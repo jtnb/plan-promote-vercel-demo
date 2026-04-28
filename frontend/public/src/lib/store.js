@@ -28,6 +28,7 @@ export const state = {
     dateFrom: '',
     dateTo:   '',
     q:        '',
+    columnSets: {},
   },
 
   // Report
@@ -54,7 +55,36 @@ export function getFilteredTasks() {
       if (![t.detail, t.title, t.song, t.artist, t.channel, t.owner, t.publishOwner, t.publishStatus, t.note, t.type, t.size, t.day]
         .some(v => String(v).toLowerCase().includes(q))) return false;
     }
+    if (f.columnSets && !matchesColumnSetFilters(t, f.columnSets)) return false;
     return true;
+  });
+}
+
+const COLUMN_FILTERS = {
+  no: t => [t.order, t.rowNumber, t.id],
+  date: t => [t.date],
+  day: t => [t.day, computeWeekday(t.date)],
+  time: t => [t.time],
+  type: t => [t.type],
+  title: t => [t.title, t.song, t.sourceName],
+  artist: t => [t.artist],
+  detail: t => [t.detail],
+  size: t => [t.size],
+  owner: t => [t.owner],
+  status: t => [t.status],
+  channel: t => [t.channel],
+  publishOwner: t => [t.publishOwner],
+  publishStatus: t => [t.publishStatus],
+  note: t => [t.note],
+};
+
+function matchesColumnSetFilters(task, columnSets) {
+  return Object.entries(columnSets).every(([key, selected]) => {
+    if (!Array.isArray(selected) || !selected.length) return true;
+    const read = COLUMN_FILTERS[key];
+    if (!read) return true;
+    const values = read(task).map(value => String(value || '').trim());
+    return selected.some(item => values.includes(String(item || '').trim()));
   });
 }
 
