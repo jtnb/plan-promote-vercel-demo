@@ -243,18 +243,18 @@
         <div class="dash-inner">
           <div class="dash-grid">
             <div>
-              <div class="sec-block">
-                <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span><span class="sec-num">LIVE</span></div>
-                <div class="sec-sub">% งานโปรโมตที่เสร็จในแต่ละเพลง</div>
-                <div class="src-prog-grid" id="spGrid"></div>
-              </div>
-
               <div class="dl-section">
                 <div class="dl-head">
                   <div class="dl-title"><span class="dl-flame">!</span><span>งานที่ต้องส่งเร็วๆ นี้</span></div>
                   <span class="dl-badge" id="dlBadge">–</span>
                 </div>
                 <div class="dl-list" id="dlList"></div>
+              </div>
+
+              <div class="sec-block">
+                <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span><span class="sec-num">LIVE</span></div>
+                <div class="sec-sub">% งานโปรโมตที่เสร็จในแต่ละเพลง</div>
+                <div class="src-prog-grid" id="spGrid"></div>
               </div>
             </div>
             <div>
@@ -340,10 +340,11 @@
     <div class="tscroll">
       <table>
         <thead><tr>
-          <th style="width:36px">#</th><th>วัน</th><th>วันที่</th><th>เพลง</th>
-          <th style="width:40px">ลำดับ</th><th>เวลา</th><th>ประเภท</th><th>ไซส์</th>
-          <th>รายละเอียดงาน</th><th>ช่องทาง</th><th>ผู้รับผิดชอบ</th>
-          <th>กำหนดส่ง</th><th style="min-width:140px">สถานะ</th><th>หมายเหตุ</th>
+          <th style="width:36px">#</th><th>วัน/เดือน/ปี</th><th>วัน</th><th>เวลา</th>
+          <th>ประเภทงาน</th><th>งานจาก MV</th><th>ศิลปิน</th><th>รายละเอียดชิ้นงาน</th>
+          <th>ขนาดภาพ</th><th>ผู้รับผิดชอบ</th><th style="min-width:140px">สถานะชิ้นงาน</th>
+          <th>ช่องทางที่ปล่อยผลงาน</th><th>ผู้รับผิดชอบลงระบบ</th>
+          <th>สถานะลงระบบ</th><th>หมายเหตุ</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -525,7 +526,14 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script type="module" src="./src/app.js"></script>
+<script>
+  window.__PP_DEV_BYPASS = (() => {
+    const params = new URLSearchParams(window.location.search);
+    const localHost = ['', 'localhost', '127.0.0.1'].includes(window.location.hostname);
+    return params.get('dev') === '1' && (window.location.protocol === 'file:' || localHost);
+  })();
+</script>
+<script type="module" src="./src/app.js?v=dev-bypass-1"></script>
 
 </body>
 </html>

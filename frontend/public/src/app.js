@@ -30,11 +30,17 @@ document.addEventListener('DOMContentLoaded', () => {
   removeDeprecatedWorkspaceSwitcher();
   restoreTheme();
   startLoginClock();
-  showLoginScreen();
-  onAuthChange(handleAuthChange);
   bindNav();
   bindGlobalEvents();
   bindPageEvents();
+
+  if (isDevBypass()) {
+    startDevBypass();
+    return;
+  }
+
+  showLoginScreen();
+  onAuthChange(handleAuthChange);
 });
 
 function removeDeprecatedWorkspaceSwitcher() {
@@ -52,6 +58,102 @@ function startLoginClock() {
   };
   render();
   setInterval(render, 1000);
+}
+
+function isDevBypass() {
+  const dev = new URLSearchParams(window.location.search).get('dev') === '1';
+  const localHost = ['localhost', '127.0.0.1', ''].includes(window.location.hostname);
+  return window.__PP_DEV_BYPASS || (dev && (window.location.protocol === 'file:' || localHost));
+}
+
+function startDevBypass() {
+  state.user = {
+    email: 'dev@songde.local',
+    name: 'ทีมซองเดอ',
+    picture: './assets/song-de-logo.png',
+  };
+  state.authed = true;
+
+  const cached = localStorage.getItem('pp_cache');
+  if (cached) {
+    try {
+      const { sources, tasks, at } = JSON.parse(cached);
+      state.sources = sources || [];
+      state.tasks = tasks || [];
+      state.lastSync = at ? new Date(at) : new Date();
+    } catch (_) {
+      localStorage.removeItem('pp_cache');
+      applyDevMockData();
+    }
+  } else {
+    applyDevMockData();
+  }
+
+  buildSourceChips(state.sources);
+  showApp();
+  renderCurrentPage();
+  updateSyncBadge();
+  toast('ok', 'Dev bypass', 'กำลังแสดง UI โดยไม่ต้อง Login');
+}
+
+function applyDevMockData() {
+  const today = new Date();
+  const ymd = dateToYmd(today);
+  const tomorrow = dateToYmd(addDaysDate(today, 1));
+  const nextDay = dateToYmd(addDaysDate(today, 2));
+
+  state.sources = [
+    { id: 'dev_1', name: 'ฮักพอเป็นพิธี', url: '#', sheet: 'main', color: '#E05555', ok: true, rows: 4 },
+    { id: 'dev_2', name: 'รุ่นพี่ที่เคารพ', url: '#', sheet: 'Sheet1', color: '#7AC943', ok: true, rows: 3 },
+    { id: 'dev_3', name: 'อยากสิฮักได้ด้', url: '#', sheet: 'Sheet1', color: '#7B2CFF', ok: true, rows: 3 },
+  ];
+  state.tasks = [
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 2, ymd, '10:00', 'ปล่อย Teaser ซิงเกิลใหม่', 'TikTok / Reels', 'ทีมคอนเทนต์', nextDay, 'กำลังทำ'),
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 3, tomorrow, '14:30', 'ส่ง Pitch เพลย์ลิสต์', 'Spotify / JOOX', 'พี่แป้ง', nextDay, 'รอดำเนินการ'),
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 4, nextDay, '19:00', 'โพสต์ Live Session Cut', 'YouTube Shorts', 'น้องมายด์', nextDay, 'เสร็จแล้ว'),
+    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 2, ymd, '11:00', 'เตรียม Caption โปรโมต', 'Facebook', 'ทีมคอนเทนต์', tomorrow, 'เสร็จแล้ว'),
+    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'พี่แป้ง', nextDay, 'กำลังทำ'),
+    buildDevTask('dev_3', 'อยากสิฮักได้ด้', '#7B2CFF', 2, ymd, '18:00', 'ตรวจ Artwork ก่อนโพสต์', 'Instagram', 'น้องมายด์', tomorrow, 'รอดำเนินการ'),
+  ];
+  state.lastSync = new Date();
+}
+
+function buildDevTask(sourceId, sourceName, sourceColor, rowNumber, date, time, detail, channel, owner, deadline, status) {
+  return {
+    id: `${sourceId}_${rowNumber}`,
+    sourceId,
+    sourceName,
+    sourceColor,
+    rowNumber,
+    date,
+    day: '',
+    order: rowNumber,
+    time,
+    type: 'โปรโมต',
+    title: sourceName,
+    song: sourceName,
+    artist: 'Song De',
+    size: '',
+    detail,
+    channel,
+    owner,
+    publishOwner: 'ทีมโปรโมต',
+    publishStatus: status === 'เสร็จแล้ว' ? 'เรียบร้อย' : 'ยังไม่ได้ลง',
+    deadline,
+    status,
+    note: '',
+    updatedAt: new Date(Date.now() - rowNumber * 3600000).toISOString(),
+  };
+}
+
+function dateToYmd(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function addDaysDate(date, days) {
+  const next = new Date(date);
+  next.setDate(next.getDate() + days);
+  return next;
 }
 
 // ── AUTH ──────────────────────────────────────────────────

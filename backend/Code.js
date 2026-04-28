@@ -18,24 +18,54 @@ const CONFIG = {
   FIREBASE_API_KEY: "AIzaSyA3i8POV_TVrD9UfRul8g5R5VJwHbZn0d0",
 };
 
-// Column index ใน source sheets (0-based)
-const COL = {
+// Fallback column index ใน source sheets (0-based)
+const DEFAULT_COL = {
   DATE: 0,
   DAY: 1,
   ORDER: 2,
-  TIME: 3,
-  TYPE: 4,
-  SIZE: 5,
+  TIME: 2,
+  TYPE: 3,
+  TITLE: 4,
+  ARTIST: 5,
   DETAIL: 6,
-  CHANNEL: 7,
+  SIZE: 7,
   OWNER: 8,
-  DEADLINE: 9,
-  STATUS: 10,
-  NOTE: 11,
+  STATUS: 9,
+  CHANNEL: 10,
+  PUBLISH_OWNER: 11,
+  PUBLISH_STATUS: 12,
+  NOTE: 13,
+  DEADLINE: 0,
 };
 
-const VALID_STATUS = ["เสร็จแล้ว", "กำลังทำ", "รอดำเนินการ", "เกินกำหนด"];
-const APP_VERSION = "2026-04-27-xlsx-convert-v2";
+const HEADER_ALIASES = {
+  DATE: ["วัน/เดือน/ปี", "วันที่", "date", "date/month/year"],
+  DAY: ["วัน", "day"],
+  ORDER: ["ลำดับ", "order", "no", "no."],
+  TIME: ["เวลา", "time"],
+  TYPE: ["ประเภทงาน", "ประเภท", "type"],
+  TITLE: ["งานจาก mv", "งานจากMV", "เพลง", "ชื่อเพลง", "song", "title", "mv"],
+  ARTIST: ["ศิลปิน", "artist"],
+  DETAIL: ["รายละเอียดชิ้นงาน", "รายละเอียดงาน", "รายละเอียด", "detail", "description"],
+  SIZE: ["ขนาดภาพ", "ไซส์", "ขนาด", "size"],
+  OWNER: ["ผู้รับผิดชอบ", "owner", "assignee"],
+  STATUS: ["สถานะชิ้นงาน", "สถานะงาน", "สถานะ", "status"],
+  CHANNEL: ["ช่องทางที่ปล่อยผลงาน", "ช่องทาง", "channel", "platform"],
+  PUBLISH_OWNER: ["ผู้รับผิดชอบลงระบบ", "คนลงระบบ", "publish owner"],
+  PUBLISH_STATUS: ["สถานะลงระบบ", "publish status"],
+  DEADLINE: ["กำหนดส่ง", "deadline", "due date"],
+  NOTE: ["หมายเหตุ", "note", "notes"],
+};
+
+const VALID_STATUS = [
+  "เสร็จแล้ว",
+  "กำลังทำ",
+  "กำลังดำเนินการ",
+  "รอดำเนินการ",
+  "ยังไม่เริ่ม",
+  "เกินกำหนด",
+];
+const APP_VERSION = "2026-04-28-header-map-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -378,7 +408,6 @@ function onSheetEdit(e) {
   try {
     const sheetId = e.source.getId();
     const row = e.range.getRow();
-    const col = e.range.getColumn();
 
     // ข้าม header row
     if (row <= 1) return;
@@ -390,11 +419,14 @@ function onSheetEdit(e) {
     // อ่านข้อมูล row ที่เปลี่ยน
     const ss = SpreadsheetApp.openById(sheetId);
     const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-    const vals = sheet.getRange(row, 1, 1, 12).getValues()[0];
+    const lastCol = Math.max(sheet.getLastColumn(), 14);
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const col = resolveColumns(headers);
+    const vals = sheet.getRange(row, 1, 1, lastCol).getValues()[0];
 
-    if (!vals[COL.DATE]) return; // row ว่าง
+    if (!cell(vals, col.DATE)) return; // row ว่าง
 
-    const task = buildTask(src, vals, row);
+    const task = buildTask(src, vals, row, col);
 
     // เขียนลง Firestore เฉพาะ row ที่เปลี่ยน
     writeFirestore(`tasks/${src.id}_${row}`, task);
@@ -444,6 +476,7 @@ function getBootstrap() {
         ...src,
         ok: true,
         rows: result.rows,
+        headers: result.headers,
       });
       allTasks.push(...result.tasks);
     } catch (ex) {
@@ -494,34 +527,75 @@ function readSheetTasksWithMeta(src) {
   const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const rows = sheet.getDataRange().getValues().slice(1);
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0] || [];
+  const col = resolveColumns(headers);
+  const rows = values.slice(1);
   return {
     rows: Math.max(0, sheet.getLastRow() - 1),
+    headers: headers.map((h) => String(h || "").trim()),
     tasks: rows
-      .filter((r) => r[COL.DATE])
-      .map((r, i) => buildTask(src, r, i + 2)),
+      .map((r, i) => ({ row: r, rowNumber: i + 2 }))
+      .filter((item) => cell(item.row, col.DATE))
+      .map((item) => buildTask(src, item.row, item.rowNumber, col)),
   };
 }
 
-function buildTask(src, r, rowNumber) {
+function resolveColumns(headers) {
+  const col = {};
+  Object.keys(DEFAULT_COL).forEach((key) => {
+    col[key] = DEFAULT_COL[key];
+  });
+
+  const normalizedHeaders = headers.map(normalizeHeader);
+  Object.keys(HEADER_ALIASES).forEach((key) => {
+    const aliases = HEADER_ALIASES[key].map(normalizeHeader);
+    const idx = normalizedHeaders.findIndex((h) => aliases.includes(h));
+    if (idx >= 0) col[key] = idx;
+  });
+
+  return col;
+}
+
+function normalizeHeader(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function cell(row, idx) {
+  return idx === undefined || idx === null || idx < 0 ? "" : row[idx];
+}
+
+function buildTask(src, r, rowNumber, col) {
+  const date = fmtDate(cell(r, col.DATE));
+  const title = cell(r, col.TITLE) || src.name || "";
+  const status = cell(r, col.STATUS) || "ยังไม่เริ่ม";
+
   return {
     id: `${src.id}_${rowNumber}`,
     sourceId: src.id,
     sourceName: src.name,
     sourceColor: src.color,
     rowNumber,
-    date: fmtDate(r[COL.DATE]),
-    day: r[COL.DAY] || "",
-    order: r[COL.ORDER] || 0,
-    time: r[COL.TIME] || "",
-    type: r[COL.TYPE] || "",
-    size: r[COL.SIZE] || "",
-    detail: r[COL.DETAIL] || "",
-    channel: r[COL.CHANNEL] || "",
-    owner: r[COL.OWNER] || "",
-    deadline: fmtDate(r[COL.DEADLINE]),
-    status: r[COL.STATUS] || "รอดำเนินการ",
-    note: r[COL.NOTE] || "",
+    date,
+    day: cell(r, col.DAY) || "",
+    order: cell(r, col.ORDER) || rowNumber - 1,
+    time: cell(r, col.TIME) || "",
+    type: cell(r, col.TYPE) || "",
+    title,
+    song: title,
+    artist: cell(r, col.ARTIST) || "",
+    size: cell(r, col.SIZE) || "",
+    detail: cell(r, col.DETAIL) || title,
+    channel: cell(r, col.CHANNEL) || "",
+    owner: cell(r, col.OWNER) || "",
+    publishOwner: cell(r, col.PUBLISH_OWNER) || "",
+    publishStatus: cell(r, col.PUBLISH_STATUS) || "",
+    deadline: fmtDate(cell(r, col.DEADLINE)) || date,
+    status,
+    note: cell(r, col.NOTE) || "",
     updatedAt: new Date().toISOString(),
   };
 }
@@ -536,9 +610,11 @@ function updateStatus({ sourceId, rowNumber, status }) {
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
+  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 14)).getValues()[0];
+  const col = resolveColumns(headers);
 
   // เขียนลง Sheet
-  sheet.getRange(rowNumber, COL.STATUS + 1).setValue(status);
+  sheet.getRange(rowNumber, col.STATUS + 1).setValue(status);
 
   // เขียนลง Firestore ทันที
   const taskId = `${sourceId}_${rowNumber}`;
@@ -742,7 +818,14 @@ function fmtDate(val) {
   if (!val) return "";
   if (val instanceof Date)
     return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
-  return String(val);
+  const text = String(val).trim();
+  const slash = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slash) {
+    const day = slash[1].padStart(2, "0");
+    const month = slash[2].padStart(2, "0");
+    return `${slash[3]}-${month}-${day}`;
+  }
+  return text;
 }
 
 function logActivity(sourceName, rowNumber, status) {

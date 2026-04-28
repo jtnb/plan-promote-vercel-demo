@@ -50,8 +50,8 @@ function renderSourceProgress(state) {
   grid.innerHTML = state.sources.map(s => {
     const rows = state.tasks.filter(t => t.sourceId === s.id);
     const d = rows.filter(t => t.status === 'เสร็จแล้ว').length;
-    const p = rows.filter(t => t.status === 'กำลังทำ').length;
-    const w = rows.filter(t => t.status === 'รอดำเนินการ').length;
+    const p = rows.filter(t => t.status === 'กำลังทำ' || t.status === 'กำลังดำเนินการ').length;
+    const w = rows.filter(t => t.status === 'รอดำเนินการ' || t.status === 'ยังไม่เริ่ม').length;
     const l = rows.filter(t => t.status === 'เกินกำหนด').length;
     const total = rows.length;
     const pct = total ? Math.round(d / total * 100) : 0;
@@ -124,7 +124,9 @@ function renderActivityLog(tasks) {
 
   const STATUS_COLOR = {
     'เสร็จแล้ว':   { cls: 'sdone', icon: '✓' },
+    'กำลังดำเนินการ': { cls: 'sprog', icon: '→' },
     'กำลังทำ':     { cls: 'sprog', icon: '→' },
+    'ยังไม่เริ่ม': { cls: 'spend', icon: '○' },
     'รอดำเนินการ': { cls: 'spend', icon: '○' },
     'เกินกำหนด':   { cls: 'slate', icon: '!' },
   };

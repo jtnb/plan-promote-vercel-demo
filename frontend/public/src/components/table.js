@@ -59,38 +59,38 @@ export function renderTable(tasks, sources) {
   let n    = 1;
 
   if (!tasks.length) {
-    html = `<tr><td colspan="14" style="text-align:center;padding:60px;color:var(--muted)">ไม่พบรายการ</td></tr>`;
+    html = `<tr><td colspan="15" style="text-align:center;padding:60px;color:var(--muted)">ไม่พบรายการ</td></tr>`;
   } else {
     Object.keys(groups).sort().forEach(date => {
-      html += `<tr class="ghd"><td colspan="14">${formatDateHeader(date)}</td></tr>`;
+      html += `<tr class="ghd"><td colspan="15">${formatDateHeader(date)}</td></tr>`;
       groups[date].forEach(t => {
-        const src    = sources.find(s => s.id === t.sourceId) || { name:'?', color:'#888' };
         const isUrg  = t.status !== 'เสร็จแล้ว' && t.deadline >= today && t.deadline <= addDays(today, 2);
 
         html += `<tr class="row${isUrg ? ' urg-row' : ''}">
           <td class="tnum">${String(n++).padStart(2,'0')}</td>
+          <td class="tm">${t.date}</td>
           <td class="tmut">${t.day}</td>
-          <td class="tm">${t.date.slice(5)}</td>
-          <td>
-            <span class="stag" style="background:${src.color}18;color:${src.color};--src-color:${src.color}">
-              <span class="stag-disc"></span>
-              ${src.name.length > 7 ? src.name.slice(0,7)+'…' : src.name}
-            </span>
-          </td>
-          <td class="tnum">${t.order}</td>
           <td class="tm" style="color:var(--accent)">${t.time}</td>
-          <td><span class="tbadge t${t.type}">${t.type}</span></td>
-          <td><span class="sztag">${t.size}</span></td>
+          <td><span class="tbadge">${t.type}</span></td>
+          <td class="wrap">${t.title || t.song || t.sourceName}</td>
+          <td>${t.artist || ''}</td>
           <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
-          <td style="font-size:12px">${t.channel}</td>
+          <td><span class="sztag">${t.size || ''}</span></td>
           <td>
             <span class="owner-cell">
               <span class="owner-av">${ownerInitials(t.owner)}</span>
               <span class="owner-name">${t.owner}</span>
             </span>
           </td>
-          <td class="tm">${t.deadline.slice(5)}</td>
           <td>${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
+          <td style="font-size:12px">${t.channel}</td>
+          <td>
+            <span class="owner-cell">
+              <span class="owner-av">${ownerInitials(t.publishOwner)}</span>
+              <span class="owner-name">${t.publishOwner || ''}</span>
+            </span>
+          </td>
+          <td><span class="sztag">${t.publishStatus || ''}</span></td>
           <td class="tmut">${t.note}</td>
         </tr>`;
       });
@@ -113,8 +113,8 @@ function ownerInitials(owner) {
 function updateTableStats(tasks) {
   const t = tasks.length;
   const d = tasks.filter(x => x.status === 'เสร็จแล้ว').length;
-  const p = tasks.filter(x => x.status === 'กำลังทำ').length;
-  const w = tasks.filter(x => x.status === 'รอดำเนินการ').length;
+  const p = tasks.filter(x => x.status === 'กำลังทำ' || x.status === 'กำลังดำเนินการ').length;
+  const w = tasks.filter(x => x.status === 'รอดำเนินการ' || x.status === 'ยังไม่เริ่ม').length;
   const l = tasks.filter(x => x.status === 'เกินกำหนด').length;
 
   setText('stt', t); setText('std', d);

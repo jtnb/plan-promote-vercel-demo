@@ -29,7 +29,12 @@ export function renderReport(tasks, sources) {
 function renderSummaryCards(tasks) {
   const total = tasks.length;
   const done  = tasks.filter(t => t.status === 'เสร็จแล้ว').length;
-  const prog  = tasks.filter(t => t.status === 'กำลังทำ' || t.status === 'รอดำเนินการ').length;
+  const prog  = tasks.filter(t =>
+    t.status === 'กำลังทำ' ||
+    t.status === 'กำลังดำเนินการ' ||
+    t.status === 'รอดำเนินการ' ||
+    t.status === 'ยังไม่เริ่ม'
+  ).length;
   const pct   = total ? Math.round(done / total * 100) : 0;
 
   setText('rpt', total);
@@ -48,8 +53,8 @@ function buildOwnerStats(tasks) {
     owners[t.owner].total++;
     owners[t.owner].tasks.push(t);
     if      (t.status === 'เสร็จแล้ว')   owners[t.owner].done++;
-    else if (t.status === 'กำลังทำ')     owners[t.owner].prog++;
-    else if (t.status === 'รอดำเนินการ') owners[t.owner].pend++;
+    else if (t.status === 'กำลังทำ' || t.status === 'กำลังดำเนินการ') owners[t.owner].prog++;
+    else if (t.status === 'รอดำเนินการ' || t.status === 'ยังไม่เริ่ม') owners[t.owner].pend++;
     else if (t.status === 'เกินกำหนด')   owners[t.owner].late++;
   });
   return owners;
@@ -115,7 +120,8 @@ function buildOlCard(nm, v, avg, ci) {
 
   const STATUS_DOT = {
     'เสร็จแล้ว':'var(--s-done)','กำลังทำ':'var(--s-prog)',
-    'รอดำเนินการ':'var(--s-pend)','เกินกำหนด':'var(--s-late)',
+    'กำลังดำเนินการ':'var(--s-prog)','รอดำเนินการ':'var(--s-pend)',
+    'ยังไม่เริ่ม':'var(--s-pend)','เกินกำหนด':'var(--s-late)',
   };
 
   const taskItems = nd.map(t => `
@@ -217,7 +223,8 @@ export function showPersonDetail(nm, owners) {
   setText('pdmt', `${v.total} งานในช่วงนี้ · เสร็จแล้ว ${done} งาน (${pct}%)`);
 
   const STATUS_CLS = {
-    'เสร็จแล้ว':'sdone','กำลังทำ':'sprog','รอดำเนินการ':'spend','เกินกำหนด':'slate',
+    'เสร็จแล้ว':'sdone','กำลังทำ':'sprog','กำลังดำเนินการ':'sprog',
+    'รอดำเนินการ':'spend','ยังไม่เริ่ม':'spend','เกินกำหนด':'slate',
   };
 
   const pdtk = document.getElementById('pdtk');
@@ -255,10 +262,26 @@ function ownerColor(owner) {
 
 // ── EXPORT ────────────────────────────────────────────────
 export function exportCSV(tasks) {
-  const headers = ['วันที่','เพลง','ประเภท','รายละเอียด','ช่องทาง','ผู้รับผิดชอบ','กำหนดส่ง','สถานะ'];
+  const headers = [
+    'วัน/เดือน/ปี',
+    'วัน',
+    'เวลา',
+    'ประเภทงาน',
+    'งานจาก MV',
+    'ศิลปิน',
+    'รายละเอียดชิ้นงาน',
+    'ขนาดภาพ',
+    'ผู้รับผิดชอบ',
+    'สถานะชิ้นงาน',
+    'ช่องทางที่ปล่อยผลงาน',
+    'ผู้รับผิดชอบลงระบบ',
+    'สถานะลงระบบ',
+    'หมายเหตุ',
+  ];
   const rows    = tasks.map(t => [
-    t.date, t.sourceName, t.type, t.detail,
-    t.channel, t.owner, t.deadline, t.status,
+    t.date, t.day, t.time, t.type, t.title || t.song || t.sourceName,
+    t.artist, t.detail, t.size, t.owner, t.status,
+    t.channel, t.publishOwner, t.publishStatus, t.note,
   ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));
 
   const csv  = [headers.join(','), ...rows].join('\n');

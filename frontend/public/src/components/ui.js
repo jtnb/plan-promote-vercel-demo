@@ -20,11 +20,13 @@ export function toast(type, title, body) {
 }
 
 // ── STATUS ────────────────────────────────────────────────
-export const STATUS_LIST = ['เสร็จแล้ว','กำลังทำ','รอดำเนินการ','เกินกำหนด'];
+export const STATUS_LIST = ['เสร็จแล้ว','กำลังดำเนินการ','กำลังทำ','ยังไม่เริ่ม','รอดำเนินการ','เกินกำหนด'];
 
 export const STATUS_CFG = {
   'เสร็จแล้ว':   { cls: 'sdone', dot: 'var(--s-done)' },
+  'กำลังดำเนินการ': { cls: 'sprog', dot: 'var(--s-prog)' },
   'กำลังทำ':     { cls: 'sprog', dot: 'var(--s-prog)' },
+  'ยังไม่เริ่ม': { cls: 'spend', dot: 'var(--s-pend)' },
   'รอดำเนินการ': { cls: 'spend', dot: 'var(--s-pend)' },
   'เกินกำหนด':   { cls: 'slate', dot: 'var(--s-late)' },
 };

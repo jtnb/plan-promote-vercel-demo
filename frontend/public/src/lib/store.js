@@ -51,7 +51,7 @@ export function getFilteredTasks() {
     if (f.dateTo   && t.date    >  f.dateTo)            return false;
     if (f.q) {
       const q = f.q.toLowerCase();
-      if (![t.detail, t.channel, t.owner, t.note, t.type, t.size, t.day]
+      if (![t.detail, t.title, t.song, t.artist, t.channel, t.owner, t.publishOwner, t.publishStatus, t.note, t.type, t.size, t.day]
         .some(v => String(v).toLowerCase().includes(q))) return false;
     }
     return true;
@@ -72,8 +72,8 @@ export function getStats() {
   return {
     total: t.length,
     done:  t.filter(x => x.status === 'เสร็จแล้ว').length,
-    prog:  t.filter(x => x.status === 'กำลังทำ').length,
-    pend:  t.filter(x => x.status === 'รอดำเนินการ').length,
+    prog:  t.filter(x => x.status === 'กำลังทำ' || x.status === 'กำลังดำเนินการ').length,
+    pend:  t.filter(x => x.status === 'รอดำเนินการ' || x.status === 'ยังไม่เริ่ม').length,
     late:  t.filter(x => x.status === 'เกินกำหนด').length,
   };
 }
