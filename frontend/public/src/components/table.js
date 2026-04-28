@@ -102,7 +102,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="tmut t-center">${formatWeekday(t.date)}</td>
           <td class="tm t-center" style="color:var(--accent)">${t.time}</td>
           <td>${typeBadge(t.type)}</td>
-          <td class="wrap">${t.title || t.song || t.sourceName}</td>
+          <td class="wrap">${t.title || ''}</td>
           <td>${t.artist || ''}</td>
           <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
           <td><span class="sztag">${t.size || ''}</span></td>

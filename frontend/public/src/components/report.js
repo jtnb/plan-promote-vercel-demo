@@ -279,7 +279,7 @@ export function exportCSV(tasks) {
     'หมายเหตุ',
   ];
   const rows    = tasks.map(t => [
-    t.date, t.day, t.time, t.type, t.title || t.song || t.sourceName,
+    t.date, t.day, t.time, t.type, t.title || '',
     t.artist, t.detail, t.size, t.owner, t.status,
     t.channel, t.publishOwner, t.publishStatus, t.note,
   ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(','));

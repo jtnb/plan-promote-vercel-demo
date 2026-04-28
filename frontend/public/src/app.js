@@ -16,12 +16,12 @@ import {
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=type-badge-palette-1';
+} from './lib/store.js?v=raw-mv-title-1';
 import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=type-badge-palette-1';
+} from './components/table.js?v=raw-mv-title-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js';
@@ -761,7 +761,7 @@ const HEADER_FILTERS = {
   day: t => [t.day],
   time: t => [t.time],
   type: t => [t.type],
-  title: t => [t.title || t.song || t.sourceName],
+  title: t => [t.title],
   artist: t => [t.artist],
   detail: t => [t.detail],
   size: t => [t.size],

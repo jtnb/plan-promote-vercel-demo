@@ -584,7 +584,7 @@ function hasTaskDetail(row, col) {
 
 function buildTask(src, r, rowNumber, col) {
   const date = fmtDate(cell(r, col.DATE));
-  const title = cell(r, col.TITLE) || src.name || "";
+  const title = String(cell(r, col.TITLE) || "").trim();
   const status = cell(r, col.STATUS) || "ยังไม่เริ่ม";
   const detail = String(cell(r, col.DETAIL) || "").trim();
 
