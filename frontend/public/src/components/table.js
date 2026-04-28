@@ -75,7 +75,7 @@ const CHANNEL_RULES = [
   { key: 'ส่วนตัว',         color: '#7050A8', bg: '#EEE8F8' },
   { key: 'ส่งให้ศิลปิน',    color: '#502880', bg: '#EBE4F6' },
   { key: 'ช่องแยก',         color: '#8A7020', bg: '#F8F2DC' },
-  { key: 'TikTok',          color: '#1A1A1A', bg: '#EBEBEB' },
+  { key: 'TikTok',          color: '#1C2030', bg: '#D6D8E0' },
   { key: 'SHORTS',          color: '#B02020', bg: '#FCEAEA' },
   { key: 'YouTube',         color: '#B02020', bg: '#FCEAEA' },
   { key: 'Facebook',        color: '#1A4FA3', bg: '#E8EEF7' },
@@ -169,10 +169,10 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center">${formatDateCell(t.date)}</td>
           <td class="tmut t-center${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
-          <td class="tm t-center" style="color:#000">${t.time}</td>
-          <td class="t-center">${typeBadge(t.type)}</td>
-          <td class="wrap">${t.title || ''}</td>
-          <td>${artistBadge(t.artist)}</td>
+          <td class="tm t-center tm-time" style="color:#000">${t.time}</td>
+          <td class="t-center td-type">${typeBadge(t.type)}</td>
+          <td class="wrap t-center">${t.title || ''}</td>
+          <td class="t-center">${artistBadge(t.artist)}</td>
           <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
           <td style="color:#000;text-align:center">${t.size || ''}</td>
           <td style="text-align:center">${ownerBadge(t.owner)}</td>

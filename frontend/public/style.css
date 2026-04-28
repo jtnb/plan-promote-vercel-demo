@@ -271,6 +271,12 @@ table{width:100%;border-collapse:collapse;}
 thead{position:sticky;top:0;z-index:50;}
 thead th{background:var(--surface2);border-bottom:1px solid var(--border2);border-right:1px solid var(--border);padding:9px 9px;text-align:left;font-size:13px;font-weight:700;color:var(--text2);white-space:nowrap;font-family:'Sarabun',system-ui,sans-serif;letter-spacing:0;text-transform:none;line-height:1.45;}
 thead th:last-child{border-right:none;}
+th.th-plain{text-align:center;font-size:12px;}
+th.th-no{width:50px;}
+th.th-date{width:100px;}
+th.th-day{width:90px;}
+th.th-time{width:72px;}
+td.tm-time{white-space:normal;line-height:1.4;}
 .th-filter-btn{position:relative;width:100%;min-height:34px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;font:inherit;letter-spacing:0;text-transform:none;padding:6px 24px 6px 8px;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,color .14s;}
 .th-filter-btn:hover{background:var(--surface);border-color:var(--border);}
 .th-filter-btn.active{background:var(--s-prog-bg);border-color:var(--s-prog-bd);color:var(--accent);}
@@ -306,8 +312,8 @@ td:last-child{border-right:none;}
 td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
 td.wrap-detail{min-width:400px;}
 th:has([data-col="detail"]){min-width:400px;}
+.tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;text-align:right;width:44px;min-width:44px;max-width:44px;}
 .tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;}
-.tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;text-align:right;}
 .tmut{color:#000;font-size:12px;}
 .tmut-sun{color:#888;}
 .stag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;}
@@ -318,8 +324,11 @@ th:has([data-col="detail"]){min-width:400px;}
   background:var(--type-bg,transparent);
   color:var(--type-color,currentColor);
   font-size:10.5px;font-weight:800;letter-spacing:.025em;
-  font-family:'JetBrains Mono',monospace;white-space:nowrap;
+  font-family:'JetBrains Mono',monospace;white-space:normal;
+  text-align:center;line-height:1.4;
 }
+td.td-type{white-space:normal;min-width:120px;max-width:160px;}
+th:has([data-col="type"]){min-width:120px;max-width:160px;}
 .chbadge{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:23px;padding:3px 10px;border-radius:5px;
@@ -1994,7 +2003,7 @@ body[data-theme="dark"] #app .topbar .brand::after{
   width:1900px !important;
   min-width:1900px !important;
   max-width:none;
-  table-layout:auto;
+  table-layout:fixed;
   border-collapse:collapse;
 }
 #page-table th,
