@@ -269,13 +269,13 @@ body{background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans
 .tscroll{flex:1;overflow:auto;}
 table{width:100%;border-collapse:collapse;}
 thead{position:sticky;top:0;z-index:50;}
-thead th{background:var(--surface2);border-bottom:1px solid var(--border2);border-right:1px solid var(--border);padding:9px 9px;text-align:left;font-size:13px;font-weight:700;color:var(--text2);white-space:nowrap;font-family:'Sarabun',system-ui,sans-serif;letter-spacing:0;text-transform:none;line-height:1.45;}
+thead th{background:var(--surface2);border-bottom:1px solid var(--border2);border-right:1px solid var(--border);padding:9px 9px;text-align:left;font-size:13px;font-weight:700;color:var(--text2);white-space:normal;overflow-wrap:anywhere;font-family:'Sarabun',system-ui,sans-serif;letter-spacing:0;text-transform:none;line-height:1.45;}
 thead th:last-child{border-right:none;}
 th.th-plain{text-align:center;font-size:13px;}
 th.th-no{width:50px;}
 th.th-date{width:100px;}
 th.th-day{width:90px;}
-th.th-time{width:72px;}
+th.th-time{width:100px;}
 #page-table td.tm-time{white-space:normal;line-height:1.4;}
 .th-filter-btn{position:relative;width:100%;min-height:34px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;font:inherit;letter-spacing:0;text-transform:none;padding:6px 24px 6px 8px;cursor:pointer;white-space:nowrap;transition:background .14s,border-color .14s,color .14s;}
 .th-filter-btn:hover{background:var(--surface);border-color:var(--border);}
@@ -311,7 +311,8 @@ td{padding:8px 10px;font-size:11.5px;vertical-align:middle;border-right:1px soli
 td:last-child{border-right:none;}
 td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
 td.wrap-detail{width:480px;}
-th:has([data-col="detail"]){width:480px;}
+#page-table th:has([data-col="detail"]){width:480px;}
+#page-table th:has([data-col="detail"]) .th-filter-btn{padding-right:32px;}
 .tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;text-align:right;width:44px;min-width:44px;max-width:44px;}
 .tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;}
 .tmut{color:#000;font-size:12px;}
@@ -327,8 +328,16 @@ th:has([data-col="detail"]){width:480px;}
   font-family:'JetBrains Mono',monospace;white-space:normal;
   text-align:center;line-height:1.4;
 }
-td.td-type{white-space:normal;min-width:120px;max-width:160px;}
-th:has([data-col="type"]){min-width:120px;max-width:160px;}
+td.td-type{white-space:normal;width:180px;}
+th:has([data-col="type"]){width:180px;}
+th:has([data-col="title"]){width:180px;}
+th:has([data-col="artist"]){width:190px;}
+th:has([data-col="owner"]){width:160px;}
+th:has([data-col="status"]){width:170px;}
+th:has([data-col="channel"]){width:200px;}
+th:has([data-col="publishOwner"]){width:200px;}
+th:has([data-col="publishStatus"]){width:175px;}
+th:has([data-col="size"]){width:140px;}
 .chbadge{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:23px;padding:3px 10px;border-radius:5px;
