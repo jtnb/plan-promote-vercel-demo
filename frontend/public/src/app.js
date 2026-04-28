@@ -617,15 +617,9 @@ window.pp = {
 
 function bindPageEvents() {
   bindAddSheetToggle();
+  bindFilterToggle();
 
   // Filter toggle
-  document.getElementById('ftoggle')?.addEventListener('click', () => {
-    const p = document.getElementById('fpanel');
-    const t = document.getElementById('ftoggle');
-    const o = p?.classList.toggle('open');
-    t?.classList.toggle('active', o);
-    if (o) { import('./components/table.js').then(m => m.initFilterOptions(state.tasks)); }
-  });
 
   // Filter clear
   document.getElementById('fp-clear-btn')?.addEventListener('click', () => {
@@ -689,6 +683,21 @@ function bindPageEvents() {
   // Modal overlay click close
   ['delModal', 'editModal'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
+  });
+}
+
+function bindFilterToggle() {
+  const panel = document.getElementById('fpanel');
+  const toggle = document.getElementById('ftoggle');
+  if (!panel || !toggle || toggle.dataset.boundFilterToggle === '1') return;
+
+  toggle.dataset.boundFilterToggle = '1';
+  toggle.addEventListener('click', event => {
+    event.preventDefault();
+    const isOpen = panel.classList.toggle('open');
+    toggle.classList.toggle('active', isOpen);
+    toggle.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) initFilterOptions(state.tasks);
   });
 }
 

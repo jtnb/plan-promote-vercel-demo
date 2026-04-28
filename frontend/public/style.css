@@ -1893,6 +1893,11 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #app .topbar .nav-btn.active::after{
   background:var(--accent);
 }
+
+/* ── FILTER PANEL VISIBILITY FINAL ── */
+#app #fpanel.filter-panel.open{
+  display:flex !important;
+}
 @media(max-width:760px){
   #app .topbar .nav{
     height:42px;
