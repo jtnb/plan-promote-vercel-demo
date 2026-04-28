@@ -20,15 +20,16 @@ export function toast(type, title, body) {
 }
 
 // ── STATUS ────────────────────────────────────────────────
-export const STATUS_LIST = ['เสร็จแล้ว','กำลังดำเนินการ','กำลังทำ','ยังไม่เริ่ม','รอดำเนินการ','เกินกำหนด'];
+export const STATUS_LIST = ['ยังไม่เริ่ม','กำลังดำเนินการ','ลงระบบแล้ว','เสร็จแล้ว'];
 
 export const STATUS_CFG = {
-  'เสร็จแล้ว':   { cls: 'sdone', dot: 'var(--s-done)' },
+  'เสร็จแล้ว':      { cls: 'sdone', dot: 'var(--s-done)' },
+  'ลงระบบแล้ว':     { cls: 'sdone2', dot: 'var(--s-done2)' },
   'กำลังดำเนินการ': { cls: 'sprog', dot: 'var(--s-prog)' },
-  'กำลังทำ':     { cls: 'sprog', dot: 'var(--s-prog)' },
-  'ยังไม่เริ่ม': { cls: 'spend', dot: 'var(--s-pend)' },
-  'รอดำเนินการ': { cls: 'spend', dot: 'var(--s-pend)' },
-  'เกินกำหนด':   { cls: 'slate', dot: 'var(--s-late)' },
+  'กำลังทำ':        { cls: 'sprog', dot: 'var(--s-prog)' },
+  'ยังไม่เริ่ม':    { cls: 'spend', dot: 'var(--s-pend)' },
+  'รอดำเนินการ':    { cls: 'spend', dot: 'var(--s-pend)' },
+  'เกินกำหนด':      { cls: 'slate', dot: 'var(--s-late)' },
 };
 
 export function statusBadge(status) {

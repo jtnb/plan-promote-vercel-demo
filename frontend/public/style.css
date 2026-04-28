@@ -8,19 +8,21 @@
   --bg:#f7f7f5; --surface:#fff; --surface2:#f0f0ed; --surface3:#e8e8e4;
   --border:#ddddd8; --border2:#c8c8c2;
   --text:#1c1c1a; --text2:#4a4a46; --muted:#888884; --accent:#0066cc;
-  --s-done:#1a7a2a; --s-done-bg:#e8f7ea; --s-done-bd:#b8e8c0;
-  --s-prog:#0055aa; --s-prog-bg:#e6f0ff; --s-prog-bd:#b0ccf0;
-  --s-pend:#8a6000; --s-pend-bg:#fff8e0; --s-pend-bd:#f0d880;
-  --s-late:#c0200a; --s-late-bg:#fff0ee; --s-late-bd:#f0b8b0;
+  --s-done:#1F6640; --s-done-bg:#DFF2E8; --s-done-bd:#90CBA8;
+  --s-done2:#4A9470; --s-done2-bg:#EEF8F2; --s-done2-bd:#B4D9C4;
+  --s-prog:#8A6810; --s-prog-bg:#FDF4DC; --s-prog-bd:#DECB70;
+  --s-pend:#A83030; --s-pend-bg:#FAEBEB; --s-pend-bd:#D8AAAA;
+  --s-late:#7A1E1E; --s-late-bg:#FDEEED; --s-late-bd:#C8A0A0;
 }
 @media(prefers-color-scheme:dark){:root{
   --bg:#1a1a18; --surface:#242422; --surface2:#2c2c2a; --surface3:#343432;
   --border:#3a3a38; --border2:#505050;
   --text:#eeeee8; --text2:#b0b0a8; --muted:#666662; --accent:#4d9fff;
-  --s-done:#4dc860; --s-done-bg:#0a2a10; --s-done-bd:#1a5028;
-  --s-prog:#5599ff; --s-prog-bg:#0a1830; --s-prog-bd:#1a3870;
-  --s-pend:#f0c040; --s-pend-bg:#281e00; --s-pend-bd:#604800;
-  --s-late:#ff7060; --s-late-bg:#2a0a08; --s-late-bd:#601808;
+  --s-done:#3dc46a; --s-done-bg:#082010; --s-done-bd:#164828;
+  --s-done2:#6ad49a; --s-done2-bg:#0a2818; --s-done2-bd:#1e5838;
+  --s-prog:#d4a820; --s-prog-bg:#261e02; --s-prog-bd:#5a4808;
+  --s-pend:#e07070; --s-pend-bg:#2a1010; --s-pend-bd:#601818;
+  --s-late:#ff6060; --s-late-bg:#280808; --s-late-bd:#601010;
 }}
 
 /* ── RESET ── */
@@ -336,6 +338,7 @@ th:has([data-col="detail"]){min-width:400px;}
 .sp2{width:10px;height:10px;border:1.5px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rot .5s linear infinite;display:none;}
 .sp2.show{display:inline-block;}
 .sdone{background:var(--s-done-bg);color:var(--s-done);border-color:var(--s-done-bd)!important;}
+.sdone2{background:var(--s-done2-bg);color:var(--s-done2);border-color:var(--s-done2-bd)!important;}
 .sprog{background:var(--s-prog-bg);color:var(--s-prog);border-color:var(--s-prog-bd)!important;}
 .spend{background:var(--s-pend-bg);color:var(--s-pend);border-color:var(--s-pend-bd)!important;}
 .slate{background:var(--s-late-bg);color:var(--s-late);border-color:var(--s-late-bd)!important;}
