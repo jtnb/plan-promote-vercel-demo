@@ -65,7 +65,7 @@ const VALID_STATUS = [
   "ยังไม่เริ่ม",
   "เกินกำหนด",
 ];
-const APP_VERSION = "2026-04-28-header-map-v1";
+const APP_VERSION = "2026-04-28-hide-empty-detail-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -425,6 +425,15 @@ function onSheetEdit(e) {
     const vals = sheet.getRange(row, 1, 1, lastCol).getValues()[0];
 
     if (!cell(vals, col.DATE)) return; // row ว่าง
+    if (!hasTaskDetail(vals, col)) {
+      deleteFirestoreDoc(`tasks/${src.id}_${row}`);
+      writeFirestore("meta/version", {
+        version: Date.now().toString(),
+        updatedAt: new Date().toISOString(),
+        source: src.name,
+      });
+      return;
+    }
 
     const task = buildTask(src, vals, row, col);
 
@@ -537,6 +546,7 @@ function readSheetTasksWithMeta(src) {
     tasks: rows
       .map((r, i) => ({ row: r, rowNumber: i + 2 }))
       .filter((item) => cell(item.row, col.DATE))
+      .filter((item) => hasTaskDetail(item.row, col))
       .map((item) => buildTask(src, item.row, item.rowNumber, col)),
   };
 }
@@ -568,10 +578,15 @@ function cell(row, idx) {
   return idx === undefined || idx === null || idx < 0 ? "" : row[idx];
 }
 
+function hasTaskDetail(row, col) {
+  return String(cell(row, col.DETAIL) || "").trim() !== "";
+}
+
 function buildTask(src, r, rowNumber, col) {
   const date = fmtDate(cell(r, col.DATE));
   const title = cell(r, col.TITLE) || src.name || "";
   const status = cell(r, col.STATUS) || "ยังไม่เริ่ม";
+  const detail = String(cell(r, col.DETAIL) || "").trim();
 
   return {
     id: `${src.id}_${rowNumber}`,
@@ -588,7 +603,7 @@ function buildTask(src, r, rowNumber, col) {
     song: title,
     artist: cell(r, col.ARTIST) || "",
     size: cell(r, col.SIZE) || "",
-    detail: cell(r, col.DETAIL) || title,
+    detail,
     channel: cell(r, col.CHANNEL) || "",
     owner: cell(r, col.OWNER) || "",
     publishOwner: cell(r, col.PUBLISH_OWNER) || "",
@@ -787,6 +802,14 @@ function deleteFirestoreByPrefix(prefix) {
         muteHttpExceptions: true,
       });
     });
+}
+
+function deleteFirestoreDoc(path) {
+  UrlFetchApp.fetch(firestoreUrl(path), {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + getFirestoreToken() },
+    muteHttpExceptions: true,
+  });
 }
 
 // ── HELPERS ───────────────────────────────────────────────

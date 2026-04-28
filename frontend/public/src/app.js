@@ -15,7 +15,7 @@ import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
-  applyFirestoreChange
+  applyFirestoreChange, normalizeTasks
 } from './lib/store.js';
 import { renderDash } from './components/dashboard.js';
 import {
@@ -121,7 +121,7 @@ function startDevBypass() {
     try {
       const { sources, tasks, at } = JSON.parse(cached);
       state.sources = sources || [];
-      state.tasks = tasks || [];
+      state.tasks = normalizeTasks(tasks);
       state.lastSync = at ? new Date(at) : new Date();
     } catch (_) {
       localStorage.removeItem('pp_cache');
@@ -268,7 +268,7 @@ async function initialLoad() {
     try {
       const { sources, tasks, at } = JSON.parse(cached);
       state.sources = sources || [];
-      state.tasks = tasks || [];
+      state.tasks = normalizeTasks(tasks);
       state.lastSync = at ? new Date(at) : null;
       buildSourceChips(state.sources);
       renderCurrentPage();
@@ -282,7 +282,7 @@ async function initialLoad() {
   try {
     const { sources, tasks } = await loadFreshData();
     state.sources = sources;
-    state.tasks = tasks;
+    state.tasks = normalizeTasks(tasks);
     state.lastSync = new Date();
 
     // cache ใน localStorage เพื่อ stale-while-revalidate
@@ -301,7 +301,7 @@ async function initialLoad() {
     } else if (cached) {
       const { sources, tasks } = JSON.parse(cached);
       state.sources = sources;
-      state.tasks = tasks;
+      state.tasks = normalizeTasks(tasks);
       buildSourceChips(state.sources);
       renderCurrentPage();
       toast('err', 'โหลดข้อมูลไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
@@ -352,7 +352,7 @@ export async function syncAll() {
   try {
     const { sources, tasks } = await loadFreshData();
     state.sources = sources;
-    state.tasks = tasks;
+    state.tasks = normalizeTasks(tasks);
     state.lastSync = new Date();
 
     localStorage.setItem('pp_cache', JSON.stringify({
@@ -443,7 +443,7 @@ export async function connectSheet(name, url, sheet, color) {
   buildSourceChips(state.sources);
   // โหลด tasks ใหม่ทั้งหมด เพราะมี source ใหม่
   const tasks = await api.getAllTasks();
-  state.tasks = tasks;
+  state.tasks = normalizeTasks(tasks);
   renderCurrentPage();
   return result;
 }

@@ -78,6 +78,14 @@ export function getStats() {
   };
 }
 
+export function normalizeTasks(tasks = []) {
+  return tasks.filter(hasVisibleDetail);
+}
+
+function hasVisibleDetail(task) {
+  return String(task?.detail || '').trim() !== '';
+}
+
 // ── TASK UPDATER (Optimistic) ─────────────────────────────
 export function applyTaskUpdate(sourceId, rowNumber, status) {
   const task = state.tasks.find(
@@ -97,6 +105,10 @@ export function rollbackTaskUpdate(sourceId, rowNumber, oldStatus) {
 // เมื่อ Firestore ส่ง change มา → patch state โดยไม่ re-fetch ทั้งหมด
 export function applyFirestoreChange(type, id, data) {
   if (type === 'removed') {
+    state.tasks = state.tasks.filter(t => t.id !== id);
+    return;
+  }
+  if (!hasVisibleDetail(data)) {
     state.tasks = state.tasks.filter(t => t.id !== id);
     return;
   }
