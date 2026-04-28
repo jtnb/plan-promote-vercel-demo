@@ -4,8 +4,7 @@
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js';
-import { updateStatus }                        from '../app.js';
+         formatWeekday }                      from './ui.js?v=date-format-1';
 
 // ── SOURCE CHIPS ──────────────────────────────────────────
 export function buildSourceChips(sources) {
@@ -49,7 +48,7 @@ export function initFilterOptions(tasks) {
 }
 
 // ── RENDER TABLE ──────────────────────────────────────────
-export function renderTable(tasks, sources) {
+export function renderTable(tasks, sources, onStatusChange) {
   updateTableStats(tasks);
 
   const today  = todayStr();
@@ -103,7 +102,7 @@ export function renderTable(tasks, sources) {
   tbody.innerHTML = html;
 
   // Bind dropdown events
-  bindStatusDropdowns(tbody, updateStatus);
+  bindStatusDropdowns(tbody, onStatusChange);
 }
 
 function ownerInitials(owner) {

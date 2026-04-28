@@ -16,12 +16,12 @@ import {
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js';
+} from './lib/store.js?v=weekday-detail-filter-1';
 import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js';
+} from './components/table.js?v=table-date-weekday-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js';
@@ -410,7 +410,7 @@ export function navigateTo(page, btn) {
 function renderCurrentPage() {
   switch (state.page) {
     case 'dash': renderDash(state, getStats()); break;
-    case 'table': initFilterOptions(state.tasks); renderTable(getFilteredTasks(), state.sources); break;
+    case 'table': initFilterOptions(state.tasks); renderTable(getFilteredTasks(), state.sources, updateStatus); break;
     case 'report': initReportFilter(state); renderReport(getReportTasksFromDom(), state.sources); break;
     case 'settings': renderSettings(state.sources); break;
   }
