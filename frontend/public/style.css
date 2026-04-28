@@ -302,6 +302,7 @@ tbody tr.row.urg-row td:first-child{border-left:2px solid var(--s-late);}
 td{padding:8px 10px;font-size:13px;vertical-align:middle;border-right:1px solid var(--border);white-space:nowrap;}
 td:last-child{border-right:none;}
 td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
+td.wrap-detail{min-width:320px;max-width:520px;}
 .tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;}
 .tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:#000;text-align:right;}
 .tmut{color:#000;font-size:12px;}

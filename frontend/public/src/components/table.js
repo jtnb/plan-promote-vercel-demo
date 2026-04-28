@@ -126,7 +126,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td>${typeBadge(t.type)}</td>
           <td class="wrap">${t.title || ''}</td>
           <td>${artistBadge(t.artist)}</td>
-          <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
+          <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
           <td><span class="sztag">${t.size || ''}</span></td>
           <td>
             <span class="owner-cell">
