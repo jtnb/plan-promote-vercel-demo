@@ -67,10 +67,10 @@ export function renderTable(tasks, sources, onStatusChange) {
         const isUrg  = t.status !== 'เสร็จแล้ว' && t.deadline >= today && t.deadline <= addDays(today, 2);
 
         html += `<tr class="row${isUrg ? ' urg-row' : ''}">
-          <td class="tnum">${String(n++).padStart(2,'0')}</td>
-          <td class="tm">${formatDateCell(t.date)}</td>
-          <td class="tmut">${formatWeekday(t.date)}</td>
-          <td class="tm" style="color:var(--accent)">${t.time}</td>
+          <td class="tnum t-center">${n++}</td>
+          <td class="tm t-center">${formatDateCell(t.date)}</td>
+          <td class="tmut t-center">${formatWeekday(t.date)}</td>
+          <td class="tm t-center" style="color:var(--accent)">${t.time}</td>
           <td><span class="tbadge">${t.type}</span></td>
           <td class="wrap">${t.title || t.song || t.sourceName}</td>
           <td>${t.artist || ''}</td>

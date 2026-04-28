@@ -1927,6 +1927,9 @@ body[data-theme="dark"] #app .topbar .brand::after{
 #page-table thead th{
   text-align:center;
 }
+#page-table td.t-center{
+  text-align:center;
+}
 #page-table td.wrap{
   white-space:normal;
   min-width:240px;

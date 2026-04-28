@@ -42,7 +42,7 @@ const HEADER_ALIASES = {
   DATE: ["วัน/เดือน/ปี", "วันที่", "date", "date/month/year"],
   DAY: ["วัน", "day"],
   ORDER: ["ลำดับ", "order", "no", "no."],
-  TIME: ["เวลา", "time"],
+  TIME: ["เวลาลงชิ้นงาน", "เวลา", "time"],
   TYPE: ["ประเภทงาน", "ประเภท", "type"],
   TITLE: ["งานจาก mv", "งานจากMV", "เพลง", "ชื่อเพลง", "song", "title", "mv"],
   ARTIST: ["ศิลปิน", "artist"],
@@ -65,7 +65,7 @@ const VALID_STATUS = [
   "ยังไม่เริ่ม",
   "เกินกำหนด",
 ];
-const APP_VERSION = "2026-04-28-computed-weekday-v1";
+const APP_VERSION = "2026-04-28-display-time-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -420,9 +420,9 @@ function onSheetEdit(e) {
     const ss = SpreadsheetApp.openById(sheetId);
     const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
     const lastCol = Math.max(sheet.getLastColumn(), 14);
-    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const headers = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
     const col = resolveColumns(headers);
-    const vals = sheet.getRange(row, 1, 1, lastCol).getValues()[0];
+    const vals = sheet.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
 
     if (!cell(vals, col.DATE)) return; // row ว่าง
     if (!hasTaskDetail(vals, col)) {
@@ -536,7 +536,7 @@ function readSheetTasksWithMeta(src) {
   const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const values = sheet.getDataRange().getValues();
+  const values = sheet.getDataRange().getDisplayValues();
   const headers = values[0] || [];
   const col = resolveColumns(headers);
   const rows = values.slice(1);
