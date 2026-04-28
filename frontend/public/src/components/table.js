@@ -6,19 +6,19 @@ import { statusDropdown, bindStatusDropdowns,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=date-format-1';
 
-const CONTENT_TYPE_STYLE = { color: '#67349A', bg: '#F0E7FA' };
+const CONTENT_TYPE_STYLE = { color: '#6941C6', bg: '#F4EBFF' };
 
 const TYPE_OPTIONS = [
-  { label: 'KV', color: '#0B57D0', bg: '#E8F0FE' },
-  { label: 'AD', color: '#F4B6AE', bg: '#FFF0ED' },
-  { label: 'MV MASTER 4K', color: '#F9D77E', bg: '#FFF8E1' },
-  { label: 'MV ANOTHER VER.', color: '#BFE3F5', bg: '#EEF8FD' },
-  { label: 'AD CLIP', color: '#DADCE0', bg: '#F5F6F7' },
+  { label: 'KV', color: '#155EEF', bg: '#EAF1FF' },
+  { label: 'AD', color: '#B42318', bg: '#FEE4E2' },
+  { label: 'MV MASTER 4K', color: '#B54708', bg: '#FEF0C7' },
+  { label: 'MV ANOTHER VER.', color: '#026AA2', bg: '#E0F2FE' },
+  { label: 'AD CLIP', color: '#344054', bg: '#EAECF0' },
   { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', ...CONTENT_TYPE_STYLE },
-  { label: 'ประชุม', color: '#8A4300', bg: '#F8E9D8' },
-  { label: 'ยังไม่เลือก', color: '#C90000', bg: '#FCE8E6' },
-  { label: 'ใส่เสียง', color: '#D7EEC8', bg: '#F2FAED' },
-  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#FFC39F', bg: '#FFF1E8' },
+  { label: 'ประชุม', color: '#92400E', bg: '#FEF3C7' },
+  { label: 'ยังไม่เลือก', color: '#C1121F', bg: '#FFE4E6' },
+  { label: 'ใส่เสียง', color: '#3B7C0F', bg: '#ECFDF3' },
+  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#C2410C', bg: '#FFEDD5' },
 ];
 
 const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
