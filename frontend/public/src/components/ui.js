@@ -54,7 +54,7 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
   return `
     <div class="swrap">
       <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
-        ${currentStatus}
+        ${currentStatus}<span class="ca" aria-hidden="true"></span>
       </button>
       <div class="sdd">${opts}</div>
     </div>`;

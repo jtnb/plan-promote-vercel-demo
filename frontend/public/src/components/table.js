@@ -4,7 +4,7 @@
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js?v=pub-status-1';
+         formatWeekday }                      from './ui.js?v=pub-status-3';
 
 const TYPE_OPTIONS = [
   { label: 'KV', color: '#2563A8', bg: '#EAF2FB' },
@@ -70,6 +70,9 @@ const PUBLISH_OWNER_OPTIONS = [
   { label: 'ยังไม่ระบุ',    color: '#7A7570', bg: '#F4F2F0' },
   { label: 'JIPATA PROD.',  color: '#2A7080', bg: '#E4F2F5' },
   { label: 'XOFTCORE ST.',  color: '#6A4E8A', bg: '#EDE8F5' },
+  { label: 'บี',            color: '#A05070', bg: '#F5EAF0' },
+  { label: 'ดิว',           color: '#6A7A30', bg: '#EFF3E0' },
+  { label: 'ซอฟ',           color: '#8A4A35', bg: '#F5EAE5' },
 ];
 
 const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
