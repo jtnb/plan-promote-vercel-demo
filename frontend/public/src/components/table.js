@@ -123,7 +123,7 @@ export function buildSourceChips(sources) {
     sources.map(s =>
       `<div class="schip" data-src="${s.id}" style="color:${s.color}">
         <span class="sdot" style="background:${s.color}"></span>
-        ${s.name.length > 7 ? s.name.slice(0,7) + '…' : s.name}
+        ${escapeHtml(s.name)}
       </div>`
     ).join('');
 

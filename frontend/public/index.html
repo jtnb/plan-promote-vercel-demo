@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=clear-filter-sep-1">
+<link rel="stylesheet" href="./style.css?v=stats-filter-controls-1">
 </head>
 <body data-theme="light">
 
@@ -310,6 +310,18 @@
         <div class="pb-seg" id="pbw" style="background:var(--s-pend)"></div>
         <div class="pb-seg" id="pbl" style="background:var(--s-late)"></div>
       </div>
+      <div class="toolbar-dates stats-dates" aria-label="กรองวันที่">
+        <label><span>วันที่ (จาก)</span><input type="date" id="fp-df"></label>
+        <label><span>วันที่ (ถึง)</span><input type="date" id="fp-dt"></label>
+        <span class="toolbar-date-sep" aria-hidden="true"></span>
+        <button class="date-clear-btn" id="fp-clear-btn" type="button" title="ล้างฟีลเตอร์ทั้งหมด" aria-label="ล้างฟีลเตอร์ทั้งหมด">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+            <path d="M5 19 19 5"/>
+          </svg>
+          <span>ล้างฟีลเตอร์ทั้งหมด</span>
+        </button>
+      </div>
     </div>
 
     <div class="toolbar">
@@ -319,19 +331,6 @@
       </div>
       <div class="vsep"></div>
       <div class="chips" id="schips"></div>
-      <div class="vsep"></div>
-      <div class="toolbar-dates" aria-label="กรองวันที่">
-        <label><span>วันที่ (จาก)</span><input type="date" id="fp-df"></label>
-        <label><span>วันที่ (ถึง)</span><input type="date" id="fp-dt"></label>
-        <span class="toolbar-date-sep" aria-hidden="true"></span>
-        <button class="date-clear-btn" id="fp-clear-btn" type="button" title="ล้างฟิลเตอร์" aria-label="ล้างฟิลเตอร์">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
-            <path d="M5 19 19 5"/>
-          </svg>
-          <span>ล้างฟิลเตอร์</span>
-        </button>
-      </div>
       <span class="rcount" id="rc">– rows</span>
     </div>
 
@@ -574,7 +573,7 @@
     return true;
   };
 </script>
-<script type="module" src="./src/app.js?v=clear-filter-sep-1"></script>
+<script type="module" src="./src/app.js?v=full-source-names-1"></script>
 
 </body>
 </html>
