@@ -6,6 +6,24 @@ import { statusDropdown, bindStatusDropdowns,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=date-format-1';
 
+const TYPE_OPTIONS = [
+  { label: 'KV', color: '#0B57D0', bg: '#E8F0FE' },
+  { label: 'AD', color: '#F4B6AE', bg: '#FFF0ED' },
+  { label: 'MV MASTER 4K', color: '#F9D77E', bg: '#FFF8E1' },
+  { label: 'MV ANOTHER VER.', color: '#BFE3F5', bg: '#EEF8FD' },
+  { label: 'AD CLIP', color: '#DADCE0', bg: '#F5F6F7' },
+  { label: 'ถ่ายMV / CONTENT /', color: '#67349A', bg: '#F0E7FA' },
+  { label: 'ประชุม', color: '#8A4300', bg: '#F8E9D8' },
+  { label: 'ยังไม่เลือก', color: '#C90000', bg: '#FCE8E6' },
+  { label: 'ใส่เสียง', color: '#D7EEC8', bg: '#F2FAED' },
+  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#FFC39F', bg: '#FFF1E8' },
+];
+
+const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
+  map[item.label] = item;
+  return map;
+}, {});
+
 // ── SOURCE CHIPS ──────────────────────────────────────────
 export function buildSourceChips(sources) {
   const wrap = document.getElementById('schips');
@@ -38,8 +56,15 @@ export function initFilterOptions(tasks) {
 
   const chEl  = document.getElementById('fp-ch');
   const ownEl = document.getElementById('fp-own');
+  const typeEl = document.getElementById('fp-type');
   if (chEl)  chEl.innerHTML  = '<option value="">ทั้งหมด</option>' + channels.map(c => `<option>${c}</option>`).join('');
   if (ownEl) ownEl.innerHTML = '<option value="">ทั้งหมด</option>' + owners.map(o => `<option>${o}</option>`).join('');
+  if (typeEl) {
+    const currentType = typeEl.value;
+    typeEl.innerHTML = '<option value="">ทั้งหมด</option>' +
+      TYPE_OPTIONS.map(t => `<option value="${escapeHtml(t.label)}">${escapeHtml(t.label)}</option>`).join('');
+    typeEl.value = currentType;
+  }
 
   const dfEl = document.getElementById('fp-df');
   const dtEl = document.getElementById('fp-dt');
@@ -71,7 +96,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="tm t-center">${formatDateCell(t.date)}</td>
           <td class="tmut t-center">${formatWeekday(t.date)}</td>
           <td class="tm t-center" style="color:var(--accent)">${t.time}</td>
-          <td><span class="tbadge">${t.type}</span></td>
+          <td>${typeBadge(t.type)}</td>
           <td class="wrap">${t.title || t.song || t.sourceName}</td>
           <td>${t.artist || ''}</td>
           <td class="wrap">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
@@ -107,6 +132,21 @@ export function renderTable(tasks, sources, onStatusChange) {
 
 function ownerInitials(owner) {
   return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
+}
+
+function typeBadge(type) {
+  const label = String(type || '').trim() || 'ยังไม่เลือก';
+  const style = TYPE_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
+  return `<span class="tbadge" style="--type-color:${style.color};--type-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // ── TABLE STATS ───────────────────────────────────────────

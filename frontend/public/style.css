@@ -280,8 +280,15 @@ td.wrap{white-space:normal;min-width:200px;max-width:340px;line-height:1.5;}
 .tnum{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);text-align:right;}
 .tmut{color:var(--muted);font-size:12px;}
 .stag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap;}
-.tbadge{display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px;border:1px solid currentColor;letter-spacing:.04em;font-family:'JetBrains Mono',monospace;}
-.tCut{color:#0066cc;}.tGraphic{color:#7733cc;}.tCaption{color:#cc7700;}
+.tbadge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:22px;padding:3px 9px;border-radius:5px;
+  border:1px solid var(--type-color,currentColor);
+  background:var(--type-bg,transparent);
+  color:var(--type-color,currentColor);
+  font-size:10px;font-weight:700;letter-spacing:.03em;
+  font-family:'JetBrains Mono',monospace;white-space:nowrap;
+}
 .sztag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);background:var(--surface2);padding:1px 6px;border-radius:3px;border:1px solid var(--border);}
 .urgbadge{font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px;background:var(--s-late-bg);color:var(--s-late);border:1px solid var(--s-late-bd);margin-left:4px;animation:blink 1.5s infinite;}
 .swrap{position:relative;}
