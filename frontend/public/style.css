@@ -338,6 +338,12 @@ th:has([data-col="channel"]){width:200px;}
 th:has([data-col="publishOwner"]){width:200px;}
 th:has([data-col="publishStatus"]){width:175px;}
 th:has([data-col="size"]){width:140px;}
+th:has([data-col="note"]){width:220px;}
+.note-cell{
+  width:220px;min-width:220px;max-width:220px;
+  white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word;
+  line-height:1.45;color:#000;
+}
 .chbadge{
   display:inline-flex;align-items:center;justify-content:center;
   min-height:23px;padding:3px 10px;border-radius:5px;
@@ -2010,8 +2016,8 @@ body[data-theme="dark"] #app .topbar .brand::after{
   padding-bottom:10px;
 }
 #page-table table{
-  width:1900px !important;
-  min-width:1900px !important;
+  width:2600px !important;
+  min-width:2600px !important;
   max-width:none;
   table-layout:fixed;
   border-collapse:collapse;

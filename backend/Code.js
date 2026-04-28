@@ -612,7 +612,7 @@ function buildTask(src, r, rowNumber, col) {
     publishStatus: cell(r, col.PUBLISH_STATUS) || "",
     deadline: fmtDate(cell(r, col.DEADLINE)) || date,
     status,
-    note: cell(r, col.NOTE) || "",
+    note: cell(r, col.NOTE),
     updatedAt: new Date().toISOString(),
   };
 }

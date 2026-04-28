@@ -197,7 +197,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="t-center">${channelBadge(t.channel)}</td>
           <td class="t-center">${publishOwnerBadge(t.publishOwner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่เริ่ม', 'publishStatus')}</td>
-          <td class="tmut">${t.note}</td>
+          <td class="tmut note-cell">${t.note ?? ''}</td>
         </tr>`;
       });
     });
