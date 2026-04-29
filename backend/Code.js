@@ -57,13 +57,17 @@ const HEADER_ALIASES = {
   NOTE: ["หมายเหตุ", "note", "notes"],
 };
 
-const VALID_STATUS = [
-  "เสร็จแล้ว",
-  "กำลังทำ",
-  "กำลังดำเนินการ",
-  "รอดำเนินการ",
+const VALID_TASK_STATUS = [
   "ยังไม่เริ่ม",
-  "เกินกำหนด",
+  "กำลังดำเนินการ",
+  "ลงระบบแล้ว",
+  "เสร็จแล้ว",
+];
+const VALID_PUBLISH_STATUS = [
+  "ยังไม่ได้ลง",
+  "กำลังดำเนินการ",
+  "ลงระบบแล้ว",
+  "เรียบร้อย",
 ];
 const APP_VERSION = "2026-04-28-display-time-v1";
 
@@ -587,7 +591,7 @@ function hasTaskDetail(row, col) {
 function buildTask(src, r, rowNumber, col) {
   const date = fmtDate(cell(r, col.DATE));
   const title = String(cell(r, col.TITLE) || "").trim();
-  const status = cell(r, col.STATUS) || "ยังไม่เริ่ม";
+  const status = normalizeTaskStatus(cell(r, col.STATUS) || "ยังไม่เริ่ม");
   const detail = String(cell(r, col.DETAIL) || "").trim();
 
   return {
@@ -609,7 +613,7 @@ function buildTask(src, r, rowNumber, col) {
     channel: cell(r, col.CHANNEL) || "",
     owner: cell(r, col.OWNER) || "",
     publishOwner: cell(r, col.PUBLISH_OWNER) || "",
-    publishStatus: cell(r, col.PUBLISH_STATUS) || "",
+    publishStatus: normalizePublishStatus(cell(r, col.PUBLISH_STATUS) || ""),
     deadline: fmtDate(cell(r, col.DEADLINE)) || date,
     status,
     note: cell(r, col.NOTE),
@@ -617,10 +621,24 @@ function buildTask(src, r, rowNumber, col) {
   };
 }
 
+function normalizeTaskStatus(status) {
+  const value = String(status || "").trim();
+  if (!value || value === "รอดำเนินการ") return "ยังไม่เริ่ม";
+  if (value === "กำลังทำ" || value === "เกินกำหนด") return "กำลังดำเนินการ";
+  return value;
+}
+
+function normalizePublishStatus(status) {
+  const value = String(status || "").trim();
+  if (!value || value === "ยังไม่เริ่ม") return "ยังไม่ได้ลง";
+  if (value === "เสร็จแล้ว") return "เรียบร้อย";
+  return value;
+}
+
 // ── UPDATE STATUS ─────────────────────────────────────────
 // body: { sourceId, rowNumber, status, token }
 function updateStatus({ sourceId, rowNumber, status }) {
-  if (!VALID_STATUS.includes(status)) throw new Error("Invalid status");
+  if (!VALID_TASK_STATUS.includes(status)) throw new Error("Invalid status");
 
   const src = getSources().find((s) => s.id === String(sourceId));
   if (!src) throw new Error("Source not found");
@@ -656,7 +674,7 @@ function updateStatus({ sourceId, rowNumber, status }) {
 }
 
 function updatePublishStatus({ sourceId, rowNumber, status }) {
-  if (!VALID_STATUS.includes(status)) throw new Error("Invalid status");
+  if (!VALID_PUBLISH_STATUS.includes(status)) throw new Error("Invalid status");
 
   const src = getSources().find((s) => s.id === String(sourceId));
   if (!src) throw new Error("Source not found");

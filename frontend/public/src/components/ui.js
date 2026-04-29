@@ -36,15 +36,16 @@ export const STATUS_CFG = {
 };
 
 export function statusBadge(status) {
-  const c = STATUS_CFG[status] || STATUS_CFG['รอดำเนินการ'];
-  return `<span class="sbtn ${c.cls}" style="pointer-events:none">${status}</span>`;
+  const normalizedStatus = normalizeTaskStatusValue(status);
+  const c = STATUS_CFG[normalizedStatus] || STATUS_CFG['ยังไม่เริ่ม'];
+  return `<span class="sbtn ${c.cls}" style="pointer-events:none">${normalizedStatus}</span>`;
 }
 
 export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'status') {
   const isPublishStatus = colType === 'publishStatus';
   const normalizedCurrentStatus = isPublishStatus
     ? normalizePublishStatusValue(currentStatus)
-    : currentStatus;
+    : normalizeTaskStatusValue(currentStatus);
   const options = isPublishStatus ? PUBLISH_STATUS_LIST : STATUS_LIST;
   const opts = options.map(s => {
     const c = STATUS_CFG[s];
@@ -58,7 +59,7 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
     </div>`;
   }).join('');
 
-  const c = STATUS_CFG[normalizedCurrentStatus] || STATUS_CFG['รอดำเนินการ'];
+  const c = STATUS_CFG[normalizedCurrentStatus] || STATUS_CFG['ยังไม่เริ่ม'];
   return `
     <div class="swrap">
       <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
@@ -68,6 +69,13 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
     </div>`;
 }
 
+export function normalizeTaskStatusValue(status) {
+  const value = String(status || '').trim();
+  if (!value || value === 'รอดำเนินการ') return 'ยังไม่เริ่ม';
+  if (value === 'กำลังทำ' || value === 'เกินกำหนด') return 'กำลังดำเนินการ';
+  return value;
+}
+
 export function normalizePublishStatusValue(status) {
   const value = String(status || '').trim();
   if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
@@ -75,14 +83,37 @@ export function normalizePublishStatusValue(status) {
   return value;
 }
 
+function closeStatusDropdowns() {
+  document.querySelectorAll('.sdd.open').forEach(dropdown => dropdown.classList.remove('open'));
+}
+
+function bindStatusDropdownAutoClose() {
+  if (document.body.dataset.boundStatusDropdownClose === '1') return;
+  document.body.dataset.boundStatusDropdownClose = '1';
+
+  document.addEventListener('scroll', () => {
+    if (document.querySelector('.sdd.open')) closeStatusDropdowns();
+  }, { passive: true, capture: true });
+
+  window.addEventListener('wheel', () => {
+    if (document.querySelector('.sdd.open')) closeStatusDropdowns();
+  }, { passive: true });
+
+  window.addEventListener('touchmove', () => {
+    if (document.querySelector('.sdd.open')) closeStatusDropdowns();
+  }, { passive: true });
+}
+
 // ── BIND STATUS DROPDOWNS ─────────────────────────────────
 export function bindStatusDropdowns(container, onStatusChange) {
+  bindStatusDropdownAutoClose();
+
   container.querySelectorAll('.sbtn[data-src]').forEach(btn => {
     btn.addEventListener('click', e => {
       e.stopPropagation();
       const dd  = btn.nextElementSibling;
       const was = dd?.classList.contains('open');
-      document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
+      closeStatusDropdowns();
       if (!was && dd) dd.classList.add('open');
     });
   });
@@ -90,7 +121,7 @@ export function bindStatusDropdowns(container, onStatusChange) {
   container.querySelectorAll('.dopt').forEach(opt => {
     opt.addEventListener('click', async e => {
       e.stopPropagation();
-      document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
+      closeStatusDropdowns();
       const sourceId  = opt.dataset.src;
       const rowNumber = parseInt(opt.dataset.row);
       const status    = opt.dataset.status;

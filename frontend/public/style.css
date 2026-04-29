@@ -8,21 +8,21 @@
   --bg:#f7f7f5; --surface:#fff; --surface2:#f0f0ed; --surface3:#e8e8e4;
   --border:#ddddd8; --border2:#c8c8c2;
   --text:#1c1c1a; --text2:#4a4a46; --muted:#888884; --accent:#0066cc;
-  --s-done:#426B57; --s-done-bg:#EAF2ED; --s-done-bd:#B7CFC1;
-  --s-done2:#5D7D6D; --s-done2-bg:#EEF4F0; --s-done2-bd:#C3D4CA;
-  --s-prog:#8B6F3F; --s-prog-bg:#F7F1E7; --s-prog-bd:#DCCDB2;
-  --s-pend:#8B6A5C; --s-pend-bg:#F7F0EC; --s-pend-bd:#D8C7BD;
-  --s-late:#9A5A5A; --s-late-bg:#F8EEEE; --s-late-bd:#D8BCBC;
+  --s-done:#2F5943; --s-done-bg:#E3EEE7; --s-done-bd:#A7C1B1;
+  --s-done2:#486F5A; --s-done2-bg:#E7F0EA; --s-done2-bd:#B5CABE;
+  --s-prog:#745D30; --s-prog-bg:#F2EBDE; --s-prog-bd:#CFBF9E;
+  --s-pend:#775A4E; --s-pend-bg:#F2E9E4; --s-pend-bd:#CCB8AE;
+  --s-late:#8F5252; --s-late-bg:#F6EBEB; --s-late-bd:#D4B5B5;
 }
 @media(prefers-color-scheme:dark){:root{
   --bg:#1a1a18; --surface:#242422; --surface2:#2c2c2a; --surface3:#343432;
   --border:#3a3a38; --border2:#505050;
   --text:#eeeee8; --text2:#b0b0a8; --muted:#666662; --accent:#4d9fff;
-  --s-done:#82B39A; --s-done-bg:#16231C; --s-done-bd:#314539;
-  --s-done2:#9BBBAA; --s-done2-bg:#192720; --s-done2-bd:#395042;
-  --s-prog:#D2B37A; --s-prog-bg:#2A241A; --s-prog-bd:#5A4D37;
-  --s-pend:#C9A28E; --s-pend-bg:#2A211D; --s-pend-bd:#5C4A42;
-  --s-late:#D89A9A; --s-late-bg:#2B1C1C; --s-late-bd:#644343;
+  --s-done:#93BCA6; --s-done-bg:#121F18; --s-done-bd:#3B5644;
+  --s-done2:#AAC5B6; --s-done2-bg:#15221B; --s-done2-bd:#476150;
+  --s-prog:#DBBC7F; --s-prog-bg:#261F15; --s-prog-bd:#68583B;
+  --s-pend:#D3AF96; --s-pend-bg:#271D1A; --s-pend-bd:#694F46;
+  --s-late:#DDA0A0; --s-late-bg:#2A1A1A; --s-late-bd:#6A4444;
 }}
 
 /* ── RESET ── */
