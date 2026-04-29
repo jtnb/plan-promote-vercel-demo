@@ -140,7 +140,7 @@ export function buildSourceChips(sources) {
   wrap.innerHTML =
     `<div class="chip on" data-src="all">ทั้งหมด</div>` +
     sources.map(s =>
-      `<div class="schip" data-src="${s.id}" style="color:${s.color}">
+      `<div class="schip" data-src="${s.id}" style="--chip-color:${s.color}">
         <span class="sdot" style="background:${s.color}"></span>
         ${escapeHtml(s.name)}
       </div>`
@@ -197,26 +197,42 @@ export function renderTable(tasks, sources, onStatusChange) {
     html = `<tr><td colspan="15" style="text-align:center;padding:60px;color:var(--muted)">ไม่พบรายการ</td></tr>`;
   } else {
     Object.keys(groups).sort().forEach(date => {
-      html += `<tr class="ghd"><td colspan="15">${formatDateHeader(date)}</td></tr>`;
+      const isTodayGroup = date === today;
+      html += `<tr class="ghd"><td colspan="15">
+        <div class="ghd-inner">
+          <div class="ghd-title">${formatDateHeader(date)}</div>
+          <div class="ghd-meta">
+            <span class="ghd-count">${groups[date].length} งาน</span>
+            ${isTodayGroup ? '<span class="ghd-live">วันนี้</span>' : ''}
+          </div>
+        </div>
+      </td></tr>`;
       groups[date].forEach(t => {
         const isUrg  = t.status !== 'เสร็จแล้ว' && t.deadline >= today && t.deadline <= addDays(today, 2);
+        const isTodayRow = t.date === today;
+        const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
 
-        html += `<tr class="row${isUrg ? ' urg-row' : ''}">
+        html += `<tr class="row${isUrg ? ' urg-row' : ''}${isTodayRow ? ' today-row' : ''}">
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center">${formatDateCell(t.date)}</td>
           <td class="tmut t-center tday${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
-          <td class="tm t-center tm-time" style="color:#000">${t.time}</td>
+          <td class="tm t-center tm-time">${escapeHtml(t.time || '')}</td>
           <td class="t-center td-type">${typeBadge(t.type)}</td>
-          <td class="wrap t-center">${t.title || ''}</td>
+          <td class="wrap t-center title-cell"><div class="mv-title">${escapeHtml(t.title || '')}</div></td>
           <td class="t-center">${artistBadge(t.artist)}</td>
-          <td class="wrap wrap-detail">${t.detail}${isUrg ? '<span class="urgbadge">ด่วน!</span>' : ''}</td>
-          <td class="size-cell">${t.size || ''}</td>
+          <td class="wrap wrap-detail">
+            <div class="task-detail">
+              <div class="task-detail-main">${escapeHtml(t.detail || '')}</div>
+              ${isUrg ? '<div class="task-detail-meta"><span class="urgbadge">เร่งด่วน</span><span class="urgnote">ส่งภายใน 48 ชม.</span></div>' : ''}
+            </div>
+          </td>
+          <td class="size-cell"><span class="size-value">${escapeHtml(t.size || '')}</span></td>
           <td class="owner-cell-td">${ownerBadge(t.owner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td class="t-center">${channelBadge(t.channel)}</td>
           <td class="publish-owner-cell-td">${publishOwnerBadge(t.publishOwner)}</td>
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่ได้ลง', 'publishStatus')}</td>
-          <td class="tmut note-cell">${t.note ?? ''}</td>
+          <td class="tmut note-cell"><div class="note-copy">${noteHtml}</div></td>
         </tr>`;
       });
     });
@@ -280,17 +296,22 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function escapeHtmlWithBreaks(value) {
+  return escapeHtml(value).replace(/\n/g, '<br>');
+}
+
 // ── TABLE STATS ───────────────────────────────────────────
 function updateTableStats(tasks) {
   const t = tasks.length;
   const d = tasks.filter(x => x.publishStatus === 'เรียบร้อย').length;
+  const l = tasks.filter(x => x.publishStatus === 'ลงระบบแล้ว').length;
   const p = tasks.filter(x => x.publishStatus === 'กำลังดำเนินการ').length;
   const w = tasks.filter(x => x.publishStatus === 'ยังไม่ได้ลง').length;
-  const l = tasks.filter(x => x.publishStatus === 'ลงระบบแล้ว').length;
+  
 
   setText('stt', t); setText('std', d);
   setText('stp', p); setText('stw', w); setText('stl', l);
-  setText('rc',  t + ' rows');
+  setText('rc',  t + ' งาน');
 
   if (t) {
     setWidth('pbd', d/t*100); setWidth('pbp', p/t*100);

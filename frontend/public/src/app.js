@@ -929,7 +929,7 @@ function openHeaderFilterMenu(btn) {
     </div>
     <div class="hfm-actions">
       <button class="hfm-clear" type="button">ล้าง</button>
-      <button class="hfm-apply" type="button">ยืนยัน</button>
+      <button class="hfm-apply" type="button">นำไปใช้</button>
     </div>
   `;
 

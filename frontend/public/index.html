@@ -298,40 +298,48 @@
   <!-- ════════ TABLE ════════ -->
   <div class="page" id="page-table">
     <div class="stats-bar">
-      <div class="stat"><span class="stat-num" id="stt" style="color:var(--text)">–</span><span class="stat-label">ทั้งหมด</span></div>
+      <div class="stat"><span class="stat-num" id="stt" style="color:var(--text)">–</span><span class="stat-label">งานลงระบบทั้งหมด</span></div>
       <div class="stat-sep"></div>
       <div class="stat"><span class="stat-num" id="std" style="color:var(--s-done)">–</span><span class="stat-label">เรียบร้อย</span></div>
+      <div class="stat"><span class="stat-num" id="stl" style="color:var(--s-done2)">–</span><span class="stat-label">ลงระบบแล้ว</span></div>
       <div class="stat"><span class="stat-num" id="stp" style="color:var(--s-prog)">–</span><span class="stat-label">กำลังดำเนินการ</span></div>
       <div class="stat"><span class="stat-num" id="stw" style="color:var(--s-pend)">–</span><span class="stat-label">ยังไม่ได้ลง</span></div>
-      <div class="stat"><span class="stat-num" id="stl" style="color:var(--s-done2)">–</span><span class="stat-label">ลงระบบแล้ว</span></div>
       <div class="pb">
         <div class="pb-seg" id="pbd" style="background:var(--s-done)"></div>
+        <div class="pb-seg" id="pbl" style="background:var(--s-done2)"></div>
         <div class="pb-seg" id="pbp" style="background:var(--s-prog)"></div>
         <div class="pb-seg" id="pbw" style="background:var(--s-pend)"></div>
-        <div class="pb-seg" id="pbl" style="background:var(--s-done2)"></div>
-      </div>
-      <div class="toolbar-dates stats-dates" aria-label="กรองวันที่">
-        <label><span>วันที่ (จาก)</span><input type="date" id="fp-df"></label>
-        <label><span>วันที่ (ถึง)</span><input type="date" id="fp-dt"></label>
-        <span class="toolbar-date-sep" aria-hidden="true"></span>
-        <button class="date-clear-btn" id="fp-clear-btn" type="button" title="ล้างฟีลเตอร์ทั้งหมด" aria-label="ล้างฟีลเตอร์ทั้งหมด">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
-            <path d="M5 19 19 5"/>
-          </svg>
-          <span>ล้างฟีลเตอร์ทั้งหมด</span>
-        </button>
       </div>
     </div>
 
     <div class="toolbar">
-      <div class="sb">
-        <span class="si">⌕</span>
-        <input type="text" id="q" placeholder="ค้นหางาน...">
+      <div class="toolbar-main">
+        <div class="sb">
+          <span class="si" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <circle cx="8.5" cy="8.5" r="4.75"></circle>
+              <path d="M12.2 12.2 16 16"></path>
+            </svg>
+          </span>
+          <input type="text" id="q" placeholder="ค้นหางาน...">
+        </div>
+        <div class="vsep"></div>
+        <div class="chips" id="schips"></div>
       </div>
-      <div class="vsep"></div>
-      <div class="chips" id="schips"></div>
-      <span class="rcount" id="rc">– rows</span>
+      <div class="toolbar-sub">
+        <div class="toolbar-dates toolbar-dates-inline" aria-label="กรองวันที่">
+          <label><span>วันที่ (จาก)</span><input type="date" id="fp-df"></label>
+          <label><span>วันที่ (ถึง)</span><input type="date" id="fp-dt"></label>
+          <span class="toolbar-date-sep" aria-hidden="true"></span>
+          <button class="date-clear-btn" id="fp-clear-btn" type="button" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+              <path d="M5 19 19 5"/>
+            </svg>
+            <span>ล้างตัวกรอง</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="tscroll">
