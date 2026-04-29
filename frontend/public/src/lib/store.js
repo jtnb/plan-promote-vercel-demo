@@ -129,14 +129,20 @@ function normalizeTaskStatus(status) {
   const value = String(status || '').trim();
   if (!value || value === 'รอดำเนินการ') return 'ยังไม่เริ่ม';
   if (value === 'กำลังทำ' || value === 'เกินกำหนด') return 'กำลังดำเนินการ';
-  return value;
+  if (value === 'ยังไม่เริ่ม' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เสร็จแล้ว') {
+    return value;
+  }
+  return 'ยังไม่เริ่ม';
 }
 
 function normalizePublishStatus(status) {
   const value = String(status || '').trim();
   if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
   if (value === 'เสร็จแล้ว') return 'เรียบร้อย';
-  return value;
+  if (value === 'ยังไม่ได้ลง' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เรียบร้อย') {
+    return value;
+  }
+  return 'ยังไม่ได้ลง';
 }
 
 function computeWeekday(dateStr) {

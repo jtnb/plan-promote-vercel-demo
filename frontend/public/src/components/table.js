@@ -283,10 +283,10 @@ function escapeHtml(value) {
 // ── TABLE STATS ───────────────────────────────────────────
 function updateTableStats(tasks) {
   const t = tasks.length;
-  const d = tasks.filter(x => x.status === 'เสร็จแล้ว').length;
-  const p = tasks.filter(x => x.status === 'กำลังทำ' || x.status === 'กำลังดำเนินการ').length;
-  const w = tasks.filter(x => x.status === 'รอดำเนินการ' || x.status === 'ยังไม่เริ่ม').length;
-  const l = tasks.filter(x => x.status === 'เกินกำหนด').length;
+  const d = tasks.filter(x => x.publishStatus === 'เรียบร้อย').length;
+  const p = tasks.filter(x => x.publishStatus === 'กำลังดำเนินการ').length;
+  const w = tasks.filter(x => x.publishStatus === 'ยังไม่ได้ลง').length;
+  const l = tasks.filter(x => x.publishStatus === 'ลงระบบแล้ว').length;
 
   setText('stt', t); setText('std', d);
   setText('stp', p); setText('stw', w); setText('stl', l);
