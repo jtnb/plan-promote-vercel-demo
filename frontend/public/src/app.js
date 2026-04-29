@@ -28,6 +28,7 @@ import { toast } from './components/ui.js?v=status-dropdown-autoclose-1';
 
 const PAGE_STORAGE_KEY = 'pp_page';
 const CACHE_STORAGE_KEY = 'pp_cache';
+const USER_STORAGE_KEY = 'pp_user';
 const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
@@ -48,6 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (hasToken() && restoreCachedAppState()) {
+    restoreCachedUserProfile();
     showApp();
     renderCurrentPage();
   }
@@ -215,6 +217,7 @@ async function handleAuthChange(firebaseUser) {
         name: firebaseUser.displayName,
         picture: firebaseUser.photoURL,
       });
+      persistUserProfile(state.user);
       let renderedCache = hasToken() && restoreCachedAppState();
       if (renderedCache) {
         state.authed = true;
@@ -231,6 +234,7 @@ async function handleAuthChange(firebaseUser) {
         name: info.name,
         picture: info.picture,
       });
+      persistUserProfile(state.user);
       state.authed = true;
       sessionStorage.removeItem('pp_login_intent');
 
@@ -270,15 +274,7 @@ function showApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   syncActivePageUi();
-
-  // แสดง user info
-  const pic = document.getElementById('user-pic');
-  const name = document.getElementById('user-name');
-  if (pic && state.user?.picture) pic.src = state.user.picture;
-  if (name) {
-    name.textContent = state.user?.name || '';
-    name.style.color = state.user?.color || '';
-  }
+  renderUserIdentity();
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
@@ -622,6 +618,7 @@ function restoreTheme() {
 function clearSessionData() {
   clearToken();
   sessionStorage.removeItem('pp_login_intent');
+  localStorage.removeItem(USER_STORAGE_KEY);
   state.authed = false;
   state.user = null;
   state.sources = [];
@@ -663,6 +660,70 @@ function restoreCachedAppState() {
     localStorage.removeItem(CACHE_STORAGE_KEY);
     return false;
   }
+}
+
+function restoreCachedUserProfile() {
+  const cached = localStorage.getItem(USER_STORAGE_KEY);
+  if (!cached) return false;
+  try {
+    const user = JSON.parse(cached);
+    if (!user || (!user.name && !user.email && !user.picture)) return false;
+    state.user = resolveUserProfile({
+      ...state.user,
+      ...user,
+    });
+    return true;
+  } catch (_) {
+    localStorage.removeItem(USER_STORAGE_KEY);
+    return false;
+  }
+}
+
+function persistUserProfile(user = state.user) {
+  if (!user) {
+    localStorage.removeItem(USER_STORAGE_KEY);
+    return;
+  }
+  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({
+    email: user.email || '',
+    name: user.name || '',
+    picture: user.picture || '',
+    color: user.color || '',
+    role: user.role || '',
+  }));
+}
+
+function renderUserIdentity() {
+  const pic = document.getElementById('user-pic');
+  const name = document.getElementById('user-name');
+  const picture = String(state.user?.picture || '').trim();
+  const identityLabel = String(state.user?.email || state.user?.name || '').trim();
+
+  if (name) {
+    name.textContent = identityLabel;
+    name.style.color = state.user?.color || '';
+  }
+
+  if (!pic) return;
+
+  if (!picture) {
+    pic.removeAttribute('src');
+    pic.dataset.ready = '0';
+    return;
+  }
+
+  if (pic.getAttribute('src') === picture && pic.dataset.ready === '1') return;
+
+  const nextImg = new Image();
+  nextImg.onload = () => {
+    pic.src = picture;
+    pic.dataset.ready = '1';
+  };
+  nextImg.onerror = () => {
+    pic.removeAttribute('src');
+    pic.dataset.ready = '0';
+  };
+  nextImg.src = picture;
 }
 
 function persistAppCache(sources = state.sources, tasks = state.tasks) {

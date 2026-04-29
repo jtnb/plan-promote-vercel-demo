@@ -1730,7 +1730,7 @@ body[data-theme="dark"] #app .topbar .session-panel .user-chip::after{border-col
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
-  color:var(--text);
+  color:var(--accent);
   font-size:13px;
   font-weight:700;
 }
@@ -1824,13 +1824,18 @@ body[data-theme="dark"] #app .topbar .session-panel .user-chip::after{border-col
   border:1px solid #e1d2c4;
   background:#fff;
   box-shadow:0 1px 0 rgba(255,255,255,.85);
+  opacity:1;
+  transition:opacity .16s ease;
+}
+#app .topbar .session-panel .user-avatar[data-ready="0"]{
+  opacity:0;
 }
 #app .topbar .session-panel .user-name-badge{
   max-width:112px;
   height:30px;
   display:flex;
   align-items:center;
-  color:var(--text);
+  color:var(--accent);
   font-size:13px;
   font-weight:700;
   line-height:1;
@@ -1850,19 +1855,27 @@ body[data-theme="dark"] #app .topbar .session-panel .user-chip::after{border-col
 #app .topbar .session-panel{
   height:40px;
   gap:8px;
-  padding:4px 5px 4px 5px;
+  padding:4px 6px;
   border-left:1px solid #ede5dc;
   background:#fffaf5;
   border-radius:10px;
   box-shadow:none;
+  display:inline-flex;
+  align-items:center;
+  width:auto;
+  max-width:min(100%, 320px);
 }
 #app .topbar .session-panel .user-chip{
-  max-width:168px;
+  min-width:0;
+  max-width:none;
+  flex:1 1 auto;
   gap:8px;
   padding:0;
   border:0;
   border-radius:0;
   background:transparent;
+  display:flex;
+  align-items:center;
 }
 #app .topbar .session-panel .user-avatar{
   width:30px;
@@ -1871,13 +1884,19 @@ body[data-theme="dark"] #app .topbar .session-panel .user-chip::after{border-col
   flex:0 0 auto;
 }
 #app .topbar .session-panel .user-name-badge{
-  max-width:112px;
+  min-width:0;
+  max-width:none;
+  flex:1 1 auto;
   height:auto;
   line-height:1;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
 }
 #app .topbar .session-panel .signout-btn{
   width:30px;
   height:30px;
+  flex:0 0 30px;
   border-radius:7px;
   border:0;
   background:transparent;
