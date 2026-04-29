@@ -5,7 +5,7 @@
 import {
   signInWithGoogle, signOutUser,
   onAuthChange, listenTasks
-} from './lib/firebase.js';
+} from './lib/firebase.js?v=auth-refresh-persist-1';
 import {
   api, exchangeToken, clearToken,
   hasToken
@@ -201,14 +201,6 @@ function addDaysDate(date, days) {
 // ── AUTH ──────────────────────────────────────────────────
 async function handleAuthChange(firebaseUser) {
   if (firebaseUser) {
-    const loginIntent = sessionStorage.getItem('pp_login_intent') === '1';
-    if (!loginIntent && !state.authed) {
-      clearSessionData();
-      await signOutUser();
-      showLoginScreen();
-      return;
-    }
-
     try {
       // แลก Firebase ID Token เป็น GAS session token
       const idToken = await firebaseUser.getIdToken();

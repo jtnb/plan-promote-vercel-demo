@@ -5,7 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/fireba
 import {
   getAuth, GoogleAuthProvider,
   signInWithPopup, signOut,
-  setPersistence, inMemoryPersistence,
+  setPersistence, browserLocalPersistence,
   onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import {
@@ -33,7 +33,7 @@ export async function signInWithGoogle() {
   if (signInPromise) return signInPromise;
 
   signInPromise = (async () => {
-    await setPersistence(auth, inMemoryPersistence);
+    await setPersistence(auth, browserLocalPersistence);
     return signInWithPopup(auth, provider);
   })();
 
