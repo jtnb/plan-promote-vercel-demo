@@ -215,6 +215,7 @@ async function handleAuthChange(firebaseUser) {
       state.user = resolveUserProfile({
         email: firebaseUser.email,
         name: firebaseUser.displayName,
+        fullName: firebaseUser.displayName,
         picture: firebaseUser.photoURL,
       });
       persistUserProfile(state.user);
@@ -232,6 +233,7 @@ async function handleAuthChange(firebaseUser) {
       state.user = resolveUserProfile({
         email: info.email,
         name: info.name,
+        fullName: info.name || firebaseUser.displayName,
         picture: info.picture,
       });
       persistUserProfile(state.user);
@@ -687,6 +689,7 @@ function persistUserProfile(user = state.user) {
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify({
     email: user.email || '',
     name: user.name || '',
+    fullName: user.fullName || '',
     picture: user.picture || '',
     color: user.color || '',
     role: user.role || '',
@@ -697,7 +700,7 @@ function renderUserIdentity() {
   const pic = document.getElementById('user-pic');
   const name = document.getElementById('user-name');
   const picture = String(state.user?.picture || '').trim();
-  const identityLabel = String(state.user?.email || state.user?.name || '').trim();
+  const identityLabel = getTopbarUserLabel(state.user);
 
   if (name) {
     name.textContent = identityLabel;
@@ -724,6 +727,16 @@ function renderUserIdentity() {
     pic.dataset.ready = '0';
   };
   nextImg.src = picture;
+}
+
+function getTopbarUserLabel(user) {
+  const fullName = String(user?.fullName || '').trim();
+  if (fullName) return fullName;
+  const displayName = String(user?.name || '').trim();
+  if (displayName) return displayName;
+  const email = String(user?.email || '').trim().toLowerCase();
+  if (email.includes('@')) return email.split('@')[0];
+  return '';
 }
 
 function persistAppCache(sources = state.sources, tasks = state.tasks) {
