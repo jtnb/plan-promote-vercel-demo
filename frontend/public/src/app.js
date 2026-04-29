@@ -787,8 +787,8 @@ const HEADER_FILTER_LABELS = {
   size: 'ขนาดภาพ',
   owner: 'ผู้รับผิดชอบ',
   status: 'สถานะชิ้นงาน',
-  channel: 'ช่องทางปล่อยงาน',
-  publishOwner: 'คนลงระบบ',
+  channel: 'ช่องทางที่ปล่อยผลงาน',
+  publishOwner: 'ผู้รับผิดชอบลงระบบ',
   publishStatus: 'สถานะลงระบบ',
   note: 'หมายเหตุ',
 };
@@ -829,15 +829,15 @@ function openHeaderFilterMenu(btn) {
   menu.innerHTML = `
     <div class="hfm-head">
       <div>
-        <div class="hfm-kicker">FILTER BY</div>
+        <div class="hfm-kicker">กรองตาม</div>
         <div class="hfm-title">${escapeHtml(label)}</div>
       </div>
-      <div class="hfm-count">${selected.size || 'ALL'}</div>
+      <div class="hfm-count">${selected.size || 'ทั้งหมด'}</div>
     </div>
-    ${options.length > 8 ? '<input class="hfm-search" type="search" placeholder="ค้นหาตัวเลือก...">' : ''}
+    <input class="hfm-search" type="search" placeholder="ค้นหาตัวเลือก...">
     <div class="hfm-list">
       ${options.length ? options.map(value => `
-        <label class="hfm-option">
+        <label class="hfm-option" data-filter-value="${escapeAttr(normalizeFilterSearch(value))}">
           <input type="checkbox" value="${escapeAttr(value)}" ${selected.has(value) ? 'checked' : ''}>
           <span>${escapeHtml(value)}</span>
         </label>
@@ -845,7 +845,7 @@ function openHeaderFilterMenu(btn) {
     </div>
     <div class="hfm-actions">
       <button class="hfm-clear" type="button">ล้าง</button>
-      <button class="hfm-apply" type="button">Apply</button>
+      <button class="hfm-apply" type="button">ยืนยัน</button>
     </div>
   `;
 
@@ -857,10 +857,16 @@ function openHeaderFilterMenu(btn) {
   menu.style.top = `${rect.bottom + 8}px`;
 
   menu.querySelector('.hfm-search')?.addEventListener('input', event => {
-    const query = event.target.value.trim().toLowerCase();
-    menu.querySelectorAll('.hfm-option').forEach(option => {
-      option.hidden = !option.textContent.toLowerCase().includes(query);
-    });
+    filterHeaderFilterOptions(menu, event.target.value);
+  });
+  menu.querySelector('.hfm-search')?.addEventListener('search', event => {
+    filterHeaderFilterOptions(menu, event.target.value);
+  });
+  menu.querySelector('.hfm-search')?.addEventListener('keyup', event => {
+    filterHeaderFilterOptions(menu, event.target.value);
+  });
+  menu.querySelector('.hfm-search')?.addEventListener('change', event => {
+    filterHeaderFilterOptions(menu, event.target.value);
   });
 
   menu.querySelector('.hfm-apply')?.addEventListener('click', () => {
@@ -887,6 +893,14 @@ function openHeaderFilterMenu(btn) {
 
 function closeHeaderFilterMenu() {
   document.querySelector('.header-filter-menu')?.remove();
+}
+
+function filterHeaderFilterOptions(menu, rawQuery) {
+  const query = normalizeFilterSearch(rawQuery);
+  menu.querySelectorAll('.hfm-option').forEach(option => {
+    const value = option.dataset.filterValue || normalizeFilterSearch(option.textContent);
+    option.hidden = query ? !value.includes(query) : false;
+  });
 }
 
 function getHeaderFilterOptions(col) {
@@ -916,4 +930,11 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
   return escapeHtml(value);
+}
+
+function normalizeFilterSearch(value) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase('th');
 }
