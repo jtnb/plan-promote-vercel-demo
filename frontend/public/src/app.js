@@ -10,14 +10,14 @@ import {
   api, exchangeToken, clearToken,
   hasToken
 } from './lib/api.js';
-import { resolveUserProfile } from './lib/config.js';
+import { resolveUserProfile } from './lib/config.js?v=user-profile-display-1';
 import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
 } from './lib/store.js?v=status-dropdown-autoclose-1';
-import { renderDash } from './components/dashboard.js';
+import { renderDash } from './components/dashboard.js?v=user-profile-display-1';
 import {
   renderTable, buildSourceChips,
   initFilterOptions

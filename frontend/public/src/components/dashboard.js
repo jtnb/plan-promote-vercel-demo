@@ -12,10 +12,17 @@ export function renderDash(state, stats) {
 }
 
 function renderHeroMeta(state) {
-  setText('dash-user-name', state.user?.name || 'ผู้ใช้งาน');
-  setText('dash-user-role', state.user?.role || 'Promotion Team');
+  const userNameText = String(state.user?.name || '').trim();
+  const userRoleText = String(state.user?.role || '').trim();
+  setText('dash-user-name', userNameText);
+  setText('dash-user-role', userRoleText);
   const userName = document.getElementById('dash-user-name');
+  const userRole = document.getElementById('dash-user-role');
+  const greetingSep = document.querySelector('.dash-greeting-sep');
   if (userName) userName.style.color = state.user?.color || '';
+  if (userName) userName.hidden = !userNameText;
+  if (userRole) userRole.hidden = !userRoleText;
+  if (greetingSep) greetingSep.hidden = !(userNameText && userRoleText);
   setText('dash-project-count', state.sources.length);
   setText('dash-team-count', new Set(state.tasks.map(t => t.owner).filter(Boolean)).size);
   const dashSync = document.getElementById('dashSync');
