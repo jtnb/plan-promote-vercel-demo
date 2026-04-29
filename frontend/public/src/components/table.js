@@ -2,9 +2,9 @@
 // File: frontend/src/components/table.js
 // ============================================================
 import { statusDropdown, bindStatusDropdowns,
-         formatDateHeader, todayStr,
+         formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js?v=status-dropdown-autoclose-1';
+         formatWeekday }                      from './ui.js?v=prod-status-sync-28';
 
 const PLACEHOLDER_BADGE = { color: '#6E726B', bg: '#F2F1EE' };
 
@@ -52,9 +52,9 @@ const ARTIST_STYLE = ARTIST_OPTIONS.reduce((map, item) => {
 }, {});
 
 const OWNER_OPTIONS = [
-  { label: 'เอิร์ธ',        color: '#4F7A62', bg: '#EBF5EF' },
-  { label: 'เบลล์',         color: '#9A6856', bg: '#F8F0EA' },
-  { label: 'แพรวา',         color: '#72609A', bg: '#F0EDF8' },
+  { label: 'เอิร์ธ',        color: '#f86015', bg: '#FFF0E8' },
+  { label: 'เบลล์',         color: '#7e0001', bg: '#F8E6E6' },
+  { label: 'แพรวา',         color: '#4b0077', bg: '#F4E7FB' },
   { label: 'ยังไม่ระบุ',    ...PLACEHOLDER_BADGE },
   { label: 'JIPATA PROD.',  color: '#456B90', bg: '#EAF2F9' },
   { label: 'XOFTCORE ST.',  color: '#855E7E', bg: '#F6EDF4' },
@@ -66,15 +66,15 @@ const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
 }, {});
 
 const PUBLISH_OWNER_OPTIONS = [
-  { label: 'เอิร์ธ',        color: '#486E8E', bg: '#EAF2F9' },
-  { label: 'เบลล์',         color: '#A06A49', bg: '#F9EFE7' },
-  { label: 'แพรวา',         color: '#5A7A5D', bg: '#ECF5EE' },
+  { label: 'เอิร์ธ',        color: '#f86015', bg: '#FFF0E8' },
+  { label: 'เบลล์',         color: '#7e0001', bg: '#F8E6E6' },
+  { label: 'แพรวา',         color: '#4b0077', bg: '#F4E7FB' },
   { label: 'ยังไม่ระบุ',    ...PLACEHOLDER_BADGE },
   { label: 'JIPATA PROD.',  color: '#6A5B92', bg: '#F1EDF8' },
   { label: 'XOFTCORE ST.',  color: '#8A5E80', bg: '#F7EDF4' },
-  { label: 'บี',            color: '#B05A68', bg: '#F9ECEF' },
-  { label: 'ดิว',           color: '#7A7341', bg: '#F4F2E7' },
-  { label: 'ซอฟ',           color: '#2E7C76', bg: '#E7F4F2' },
+  { label: 'บี',            color: '#70ebfb', bg: '#E9FCFF', text: '#07535C', border: '#38BFD0' },
+  { label: 'ดิว',           color: '#19532b', bg: '#E8F4EC' },
+  { label: 'ซอฟ',           color: '#d62887', bg: '#FDE7F3' },
 ];
 
 const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
@@ -121,6 +121,8 @@ const CHANNEL_STYLE = CHANNEL_OPTIONS.reduce((map, item) => {
   return map;
 }, {});
 
+let filterOptionSignature = '';
+
 function getChannelStyle(label) {
   if (label === 'ยังไม่ระบุ') return PLACEHOLDER_BADGE;
   return CHANNEL_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
@@ -158,6 +160,15 @@ export function buildSourceChips(sources) {
 
 // ── FILTER PANEL ──────────────────────────────────────────
 export function initFilterOptions(tasks) {
+  const signature = tasks.map(t => [
+    t.channel || '',
+    t.owner || '',
+    t.type || '',
+    t.date || '',
+  ].join('|')).join('~');
+  if (signature === filterOptionSignature) return;
+  filterOptionSignature = signature;
+
   const channels = [...new Set(tasks.map(t => t.channel))].sort();
   const owners   = [...new Set(tasks.map(t => t.owner))].sort();
   const dates    = tasks.map(t => t.date).sort();
@@ -165,8 +176,16 @@ export function initFilterOptions(tasks) {
   const chEl  = document.getElementById('fp-ch');
   const ownEl = document.getElementById('fp-own');
   const typeEl = document.getElementById('fp-type');
-  if (chEl)  chEl.innerHTML  = '<option value="">ทั้งหมด</option>' + channels.map(c => `<option>${c}</option>`).join('');
-  if (ownEl) ownEl.innerHTML = '<option value="">ทั้งหมด</option>' + owners.map(o => `<option>${o}</option>`).join('');
+  const currentChannel = chEl?.value || '';
+  const currentOwner = ownEl?.value || '';
+  if (chEl) {
+    chEl.innerHTML = '<option value="">ทั้งหมด</option>' + channels.map(c => `<option>${escapeHtml(c)}</option>`).join('');
+    chEl.value = currentChannel;
+  }
+  if (ownEl) {
+    ownEl.innerHTML = '<option value="">ทั้งหมด</option>' + owners.map(o => `<option>${escapeHtml(o)}</option>`).join('');
+    ownEl.value = currentOwner;
+  }
   if (typeEl) {
     const currentType = typeEl.value;
     const taskTypes = [...new Set(tasks.map(t => String(t.type || '').trim()).filter(Boolean))];
@@ -187,6 +206,7 @@ export function renderTable(tasks, sources, onStatusChange) {
   updateTableStats(tasks);
 
   const today  = todayStr();
+  const tomorrow = addDays(today, 1);
   const groups = {};
   tasks.forEach(t => (groups[t.date] = groups[t.date] || []).push(t));
 
@@ -209,6 +229,8 @@ export function renderTable(tasks, sources, onStatusChange) {
       </td></tr>`;
       groups[date].forEach(t => {
         const isTodayRow = t.date === today;
+        const isUrgentSoon = t.date === today || t.date === tomorrow;
+        const isUrgent = isUrgentSoon && (t.status !== 'เสร็จแล้ว' || t.publishStatus !== 'ลงระบบแล้ว');
         const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
 
         html += `<tr class="row${isTodayRow ? ' today-row' : ''}">
@@ -221,7 +243,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="t-center">${artistBadge(t.artist)}</td>
           <td class="wrap wrap-detail">
             <div class="task-detail">
-              <div class="task-detail-main">${escapeHtml(t.detail || '')}</div>
+              <div class="task-detail-main">${escapeHtml(t.detail || '')}${isUrgent ? ' <span class="urgent-badge">ด่วน!</span>' : ''}</div>
             </div>
           </td>
           <td class="size-cell"><span class="size-value">${escapeHtml(t.size || '')}</span></td>
@@ -244,6 +266,20 @@ export function renderTable(tasks, sources, onStatusChange) {
   bindStatusDropdowns(tbody, onStatusChange);
 }
 
+export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusChange) {
+  const button = [...document.querySelectorAll('.sbtn[data-src][data-row][data-col-type]')].find(btn =>
+    String(btn.dataset.src) === String(sourceId) &&
+    Number(btn.dataset.row) === Number(rowNumber) &&
+    String(btn.dataset.colType || 'status') === String(colType || 'status')
+  );
+  const cell = button?.closest('td');
+  if (!cell) return false;
+
+  cell.innerHTML = statusDropdown(sourceId, rowNumber, status, colType);
+  bindStatusDropdowns(cell, onStatusChange);
+  return true;
+}
+
 function ownerInitials(owner) {
   return owner ? owner.slice(0, 2) : '?';
 }
@@ -252,14 +288,18 @@ function ownerBadge(owner) {
   const label = String(owner || '').trim() || 'ยังไม่ระบุ';
   const style = OWNER_STYLE[label];
   if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
-  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}">${escapeHtml(label)}</span>`;
+  const textColor = style.text ? `;--owner-text:${style.text}` : '';
+  const borderColor = style.border ? `;--owner-border:${style.border}` : '';
+  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
 }
 
 function publishOwnerBadge(owner) {
   const label = String(owner || '').trim() || 'ยังไม่ระบุ';
   const style = PUBLISH_OWNER_STYLE[label];
   if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
-  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}">${escapeHtml(label)}</span>`;
+  const textColor = style.text ? `;--owner-text:${style.text}` : '';
+  const borderColor = style.border ? `;--owner-border:${style.border}` : '';
+  return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
 }
 
 function typeBadge(type) {
@@ -299,7 +339,7 @@ function escapeHtmlWithBreaks(value) {
 }
 
 // ── TABLE STATS ───────────────────────────────────────────
-function updateTableStats(tasks) {
+export function updateTableStats(tasks) {
   const t = tasks.length;
   const d = tasks.filter(x => x.publishStatus === 'เรียบร้อย').length;
   const l = tasks.filter(x => x.publishStatus === 'ลงระบบแล้ว').length;

@@ -1,0 +1,135 @@
+---
+description: Next.js App Router + Vercel deployment rules
+globs: ["app/**", "components/**", "lib/**", "next.config.*", "vercel.json"]
+alwaysApply: false
+---
+
+# ▲ Next.js + Vercel Guidelines
+
+## App Router Conventions
+
+- Use **Server Components** by default — add `"use client"` only when needed
+- Keep data fetching in **Server Components** or **Route Handlers** (not client hooks)
+- Use `app/api/` for API routes — always return typed responses
+- Colocate route-specific components inside their route folder
+
+## API Route Pattern
+
+```ts
+// app/api/[endpoint]/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+
+const bodySchema = z.object({
+  name: z.string().min(1),
+  value: z.number(),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const parsed = bodySchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+    // ... logic
+    return NextResponse.json({ ok: true, data: result });
+  } catch (error) {
+    console.error("[API Error]", error);
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  }
+}
+```
+
+## Protecting API Routes (internal/Apps Script calls)
+
+```ts
+// Simple API key auth for server-to-server calls
+function validateApiKey(req: NextRequest): boolean {
+  const key = req.headers.get("x-api-key");
+  return key === process.env.API_SECRET_KEY;
+}
+```
+
+## Server Component Data Fetching
+
+```tsx
+// app/dashboard/page.tsx
+import { adminDb } from "@/lib/firebase/admin";
+
+export default async function DashboardPage() {
+  const snapshot = await adminDb.collection("orders").orderBy("createdAt", "desc").limit(20).get();
+  const orders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  return <OrderList orders={orders} />;
+}
+```
+
+## Client Component with Firebase Auth
+
+```tsx
+"use client";
+import { useEffect, useState } from "react";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { auth } from "@/lib/firebase/client";
+
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
+
+  return { user, loading };
+}
+```
+
+## Vercel Config (`vercel.json`)
+
+```json
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "devCommand": "npm run dev",
+  "installCommand": "npm install",
+  "env": {
+    "NEXT_PUBLIC_FIREBASE_PROJECT_ID": "@firebase_project_id"
+  },
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "https://script.google.com" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" }
+      ]
+    }
+  ]
+}
+```
+
+## Environment Variables on Vercel
+
+- Set **all** env vars in Vercel Dashboard → Settings → Environment Variables
+- Prefix client-safe vars with `NEXT_PUBLIC_`
+- Reference secrets using **Vercel Environment Variables** (not hardcoded)
+- Use `@vercel/env` or `process.env` — never import `.env` files
+
+## Performance Rules
+
+- Use `next/image` for all images — never raw `<img>`
+- Use `next/font` for fonts — never Google Fonts CDN link
+- Add `loading="lazy"` to below-fold images
+- Prefer **ISR** (`revalidate`) over SSR for semi-static pages
+
+```ts
+// ISR - revalidate every 60 seconds
+export const revalidate = 60;
+```

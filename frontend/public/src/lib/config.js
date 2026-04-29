@@ -3,17 +3,14 @@ const RAW_USER_PROFILES = runtimeConfig.USER_PROFILES || {
   'dev@songde.local': {
     name: 'ทีมซองเดอ',
     role: 'Dev Preview',
-    color: '#5EA529',
   },
   'jantanath.pang@gmail.com': {
     name: 'Pang',
     role: 'Admin',
-    color: '#C27AFF',
   },
   'jantanathb@gmail.com': {
     name: 'Gnap',
     role: 'Graphic',
-    color: '#21BCFF',
   },
 };
 
@@ -43,7 +40,6 @@ export function resolveUserProfile(user = {}) {
     ...user,
     name: profile.name || user.name || user.email || '',
     role: profile.role || user.role || '',
-    color: profile.color || user.color || '#5EA529',
   };
 }
 

@@ -10,7 +10,8 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import {
   getFirestore, collection,
-  onSnapshot, doc
+  onSnapshot, doc, query, orderBy, limit,
+  setDoc, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 
 import { config } from './config.js';
@@ -76,4 +77,24 @@ export function listenVersion(callback) {
     doc(db, 'meta', 'version'),
     snap => { if (snap.exists()) callback(snap.data()); }
   );
+}
+
+export function listenLatestActivities(callback, maxItems = 20) {
+  return onSnapshot(
+    query(collection(db, 'activities'), orderBy('updatedAt', 'desc'), limit(maxItems)),
+    snapshot => {
+      callback(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+    },
+    error => console.error('Firestore activities listener error:', error)
+  );
+}
+
+export function writeTaskStatusFast({ taskId, field, status, updatedVia = 'webapp' }) {
+  if (!taskId || !field) return Promise.resolve();
+  return setDoc(doc(db, 'tasks', String(taskId)), {
+    [field]: status,
+    updatedAt: new Date().toISOString(),
+    updatedAtServer: serverTimestamp(),
+    updatedVia,
+  }, { merge: true });
 }

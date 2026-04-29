@@ -87,6 +87,8 @@ export const api = {
   bootstrap:        ()                          => gasGet('bootstrap'),
   getSources:       ()                          => gasGet('getSources'),
   getAllTasks:       ()                          => gasGet('getAllTasks'),
+  getActivities:    (limit = 200)              => gasGet('getActivities',    { limit }),
+  getAnnualPlan:     ()                          => gasGet('getAnnualPlan'),
   connectSheet:     (name, url, sheet, color)   => gasPost('connectSheet',    { name, url, sheet, color }),
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color) => gasPost('editSource',   { id, name, url, sheet, color }),

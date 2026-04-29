@@ -4,40 +4,66 @@
 // ============================================================
 import {
   signInWithGoogle, signOutUser,
-  onAuthChange, listenTasks
-} from './lib/firebase.js?v=auth-refresh-persist-1';
+  onAuthChange, listenTasks, listenLatestActivities, listenVersion,
+  writeTaskStatusFast
+} from './lib/firebase.js?v=prod-status-sync-28';
 import {
   api, exchangeToken, clearToken,
   hasToken
-} from './lib/api.js';
-import { resolveUserProfile } from './lib/config.js?v=user-profile-display-1';
+} from './lib/api.js?v=annual-plan-1';
+import { resolveUserProfile } from './lib/config.js?v=user-profile-static-color-1';
 import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=status-dropdown-autoclose-1';
-import { renderDash } from './components/dashboard.js?v=user-profile-display-1';
+} from './lib/store.js?v=prod-status-sync-28';
+import { renderDash } from './components/dashboard.js?v=prod-status-sync-31';
 import {
   renderTable, buildSourceChips,
-  initFilterOptions
-} from './components/table.js?v=status-dropdown-autoclose-1';
-import { renderReport, initReportFilter } from './components/report.js';
+  initFilterOptions, patchStatusCell,
+  updateTableStats
+} from './components/table.js?v=prod-status-sync-42';
+import { renderReport, initReportFilter } from './components/report.js?v=prod-status-sync-28';
 import { renderSettings } from './components/settings.js';
-import { toast } from './components/ui.js?v=status-dropdown-autoclose-1';
+import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
 
 const PAGE_STORAGE_KEY = 'pp_page';
+const TABLE_MODE_STORAGE_KEY = 'pp_table_mode';
 const CACHE_STORAGE_KEY = 'pp_cache';
 const USER_STORAGE_KEY = 'pp_user';
+const CACHE_SCHEMA_VERSION = 'pp-cache-v2';
+const DASH_ACTIVITY_LIMIT = 20;
+const SHEET_POLL_IDLE_MS = 15000;
+const SHEET_POLL_ACTIVE_MS = 2000;
+const SHEET_POLL_BURST_MS = 900;
+const SHEET_POLL_HIDDEN_MS = 30000;
 const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
+const VALID_TABLE_MODES = new Set(['promote', 'annual']);
+let _navRefreshPromise = null;
+let _navRefreshQueued = false;
+let _sheetVersionRefreshPromise = null;
+let _sheetPollTimer = null;
+let _sheetPollInFlight = false;
+let _sheetPollBurstUntil = 0;
+let _tableSearchTimer = null;
+let _annualPlanData = null;
+let _annualPlanPromise = null;
+const activityOriginLocks = new Map();
+const pendingStatusUpdates = new Map();
+const remoteStatusUpdates = new Map();
+let _statusMutationSeq = 0;
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   removeDeprecatedWorkspaceSwitcher();
   restoreTheme();
   restoreSavedPage();
+  restoreSavedTableMode();
   startLoginClock();
+  exposeTableNavHelpers();
   bindNav();
+  syncTableModeUi();
   bindGlobalEvents();
   bindPageEvents();
   exposeDevBypassHelpers();
@@ -202,6 +228,41 @@ function dateToYmd(date) {
   return date.toISOString().slice(0, 10);
 }
 
+function localDateToYmd(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getCurrentMonthDateRange(reference = new Date()) {
+  const start = new Date(reference.getFullYear(), reference.getMonth(), 1);
+  const end = new Date(reference.getFullYear(), reference.getMonth() + 1, 0);
+  return {
+    from: localDateToYmd(start),
+    to: localDateToYmd(end),
+  };
+}
+
+function ensureDefaultTableDateRange() {
+  if (state.filters.dateFrom || state.filters.dateTo) return;
+  const range = getCurrentMonthDateRange();
+  state.filters.dateFrom = range.from;
+  state.filters.dateTo = range.to;
+}
+
+function syncTableDateInputs() {
+  const dfEl = document.getElementById('fp-df');
+  const dtEl = document.getElementById('fp-dt');
+  if (dfEl) dfEl.value = state.filters.dateFrom || '';
+  if (dtEl) dtEl.value = state.filters.dateTo || '';
+}
+
+function isDefaultTableDateRange() {
+  const range = getCurrentMonthDateRange();
+  return state.filters.dateFrom === range.from && state.filters.dateTo === range.to;
+}
+
 function addDaysDate(date, days) {
   const next = new Date(date);
   next.setDate(next.getDate() + days);
@@ -250,6 +311,7 @@ async function handleAuthChange(firebaseUser) {
       await initialLoad({ skipCacheRender: renderedCache });
       if (!renderedCache) showApp();
       startRealtimeListener();
+      startSheetPolling();
 
     } catch (err) {
       // email ไม่ได้รับอนุญาต
@@ -282,6 +344,7 @@ function showApp() {
 // ── INITIAL LOAD ──────────────────────────────────────────
 async function initialLoad({ skipCacheRender = false } = {}) {
   setLoading(true);
+  if (state.page === 'dash') renderCurrentPage();
   let renderedCache = false;
   const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (!skipCacheRender && cached) {
@@ -300,10 +363,20 @@ async function initialLoad({ skipCacheRender = false } = {}) {
   }
 
   try {
-    const { sources, tasks } = await loadFreshData();
+    const [{ sources, tasks }, activityItems] = await Promise.all([
+      loadFreshData(),
+      fetchDashboardActivities().catch(err => {
+        console.warn('Activity preload failed:', err);
+        return [];
+      }),
+    ]);
+    const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
+    const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
     state.sources = sources;
-    state.tasks = normalizeTasks(tasks);
+    pushActivitiesFromTaskLists(previousTasks, nextTasks);
+    state.tasks = nextTasks;
     state.lastSync = new Date();
+    applyActivitiesFromBackend(activityItems, { render: false });
 
     // cache ใน localStorage เพื่อ stale-while-revalidate
     persistAppCache(state.sources, state.tasks);
@@ -337,10 +410,14 @@ async function initialLoad({ skipCacheRender = false } = {}) {
 
 // ── REALTIME LISTENER ─────────────────────────────────────
 let _unsubscribe = null;
+let _unsubscribeActivities = null;
+let _unsubscribeVersion = null;
 
 function startRealtimeListener() {
   // ยกเลิก listener เก่าถ้ามี
   if (_unsubscribe) _unsubscribe();
+  if (_unsubscribeActivities) _unsubscribeActivities();
+  if (_unsubscribeVersion) _unsubscribeVersion();
 
   let firstSnapshot = true;
   _unsubscribe = listenTasks(changes => {
@@ -350,33 +427,285 @@ function startRealtimeListener() {
     }
 
     let hasChange = false;
+    let hasExternalChange = false;
+    let patchedTableOnly = state.page === 'table';
 
     changes.forEach(({ type, id, data }) => {
-      // ถ้าเป็น update จาก webapp เอง (optimistic update ทำไปแล้ว) → ข้าม
-      if (data.updatedVia === 'webapp') return;
-
+      const isWebappChange = data.updatedVia === 'webapp';
+      const previousTask = state.tasks.find(task => task.id === id);
       applyFirestoreChange(type, id, data);
+      const nextTask = state.tasks.find(task => task.id === id);
+      rememberRemoteStatusFromFirestore(nextTask, data);
+      if (!isWebappChange && type === 'modified') pushSheetActivitiesFromTaskChange(previousTask, nextTask);
+      if (!patchRealtimeTableChange(type, data, previousTask, nextTask)) {
+        patchedTableOnly = false;
+      }
       hasChange = true;
+      if (!isWebappChange) hasExternalChange = true;
     });
 
     if (hasChange) {
       // re-render เฉพาะส่วนที่ต้องการ ไม่ reload ทั้งหน้า
       persistAppCache(state.sources, state.tasks);
-      renderCurrentPage();
+      if (patchedTableOnly) {
+        updateTableStats(getFilteredTasks());
+      } else {
+        renderCurrentPage();
+      }
       updateSyncBadge();
-      toast('ok', 'ข้อมูลอัปเดตแล้ว', 'มีการแก้ไขจาก Google Sheet');
+      if (hasExternalChange) toast('ok', 'ข้อมูลอัปเดตแล้ว', 'มีการแก้ไขสถานะล่าสุด');
     }
   });
+
+  _unsubscribeActivities = listenLatestActivities(items => {
+    applyActivitiesFromBackend(items || [], { render: true });
+  }, 20);
+
+  let firstVersionSnapshot = true;
+  _unsubscribeVersion = listenVersion(version => {
+    if (firstVersionSnapshot) {
+      firstVersionSnapshot = false;
+      if (isRecentSheetStatusVersion(version)) applySheetStatusVersion(version);
+      return;
+    }
+    applySheetStatusVersion(version);
+  });
+}
+
+function startSheetPolling() {
+  stopSheetPolling();
+  boostSheetPolling(15000);
+  scheduleSheetPolling(250);
+}
+
+function stopSheetPolling() {
+  if (_sheetPollTimer) {
+    window.clearTimeout(_sheetPollTimer);
+    _sheetPollTimer = null;
+  }
+  _sheetPollInFlight = false;
+}
+
+function getSheetPollDelay() {
+  if (document.hidden) return SHEET_POLL_HIDDEN_MS;
+  if (Date.now() < _sheetPollBurstUntil) return SHEET_POLL_BURST_MS;
+  return state.page === 'table' ? SHEET_POLL_ACTIVE_MS : SHEET_POLL_IDLE_MS;
+}
+
+function boostSheetPolling(durationMs = 15000) {
+  _sheetPollBurstUntil = Math.max(_sheetPollBurstUntil, Date.now() + durationMs);
+}
+
+function scheduleSheetPolling(delay = getSheetPollDelay()) {
+  if (_sheetPollTimer) window.clearTimeout(_sheetPollTimer);
+  _sheetPollTimer = window.setTimeout(runSheetPolling, delay);
+}
+
+async function runSheetPolling() {
+  if (isDevBypass() || !state.authed || !hasToken()) return;
+  if (document.hidden || _sheetPollInFlight) {
+    scheduleSheetPolling();
+    return;
+  }
+
+  _sheetPollInFlight = true;
+  try {
+    const { sources, tasks } = await loadFreshData();
+    const applied = applyFreshSheetData(sources, tasks, { reason: 'poll' });
+    if (applied) boostSheetPolling(10000);
+  } catch (err) {
+    console.warn('Sheet polling failed:', err);
+  } finally {
+    _sheetPollInFlight = false;
+    scheduleSheetPolling();
+  }
+}
+
+function isRecentSheetStatusVersion(version, windowMs = 2 * 60 * 1000) {
+  if (version?.updatedVia !== 'sheet') return false;
+  const updatedAt = new Date(version.updatedAt || 0).getTime();
+  return Boolean(updatedAt && Date.now() - updatedAt <= windowMs);
+}
+
+function applySheetStatusVersion(version) {
+  if (version?.updatedVia !== 'sheet') return;
+  const field = version.field === 'publishStatus' ? 'publishStatus' : version.field === 'status' ? 'status' : '';
+  if (!field || !version.sourceId || !version.rowNumber || !version.status) return;
+
+  const rowNumber = Number(version.rowNumber);
+  const task = state.tasks.find(item =>
+    String(item.sourceId) === String(version.sourceId) &&
+    Number(item.rowNumber) === rowNumber
+  );
+  if (!task) {
+    refreshAfterSheetVersion();
+    return;
+  }
+
+  if (task[field] !== version.status) {
+    applyTaskUpdate(version.sourceId, rowNumber, version.status, field);
+  }
+  const patched = state.page === 'table' &&
+    !shouldRerenderTableForStatusChange(field) &&
+    patchStatusCell(version.sourceId, rowNumber, version.status, field, updateStatus);
+
+  persistAppCache(state.sources, state.tasks);
+  if (patched) {
+    updateTableStats(getFilteredTasks());
+  } else {
+    renderCurrentPage();
+  }
+  updateSyncBadge();
+}
+
+function refreshAfterSheetVersion() {
+  if (_sheetVersionRefreshPromise || isDevBypass() || !state.authed || !hasToken()) return;
+
+  _sheetVersionRefreshPromise = loadFreshData()
+    .then(({ sources, tasks }) => {
+      applyFreshSheetData(sources, tasks, { forceRender: true, reason: 'version' });
+    })
+    .catch(err => {
+      console.warn('Sheet version refresh failed:', err);
+    })
+    .finally(() => {
+      _sheetVersionRefreshPromise = null;
+    });
+}
+
+function applyFreshSheetData(sources, rawTasks, { forceRender = false, reason = 'fresh' } = {}) {
+  const previousTasks = state.tasks.slice();
+  const protectedPreviousTasks = applyPendingStatusOverrides(previousTasks);
+  const nextTasks = applyPendingStatusOverrides(normalizeTasks(rawTasks));
+  const diff = diffTaskLists(protectedPreviousTasks, nextTasks);
+  const sourcesChanged = haveSourcesChanged(state.sources, sources);
+
+  if (!forceRender && !sourcesChanged && !diff.hasChanges) return false;
+
+  state.sources = sources;
+  pushActivitiesFromTaskLists(protectedPreviousTasks, nextTasks);
+  state.tasks = nextTasks;
+  state.lastSync = new Date();
+  persistAppCache(state.sources, state.tasks);
+  if (sourcesChanged) buildSourceChips(state.sources);
+
+  if (forceRender || sourcesChanged || diff.needsFullRender || state.page !== 'table') {
+    renderCurrentPage();
+  } else {
+    patchSheetStatusDiffs(diff.statusChanges);
+    updateTableStats(getFilteredTasks());
+  }
+  updateSyncBadge();
+  if (reason === 'poll' && diff.statusChanges.length) {
+    console.info(`Sheet polling applied ${diff.statusChanges.length} status updates`);
+  }
+  return true;
+}
+
+function diffTaskLists(previousTasks = [], nextTasks = []) {
+  const previousById = new Map(previousTasks.map(task => [task.id, task]));
+  const nextIds = new Set(nextTasks.map(task => task.id));
+  const statusChanges = [];
+  let needsFullRender = previousTasks.length !== nextTasks.length;
+
+  previousTasks.forEach(task => {
+    if (!nextIds.has(task.id)) needsFullRender = true;
+  });
+
+  nextTasks.forEach(nextTask => {
+    const previousTask = previousById.get(nextTask.id);
+    if (!previousTask) {
+      needsFullRender = true;
+      return;
+    }
+    if (!hasOnlyStatusDiff(previousTask, nextTask)) needsFullRender = true;
+    if (previousTask.status !== nextTask.status) {
+      statusChanges.push({ task: nextTask, field: 'status', status: nextTask.status });
+    }
+    if (previousTask.publishStatus !== nextTask.publishStatus) {
+      statusChanges.push({ task: nextTask, field: 'publishStatus', status: nextTask.publishStatus });
+    }
+  });
+
+  return {
+    hasChanges: needsFullRender || statusChanges.length > 0,
+    needsFullRender,
+    statusChanges,
+  };
+}
+
+function patchSheetStatusDiffs(statusChanges = []) {
+  if (statusChanges.some(change => shouldRerenderTableForStatusChange(change.field))) {
+    renderCurrentPage();
+    return;
+  }
+  statusChanges.forEach(change => {
+    patchStatusCell(change.task.sourceId, change.task.rowNumber, change.status, change.field, updateStatus);
+  });
+}
+
+function haveSourcesChanged(previousSources = [], nextSources = []) {
+  if (previousSources.length !== nextSources.length) return true;
+  return previousSources.some((source, index) => {
+    const next = nextSources[index] || {};
+    return ['id', 'name', 'sheet', 'color', 'ok', 'rows'].some(key =>
+      String(source?.[key] ?? '') !== String(next?.[key] ?? '')
+    );
+  });
+}
+
+function patchRealtimeTableChange(type, data, previousTask, nextTask) {
+  if (state.page !== 'table' || type !== 'modified' || !previousTask || !nextTask) return false;
+
+  let patched = false;
+  if (previousTask.status !== nextTask.status) {
+    if (shouldRerenderTableForStatusChange('status')) return false;
+    patched = patchStatusCell(nextTask.sourceId, nextTask.rowNumber, nextTask.status, 'status', updateStatus) || patched;
+  }
+  if (previousTask.publishStatus !== nextTask.publishStatus) {
+    if (shouldRerenderTableForStatusChange('publishStatus')) return false;
+    patched = patchStatusCell(nextTask.sourceId, nextTask.rowNumber, nextTask.publishStatus, 'publishStatus', updateStatus) || patched;
+  }
+
+  return patched && hasOnlyStatusDiff(previousTask, nextTask);
+}
+
+function hasOnlyStatusDiff(previousTask, nextTask) {
+  const ignoredKeys = new Set(['status', 'publishStatus', 'updatedAt', 'updatedAtServer', 'updatedVia', 'day', '_searchText']);
+  const keys = new Set([...Object.keys(previousTask || {}), ...Object.keys(nextTask || {})]);
+  for (const key of keys) {
+    if (ignoredKeys.has(key)) continue;
+    if (String(previousTask?.[key] ?? '') !== String(nextTask?.[key] ?? '')) return false;
+  }
+  return true;
 }
 
 // ── SYNC (manual) ─────────────────────────────────────────
 export async function syncAll() {
   setLoading(true);
   try {
-    const { sources, tasks } = await loadFreshData();
+    if (state.page === 'table' && state.tableMode === 'annual') {
+      await loadAnnualPlan({ force: true });
+      state.lastSync = new Date();
+      updateSyncBadge();
+      toast('ok', 'Sync สำเร็จ', 'ดึงข้อมูลตารางแผนประจำปีแล้ว');
+      return;
+    }
+
+    const [{ sources, tasks }, activityItems] = await Promise.all([
+      loadFreshData(),
+      fetchDashboardActivities().catch(err => {
+        console.warn('Activity preload failed:', err);
+        return [];
+      }),
+    ]);
+    const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
+    const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
     state.sources = sources;
-    state.tasks = normalizeTasks(tasks);
+    pushActivitiesFromTaskLists(previousTasks, nextTasks);
+    state.tasks = nextTasks;
     state.lastSync = new Date();
+    applyActivitiesFromBackend(activityItems, { render: false });
 
     persistAppCache(state.sources, state.tasks);
 
@@ -406,10 +735,35 @@ async function loadFreshData() {
   }
 }
 
+function fetchDashboardActivities() {
+  return api.getActivities(DASH_ACTIVITY_LIMIT);
+}
+
 // ── NAVIGATION ────────────────────────────────────────────
 function bindNav() {
   document.querySelectorAll('[data-page]').forEach(btn => {
+    if (btn.dataset.tableNavToggle === '1') {
+      btn.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleTableNavMenu();
+      });
+      return;
+    }
     btn.addEventListener('click', () => navigateTo(btn.dataset.page, btn));
+  });
+
+  document.querySelectorAll('[data-table-mode]').forEach(btn => {
+    btn.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      selectTableMode(btn.dataset.tableMode);
+    });
+  });
+
+  document.addEventListener('click', closeTableNavMenu);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeTableNavMenu();
   });
 
   document.addEventListener('filter:src', event => {
@@ -425,6 +779,131 @@ export function navigateTo(page, btn) {
   localStorage.setItem(PAGE_STORAGE_KEY, page);
   syncActivePageUi(btn);
   renderCurrentPage();
+  if (page === 'table') {
+    boostSheetPolling(15000);
+  }
+  refreshAfterTopbarNavigation();
+}
+
+function setTableMode(mode) {
+  if (!VALID_TABLE_MODES.has(mode)) return;
+  state.tableMode = mode;
+  localStorage.setItem(TABLE_MODE_STORAGE_KEY, mode);
+  syncTableModeUi();
+}
+
+function selectTableMode(mode) {
+  setTableMode(mode);
+  closeTableNavMenu();
+  navigateTo('table', document.getElementById('tableNavBtn'));
+}
+
+function exposeTableNavHelpers() {
+  window.__ppToggleTableNav = event => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    event?.stopImmediatePropagation?.();
+    toggleTableNavMenu();
+  };
+  window.__ppSelectTableMode = (event, mode) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    event?.stopImmediatePropagation?.();
+    selectTableMode(mode);
+  };
+}
+
+function syncTableModeUi() {
+  const mode = VALID_TABLE_MODES.has(state.tableMode) ? state.tableMode : 'promote';
+  document.querySelectorAll('[data-table-mode]').forEach(btn => {
+    const active = btn.dataset.tableMode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const promoteView = document.getElementById('tablePromoteView');
+  const annualView = document.getElementById('tableAnnualView');
+  if (promoteView) promoteView.hidden = mode !== 'promote';
+  if (annualView) annualView.hidden = mode !== 'annual';
+}
+
+function toggleTableNavMenu() {
+  const menu = document.getElementById('tableNavMenu');
+  const btn = document.getElementById('tableNavBtn');
+  if (!menu || !btn) return;
+  const shouldOpen = menu.hidden;
+  menu.hidden = !shouldOpen;
+  btn.setAttribute('aria-expanded', String(shouldOpen));
+}
+
+function closeTableNavMenu() {
+  const menu = document.getElementById('tableNavMenu');
+  const btn = document.getElementById('tableNavBtn');
+  if (!menu || !btn) return;
+  menu.hidden = true;
+  btn.setAttribute('aria-expanded', 'false');
+}
+
+function refreshAfterTopbarNavigation() {
+  if (isDevBypass() || !state.authed || !hasToken()) return;
+  if (_navRefreshPromise) {
+    _navRefreshQueued = true;
+    return;
+  }
+
+  setLoading(true);
+  if (state.page === 'table' && state.tableMode === 'annual') {
+    _navRefreshPromise = loadAnnualPlan({ force: true })
+      .then(() => {
+        state.lastSync = new Date();
+        updateSyncBadge();
+      })
+      .catch(err => {
+        console.error('Annual plan refresh failed:', err);
+      })
+      .finally(() => {
+        setLoading(false);
+        _navRefreshPromise = null;
+        if (_navRefreshQueued) {
+          _navRefreshQueued = false;
+          refreshAfterTopbarNavigation();
+        }
+      });
+    return;
+  }
+
+  _navRefreshPromise = Promise.all([
+    loadFreshData(),
+    fetchDashboardActivities().catch(err => {
+      console.warn('Activity preload failed:', err);
+      return [];
+    }),
+  ])
+    .then(([{ sources, tasks }, activityItems]) => {
+      const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
+      const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
+      state.sources = sources;
+      pushActivitiesFromTaskLists(previousTasks, nextTasks);
+      state.tasks = nextTasks;
+      state.lastSync = new Date();
+      applyActivitiesFromBackend(activityItems, { render: false });
+      persistAppCache(state.sources, state.tasks);
+      buildSourceChips(state.sources);
+      renderCurrentPage();
+      updateSyncBadge();
+    })
+    .catch(err => {
+      console.error('Topbar refresh failed:', err);
+    })
+    .finally(() => {
+      setLoading(false);
+      _navRefreshPromise = null;
+      if (state.page === 'table') scheduleSheetPolling(getSheetPollDelay());
+      if (_navRefreshQueued) {
+        _navRefreshQueued = false;
+        refreshAfterTopbarNavigation();
+      }
+    });
 }
 
 function syncActivePageUi(activeBtn) {
@@ -441,43 +920,535 @@ function syncActivePageUi(activeBtn) {
 function renderCurrentPage() {
   switch (state.page) {
     case 'dash': renderDash(state, getStats()); break;
-    case 'table': initFilterOptions(state.tasks); renderTable(getFilteredTasks(), state.sources, updateStatus); break;
-    case 'report': initReportFilter(state); renderReport(getReportTasksFromDom(), state.sources); break;
+    case 'table':
+      syncTableModeUi();
+      if (state.tableMode === 'annual') {
+        updateTableStats([]);
+        renderAnnualPlan();
+        loadAnnualPlan().catch(() => {});
+        break;
+      }
+      ensureDefaultTableDateRange();
+      initFilterOptions(state.tasks);
+      syncTableDateInputs();
+      updateFilterCount();
+      renderTable(getFilteredTasks(), state.sources, updateStatus);
+      break;
+    case 'report':
+      initReportFilter(state);
+      renderReport(getReportTasksFromDom(), state.sources);
+      break;
     case 'settings': renderSettings(state.sources); break;
   }
 }
 
+function getActivityActorLabel() {
+  return String(
+    state.user?.fullName ||
+    state.user?.name ||
+    state.user?.email ||
+    'ระบบ'
+  ).trim() || 'ระบบ';
+}
+
+function renderAnnualPlan(status = '') {
+  const head = document.getElementById('annualPlanHead');
+  const body = document.getElementById('annualPlanBody');
+  const meta = document.getElementById('annualPlanMeta');
+  const empty = document.getElementById('annualPlanEmpty');
+  if (!head || !body || !meta || !empty) return;
+
+  const data = _annualPlanData;
+  const headers = Array.isArray(data?.headers) ? data.headers : [];
+  const rows = Array.isArray(data?.rows) ? data.rows : [];
+  if (status) meta.textContent = status;
+
+  if (!data) {
+    head.innerHTML = '';
+    body.innerHTML = '<tr><td class="annual-loading">กำลังโหลดข้อมูลแผนประจำปี...</td></tr>';
+    empty.hidden = true;
+    return;
+  }
+
+  const updatedAt = data.updatedAt ? formatAnnualUpdatedAt(data.updatedAt) : '';
+  meta.textContent = `${rows.length} รายการ · ${data.sheet || 'Sheet'}${updatedAt ? ` · อัปเดต ${updatedAt}` : ''}`;
+  head.innerHTML = `<tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr>`;
+  body.innerHTML = rows.map(row => `
+    <tr>
+      ${headers.map((_, index) => `<td>${escapeHtml(row.cells?.[index] || '')}</td>`).join('')}
+    </tr>
+  `).join('');
+  empty.hidden = rows.length > 0;
+}
+
+function loadAnnualPlan({ force = false } = {}) {
+  if (!force && _annualPlanData) {
+    renderAnnualPlan();
+    return Promise.resolve(_annualPlanData);
+  }
+  if (_annualPlanPromise) return _annualPlanPromise;
+
+  renderAnnualPlan('กำลังโหลดข้อมูลแผนประจำปี...');
+  _annualPlanPromise = api.getAnnualPlan()
+    .then(data => {
+      _annualPlanData = data;
+      if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
+      return data;
+    })
+    .catch(err => {
+      console.error('Annual plan load failed:', err);
+      const meta = document.getElementById('annualPlanMeta');
+      const body = document.getElementById('annualPlanBody');
+      const empty = document.getElementById('annualPlanEmpty');
+      if (meta) meta.textContent = 'โหลดข้อมูลตารางแผนประจำปีไม่สำเร็จ';
+      if (body) body.innerHTML = `<tr><td class="annual-loading annual-error">${escapeHtml(err.message)}</td></tr>`;
+      if (empty) empty.hidden = true;
+      throw err;
+    })
+    .finally(() => {
+      _annualPlanPromise = null;
+    });
+  return _annualPlanPromise;
+}
+
+function formatAnnualUpdatedAt(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('th-TH', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function sameActivity(a, b) {
+  return String(a?.taskId || '') === String(b?.taskId || '') &&
+    String(a?.scopeLabel || '') === String(b?.scopeLabel || '') &&
+    String(a?.fromStatus || '') === String(b?.fromStatus || '') &&
+    String(a?.toStatus || '') === String(b?.toStatus || '');
+}
+
+function closeActivityTime(a, b, windowMs = 2 * 60 * 1000) {
+  const aTime = new Date(a?.updatedAt || 0).getTime();
+  const bTime = new Date(b?.updatedAt || 0).getTime();
+  if (!aTime || !bTime) return true;
+  return Math.abs(aTime - bTime) <= windowMs;
+}
+
+function equivalentActivity(a, b) {
+  if (sameActivity(a, b)) return true;
+  return String(a?.taskId || '') === String(b?.taskId || '') &&
+    String(a?.scopeLabel || '') === String(b?.scopeLabel || '') &&
+    String(a?.toStatus || '') === String(b?.toStatus || '') &&
+    closeActivityTime(a, b);
+}
+
+function activityLockKey(taskOrActivity, colTypeOrScope, toStatus) {
+  const taskId = String(taskOrActivity?.taskId || taskOrActivity?.id || '');
+  const scope = colTypeOrScope === 'publishStatus' || colTypeOrScope === 'ลงระบบ'
+    ? 'ลงระบบ'
+    : 'สถานะงาน';
+  return `${taskId}|${scope}|${String(toStatus || '')}`;
+}
+
+function pruneActivityOriginLocks(windowMs = 5 * 60 * 1000) {
+  const now = Date.now();
+  for (const [key, info] of activityOriginLocks.entries()) {
+    if (now - Number(info?.ts || 0) > windowMs) activityOriginLocks.delete(key);
+  }
+}
+
+function rememberActivityOrigin(taskOrActivity, colTypeOrScope, toStatus, via, at = Date.now()) {
+  pruneActivityOriginLocks();
+  const key = activityLockKey(taskOrActivity, colTypeOrScope, toStatus);
+  if (!key.startsWith('|') && !activityOriginLocks.has(key)) {
+    activityOriginLocks.set(key, { via, ts: at });
+  }
+}
+
+function forgetActivityOrigin(taskOrActivity, colTypeOrScope, toStatus) {
+  activityOriginLocks.delete(activityLockKey(taskOrActivity, colTypeOrScope, toStatus));
+}
+
+function getActivityOriginLock(activity) {
+  pruneActivityOriginLocks();
+  return activityOriginLocks.get(activityLockKey(activity, activity?.scopeLabel, activity?.toStatus));
+}
+
+function shouldKeepActivityByOrigin(activity) {
+  const lock = getActivityOriginLock(activity);
+  if (!lock) return true;
+  const via = String(activity?.updatedVia || '');
+  return !via || via === lock.via;
+}
+
+function preferActivity(current, next) {
+  if (!current) return next;
+  const lock = getActivityOriginLock(current) || getActivityOriginLock(next);
+  if (lock) {
+    const currentMatches = String(current.updatedVia || '') === lock.via;
+    const nextMatches = String(next.updatedVia || '') === lock.via;
+    if (currentMatches !== nextMatches) return currentMatches ? current : next;
+  }
+  const currentVia = String(current.updatedVia || '');
+  const nextVia = String(next.updatedVia || '');
+  if (currentVia !== nextVia) {
+    return String(next.updatedAt || '').localeCompare(String(current.updatedAt || '')) < 0
+      ? next
+      : current;
+  }
+  return String(next.updatedAt || '').localeCompare(String(current.updatedAt || '')) > 0
+    ? next
+    : current;
+}
+
+function dedupeActivities(items = []) {
+  return (items || []).reduce((acc, item) => {
+    const index = acc.findIndex(existing => equivalentActivity(existing, item));
+    if (index >= 0) {
+      acc[index] = preferActivity(acc[index], item);
+    } else {
+      acc.push(item);
+    }
+    return acc;
+  }, []);
+}
+
+function mergeActivities(serverItems = [], pendingItems = [], limitCount = 20, baseItems = []) {
+  const incoming = [...(serverItems || []), ...(pendingItems || []), ...(baseItems || [])]
+    .filter(activityBelongsToConnectedSource)
+    .filter(shouldKeepActivityByOrigin);
+  return dedupeActivities(incoming)
+    .sort((a, b) => String(b?.updatedAt || '').localeCompare(String(a?.updatedAt || '')))
+    .slice(0, limitCount);
+}
+
+async function hydrateActivitiesFromBackend({ render = true } = {}) {
+  try {
+    const items = await fetchDashboardActivities();
+    applyActivitiesFromBackend(items, { render });
+  } catch (err) {
+    console.warn('Activity hydration failed:', err);
+  }
+}
+
+function applyActivitiesFromBackend(items, { render = true } = {}) {
+  const serverItems = filterActivitiesForConnectedSources(Array.isArray(items) ? items : []);
+  const previousPendingLength = (state.pendingActivities || []).length;
+  state.pendingActivities = filterActivitiesForConnectedSources(state.pendingActivities || [])
+    .filter(pending => !serverItems.some(serverItem => equivalentActivity(serverItem, pending)));
+  const pendingChanged = previousPendingLength !== state.pendingActivities.length;
+  const nextActivities = mergeActivities(
+    serverItems.slice(0, DASH_ACTIVITY_LIMIT),
+    state.pendingActivities,
+    DASH_ACTIVITY_LIMIT,
+    state.latestActivities,
+  );
+  if (!pendingChanged && sameActivityList(state.latestActivities, nextActivities)) return;
+  state.latestActivities = nextActivities;
+  persistAppCache();
+  if (render && state.page === 'dash') renderCurrentPage();
+}
+
+function connectedSourceIds() {
+  return new Set((state.sources || []).map(source => String(source.id)));
+}
+
+function activityBelongsToConnectedSource(activity) {
+  const sourceIds = connectedSourceIds();
+  if (!sourceIds.size) return false;
+  return sourceIds.has(String(activity?.sourceId || ''));
+}
+
+function filterActivitiesForConnectedSources(items = []) {
+  return (items || []).filter(activityBelongsToConnectedSource);
+}
+
+function pruneActivitiesForConnectedSources() {
+  state.pendingActivities = filterActivitiesForConnectedSources(state.pendingActivities || []);
+  state.latestActivities = filterActivitiesForConnectedSources(state.latestActivities || []);
+}
+
+function sameActivityList(a = [], b = []) {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) =>
+    String(item?.id || '') === String(b[index]?.id || '') &&
+    String(item?.updatedAt || '') === String(b[index]?.updatedAt || '') &&
+    String(item?.updatedVia || '') === String(b[index]?.updatedVia || '')
+  );
+}
+
+function formatActivityDetail(task = {}) {
+  const type = String(task.type || '').trim();
+  const mv = String(task.title || task.song || '').trim();
+  const date = formatActivityDate(task.date || task.deadline || '');
+  return [type, mv, date ? `OA: ${date}` : '']
+    .filter(Boolean)
+    .join('\n')
+    .trim() || String(task.detail || task.title || '').trim();
+}
+
+function formatActivityDate(value) {
+  const text = String(value || '').trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  return text;
+}
+
+function pushLocalActivity(task, fromStatus, toStatus, colType = 'status', overrides = {}) {
+  if (!task || fromStatus === toStatus) return null;
+
+  const now = new Date().toISOString();
+  const activity = {
+    id: `local-${task.sourceId}-${task.rowNumber}-${colType}-${Date.now()}`,
+    taskId: task.id,
+    sourceId: task.sourceId,
+    sourceName: task.sourceName,
+    detail: formatActivityDetail(task),
+    owner: task.owner || '',
+    actor: getActivityActorLabel(),
+    eventType: colType === 'publishStatus' ? 'publish_status' : 'work_status',
+    scopeLabel: colType === 'publishStatus' ? 'ลงระบบ' : 'สถานะงาน',
+    fromStatus,
+    toStatus,
+    updatedAt: now,
+    updatedVia: 'webapp',
+    ...overrides,
+  };
+
+  rememberActivityOrigin(activity, activity.scopeLabel, activity.toStatus, activity.updatedVia);
+  if (!shouldKeepActivityByOrigin(activity)) return null;
+
+  state.pendingActivities = [activity, ...(state.pendingActivities || [])]
+    .filter((item, index, arr) => arr.findIndex(other => equivalentActivity(other, item)) === index)
+    .slice(0, 20);
+  state.latestActivities = mergeActivities(state.latestActivities, state.pendingActivities, 20);
+  persistAppCache();
+  return activity;
+}
+
+function removeLocalActivity(activity) {
+  if (!activity?.id) return;
+  const byId = item => item?.id !== activity.id;
+  state.pendingActivities = (state.pendingActivities || []).filter(byId);
+  state.latestActivities = (state.latestActivities || []).filter(byId);
+}
+
+function pushSheetActivitiesFromTaskChange(previousTask, nextTask) {
+  if (!previousTask || !nextTask) return;
+  if (previousTask.status !== nextTask.status) {
+    if (shouldSuppressSheetEchoActivity(previousTask, 'status', nextTask.status)) return;
+    const echoActivity = {
+      taskId: previousTask.id,
+      scopeLabel: 'สถานะงาน',
+      toStatus: nextTask.status,
+      updatedVia: 'sheet',
+    };
+    if (!shouldKeepActivityByOrigin(echoActivity)) return;
+    pushLocalActivity(previousTask, previousTask.status, nextTask.status, 'status', {
+      actor: nextTask.owner || previousTask.owner || 'ยังไม่ระบุ',
+      updatedAt: nextTask.updatedAt || new Date().toISOString(),
+      updatedVia: 'sheet',
+    });
+  }
+  if (previousTask.publishStatus !== nextTask.publishStatus) {
+    if (shouldSuppressSheetEchoActivity(previousTask, 'publishStatus', nextTask.publishStatus)) return;
+    const echoActivity = {
+      taskId: previousTask.id,
+      scopeLabel: 'ลงระบบ',
+      toStatus: nextTask.publishStatus,
+      updatedVia: 'sheet',
+    };
+    if (!shouldKeepActivityByOrigin(echoActivity)) return;
+    pushLocalActivity(previousTask, previousTask.publishStatus, nextTask.publishStatus, 'publishStatus', {
+      actor: nextTask.publishOwner || previousTask.publishOwner || 'ยังไม่ระบุ',
+      updatedAt: nextTask.updatedAt || new Date().toISOString(),
+      updatedVia: 'sheet',
+    });
+  }
+}
+
+function pushActivitiesFromTaskLists(previousTasks = [], nextTasks = []) {
+  if (!previousTasks.length || !nextTasks.length) return;
+  const previousById = new Map(previousTasks.map(task => [task.id, task]));
+  nextTasks.forEach(nextTask => {
+    const previousTask = previousById.get(nextTask.id);
+    pushSheetActivitiesFromTaskChange(previousTask, nextTask);
+  });
+}
+
+function shouldSuppressSheetEchoActivity(task, colType, toStatus) {
+  const key = pendingStatusKey(task.sourceId, task.rowNumber, colType);
+  const pending = pendingStatusUpdates.get(key);
+  if (pending?.status === toStatus) return true;
+
+  const remote = remoteStatusUpdates.get(key);
+  if (remote?.status === toStatus && remote.expiresAt > Date.now()) return true;
+
+  const echoActivity = {
+    taskId: task.id,
+    scopeLabel: colType === 'publishStatus' ? 'ลงระบบ' : 'สถานะงาน',
+    toStatus,
+    updatedVia: 'sheet',
+  };
+  const lock = getActivityOriginLock(echoActivity);
+  return Boolean(lock && lock.via === 'webapp');
+}
+
+function pendingStatusKey(sourceId, rowNumber, colType = 'status') {
+  return `${String(sourceId)}|${Number(rowNumber)}|${String(colType || 'status')}`;
+}
+
+function rememberRemoteStatus(sourceId, rowNumber, colType, status, ttlMs = 45000) {
+  if (!sourceId || !rowNumber || !status) return;
+  remoteStatusUpdates.set(pendingStatusKey(sourceId, rowNumber, colType), {
+    status,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
+function rememberRemoteStatusFromFirestore(task, data = {}) {
+  if (!task || data.updatedVia !== 'webapp') return;
+  if (data.status) rememberRemoteStatus(task.sourceId, task.rowNumber, 'status', data.status);
+  if (data.publishStatus) rememberRemoteStatus(task.sourceId, task.rowNumber, 'publishStatus', data.publishStatus);
+}
+
+function rememberPendingStatus(sourceId, rowNumber, colType, status, ttlMs = 45000) {
+  const key = pendingStatusKey(sourceId, rowNumber, colType);
+  const mutationId = ++_statusMutationSeq;
+  pendingStatusUpdates.set(key, {
+    mutationId,
+    status,
+    confirmed: false,
+    expiresAt: Date.now() + ttlMs,
+  });
+  return mutationId;
+}
+
+function confirmPendingStatus(sourceId, rowNumber, colType, mutationId, graceMs = 15000) {
+  const key = pendingStatusKey(sourceId, rowNumber, colType);
+  const pending = pendingStatusUpdates.get(key);
+  if (!pending) return;
+  if (mutationId && pending.mutationId !== mutationId) return;
+  pending.confirmed = true;
+  pending.expiresAt = Date.now() + graceMs;
+}
+
+function clearPendingStatus(sourceId, rowNumber, colType, mutationId) {
+  const key = pendingStatusKey(sourceId, rowNumber, colType);
+  const pending = pendingStatusUpdates.get(key);
+  if (mutationId && pending?.mutationId !== mutationId) return;
+  pendingStatusUpdates.delete(key);
+}
+
+function isLatestPendingStatus(sourceId, rowNumber, colType, mutationId) {
+  const pending = pendingStatusUpdates.get(pendingStatusKey(sourceId, rowNumber, colType));
+  return Boolean(pending && pending.mutationId === mutationId);
+}
+
+function applyPendingStatusOverrides(tasks) {
+  if (!pendingStatusUpdates.size && !remoteStatusUpdates.size) return tasks;
+  const now = Date.now();
+  return tasks.map(task => {
+    let nextTask = task;
+    ['status', 'publishStatus'].forEach(colType => {
+      const remote = remoteStatusUpdates.get(pendingStatusKey(task.sourceId, task.rowNumber, colType));
+      if (remote?.expiresAt <= now) {
+        remoteStatusUpdates.delete(pendingStatusKey(task.sourceId, task.rowNumber, colType));
+      } else if (remote?.status && task[colType] !== remote.status) {
+        if (nextTask === task) nextTask = { ...task };
+        nextTask[colType] = remote.status;
+      }
+
+      const key = pendingStatusKey(task.sourceId, task.rowNumber, colType);
+      const pending = pendingStatusUpdates.get(key);
+      if (!pending) return;
+      if (pending.expiresAt <= now) {
+        pendingStatusUpdates.delete(key);
+        return;
+      }
+      if (task[colType] === pending.status) return;
+      if (nextTask === task) nextTask = { ...task };
+      nextTask[colType] = pending.status;
+    });
+    return nextTask;
+  });
+}
+
 // ── STATUS UPDATE ─────────────────────────────────────────
-export async function updateStatus(sourceId, rowNumber, newStatus, colType = 'status') {
-  const task = state.tasks.find(t => t.sourceId === sourceId && t.rowNumber === rowNumber);
+export function updateStatus(sourceId, rowNumber, newStatus, colType = 'status') {
+  const task = state.tasks.find(t =>
+    String(t.sourceId) === String(sourceId) && Number(t.rowNumber) === Number(rowNumber)
+  );
   const oldStatus = task?.[colType];
+  if (!task || oldStatus === newStatus) return;
+  const shouldRenderTable = state.page === 'table' && shouldRerenderTableForStatusChange(colType);
 
   applyTaskUpdate(sourceId, rowNumber, newStatus, colType);
-  renderCurrentPage();
-
-  try {
-    if (colType === 'publishStatus') {
-      await api.updatePublishStatus(sourceId, rowNumber, newStatus);
-    } else {
-      await api.updateStatus(sourceId, rowNumber, newStatus);
-    }
-    persistAppCache();
-    toast('ok', 'บันทึกแล้ว', `→ ${newStatus}`);
-  } catch (err) {
-    rollbackTaskUpdate(sourceId, rowNumber, oldStatus, colType);
+  const mutationId = rememberPendingStatus(sourceId, rowNumber, colType, newStatus);
+  rememberActivityOrigin(task, colType, newStatus, 'webapp');
+  const pendingActivity = pushLocalActivity(task, oldStatus, newStatus, colType);
+  if (state.page === 'table' && !shouldRenderTable) {
+    patchStatusCell(sourceId, rowNumber, newStatus, colType, updateStatus);
+    updateTableStats(getFilteredTasks());
+  } else {
     renderCurrentPage();
-    toast('err', 'บันทึกไม่สำเร็จ', err.message);
   }
+
+  persistAppCache();
+
+  writeTaskStatusFast({
+    taskId: task.id || `${sourceId}_${rowNumber}`,
+    field: colType,
+    status: newStatus,
+  })
+    .then(() => confirmPendingStatus(sourceId, rowNumber, colType, mutationId, 20000))
+    .catch(err => console.warn('Fast Firestore status write failed:', err));
+
+  const sheetWrite = colType === 'publishStatus'
+    ? api.updatePublishStatus(sourceId, rowNumber, newStatus)
+    : api.updateStatus(sourceId, rowNumber, newStatus);
+
+  sheetWrite
+    .then(() => {
+      confirmPendingStatus(sourceId, rowNumber, colType, mutationId);
+      toast('ok', 'บันทึกแล้ว', `→ ${newStatus}`);
+    })
+    .catch(err => {
+      if (!isLatestPendingStatus(sourceId, rowNumber, colType, mutationId)) return;
+      removeLocalActivity(pendingActivity);
+      forgetActivityOrigin(task, colType, newStatus);
+      clearPendingStatus(sourceId, rowNumber, colType, mutationId);
+      clearOptimisticStatus(sourceId, rowNumber, colType);
+      rollbackTaskUpdate(sourceId, rowNumber, oldStatus, colType);
+      if (state.page === 'table' && !shouldRenderTable) {
+        patchStatusCell(sourceId, rowNumber, oldStatus, colType, updateStatus);
+        updateTableStats(getFilteredTasks());
+      } else {
+        renderCurrentPage();
+      }
+      toast('err', 'บันทึกไม่สำเร็จ', err.message);
+    });
+}
+
+function shouldRerenderTableForStatusChange(colType) {
+  if (colType === 'status') {
+    return Boolean(state.filters.status || state.filters.columnSets?.status?.length);
+  }
+  return Boolean(state.filters.columnSets?.publishStatus?.length);
 }
 
 // ── SETTINGS ACTIONS ──────────────────────────────────────
 export async function connectSheet(name, url, sheet, color) {
   const result = await api.connectSheet(name, url, sheet, color);
-  state.sources.push(result);
-  buildSourceChips(state.sources);
-  // โหลด tasks ใหม่ทั้งหมด เพราะมี source ใหม่
-  const tasks = await api.getAllTasks();
+  const { sources, tasks } = await loadFreshData().catch(async () => ({
+    sources: [...state.sources, result],
+    tasks: await api.getAllTasks(),
+  }));
+  state.sources = sources;
   state.tasks = normalizeTasks(tasks);
+  buildSourceChips(state.sources);
   persistAppCache(state.sources, state.tasks);
   renderCurrentPage();
   return result;
@@ -485,8 +1456,9 @@ export async function connectSheet(name, url, sheet, color) {
 
 export async function disconnectSheet(id) {
   await api.disconnectSheet(id);
-  state.sources = state.sources.filter(s => s.id !== id);
-  state.tasks = state.tasks.filter(t => t.sourceId !== id);
+  state.sources = state.sources.filter(s => String(s.id) !== String(id));
+  state.tasks = state.tasks.filter(t => String(t.sourceId) !== String(id));
+  pruneActivitiesForConnectedSources();
   buildSourceChips(state.sources);
   persistAppCache(state.sources, state.tasks);
   renderCurrentPage();
@@ -544,6 +1516,22 @@ function bindGlobalEvents() {
 
   // Sync button
   document.getElementById('sync-btn')?.addEventListener('click', syncAll);
+  document.getElementById('annualRefreshBtn')?.addEventListener('click', () => {
+    _annualPlanData = null;
+    loadAnnualPlan({ force: true }).catch(err => toast('err', 'โหลดแผนไม่สำเร็จ', err.message));
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      boostSheetPolling(15000);
+      scheduleSheetPolling(100);
+    }
+  });
+
+  window.addEventListener('focus', () => {
+    boostSheetPolling(15000);
+    scheduleSheetPolling(100);
+  });
 
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
 
@@ -593,6 +1581,8 @@ function bindGlobalEvents() {
       }
       state.sources = [];
       state.tasks = [];
+      state.latestActivities = [];
+      state.pendingActivities = [];
       localStorage.removeItem(CACHE_STORAGE_KEY);
       buildSourceChips(state.sources);
       renderCurrentPage();
@@ -618,6 +1608,7 @@ function restoreTheme() {
 }
 
 function clearSessionData() {
+  stopSheetPolling();
   clearToken();
   sessionStorage.removeItem('pp_login_intent');
   localStorage.removeItem(USER_STORAGE_KEY);
@@ -628,6 +1619,14 @@ function clearSessionData() {
   if (_unsubscribe) {
     _unsubscribe();
     _unsubscribe = null;
+  }
+  if (_unsubscribeActivities) {
+    _unsubscribeActivities();
+    _unsubscribeActivities = null;
+  }
+  if (_unsubscribeVersion) {
+    _unsubscribeVersion();
+    _unsubscribeVersion = null;
   }
 }
 
@@ -644,19 +1643,28 @@ function restoreSavedPage() {
   if (VALID_PAGES.has(savedPage)) state.page = savedPage;
 }
 
+function restoreSavedTableMode() {
+  const savedMode = localStorage.getItem(TABLE_MODE_STORAGE_KEY);
+  if (VALID_TABLE_MODES.has(savedMode)) state.tableMode = savedMode;
+}
+
 function restoreCachedAppState() {
   const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (!cached) return false;
   try {
-    const { sources, tasks, at } = JSON.parse(cached);
+    const { sources, tasks, latestActivities, pendingActivities, at } = JSON.parse(cached);
     const cachedSources = sources || [];
     const cachedTasks = normalizeTasks(tasks);
     if (!cachedSources.length && !cachedTasks.length) return false;
     state.sources = cachedSources;
     state.tasks = cachedTasks;
+    state.latestActivities = Array.isArray(latestActivities) ? latestActivities.slice(0, 20) : [];
+    state.pendingActivities = Array.isArray(pendingActivities) ? pendingActivities.slice(0, 20) : [];
+    pruneActivitiesForConnectedSources();
     state.lastSync = at ? new Date(at) : new Date();
     buildSourceChips(state.sources);
     updateSyncBadge();
+    persistAppCache(state.sources, state.tasks);
     return true;
   } catch (_) {
     localStorage.removeItem(CACHE_STORAGE_KEY);
@@ -691,7 +1699,6 @@ function persistUserProfile(user = state.user) {
     name: user.name || '',
     fullName: user.fullName || '',
     picture: user.picture || '',
-    color: user.color || '',
     role: user.role || '',
   }));
 }
@@ -704,7 +1711,7 @@ function renderUserIdentity() {
 
   if (name) {
     name.textContent = identityLabel;
-    name.style.color = state.user?.color || '';
+    name.style.color = '';
   }
 
   if (!pic) return;
@@ -741,8 +1748,11 @@ function getTopbarUserLabel(user) {
 
 function persistAppCache(sources = state.sources, tasks = state.tasks) {
   localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+    version: CACHE_SCHEMA_VERSION,
     sources,
     tasks,
+    latestActivities: (state.latestActivities || []).slice(0, 20),
+    pendingActivities: (state.pendingActivities || []).slice(0, 20),
     at: Date.now(),
   }));
 }
@@ -773,10 +1783,12 @@ function bindPageEvents() {
 
   // Filter clear
   document.getElementById('fp-clear-btn')?.addEventListener('click', () => {
-    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: '', dateTo: '', q: '', columnSets: {} };
-    ['fp-stat', 'fp-type', 'fp-ch', 'fp-own', 'fp-df', 'fp-dt'].forEach(id => {
+    const range = getCurrentMonthDateRange();
+    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: range.from, dateTo: range.to, q: '', columnSets: {} };
+    ['fp-stat', 'fp-type', 'fp-ch', 'fp-own'].forEach(id => {
       const el = document.getElementById(id); if (el) el.value = '';
     });
+    syncTableDateInputs();
     const q = document.getElementById('q'); if (q) q.value = '';
     document.querySelectorAll('#schips [data-src]').forEach(el => {
       el.classList.toggle('on', el.dataset.src === 'all');
@@ -799,13 +1811,14 @@ function bindPageEvents() {
   document.getElementById('q')?.addEventListener('input', e => {
     state.filters.q = e.target.value;
     updateFilterCount();
-    renderCurrentPage();
+    window.clearTimeout(_tableSearchTimer);
+    _tableSearchTimer = window.setTimeout(renderCurrentPage, 120);
   });
 
   // Report filters
   ['rf', 'rt', 'rs'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
-      import('./components/report.js').then(m => {
+      import('./components/report.js?v=prod-status-sync-28').then(m => {
         const tasks = getReportTasksFromDom(); m.renderReport(tasks, state.sources);
       });
     });
@@ -814,13 +1827,17 @@ function bindPageEvents() {
     const dates = state.tasks.map(t => t.date).sort();
     if (dates.length) { document.getElementById('rf').value = dates[0]; document.getElementById('rt').value = dates[dates.length - 1]; }
     document.getElementById('rs').value = 'all';
-    import('./components/report.js').then(m => m.renderReport(getReportTasksFromDom(), state.sources));
+    import('./components/report.js?v=prod-status-sync-28').then(m => m.renderReport(getReportTasksFromDom(), state.sources));
   });
   document.getElementById('export-csv-btn')?.addEventListener('click', () => {
-    import('./components/report.js').then(m => m.exportCSV(getReportTasksFromDom()));
+    import('./components/report.js?v=prod-status-sync-28').then(m => m.exportCSV(getReportTasksFromDom()));
   });
   document.getElementById('export-pdf-btn')?.addEventListener('click', () => {
     toast('ok', 'Export PDF', 'ฟีเจอร์ PDF export จะพร้อมใช้งานในขั้นถัดไป');
+  });
+
+  document.getElementById('dash-setup-btn')?.addEventListener('click', () => {
+    navigateTo('settings');
   });
 
   // Person detail close
@@ -871,13 +1888,14 @@ function bindAddSheetToggle() {
 
 function updateFilterCount() {
   const columnValues = Object.values(state.filters.columnSets || {}).filter(values => values?.length);
+  const defaultDateRange = isDefaultTableDateRange();
   const values = [
     state.filters.status,
     state.filters.type,
     state.filters.channel,
     state.filters.owner,
-    state.filters.dateFrom,
-    state.filters.dateTo,
+    defaultDateRange ? '' : state.filters.dateFrom,
+    defaultDateRange ? '' : state.filters.dateTo,
     state.filters.q,
     state.filters.src !== 'all' ? state.filters.src : '',
     ...columnValues,

@@ -1,0 +1,189 @@
+---
+description: Google Apps Script coding guidelines and patterns
+globs: ["scripts/**", "**/*.gs", "**/appsscript.json"]
+alwaysApply: false
+---
+
+# 📜 Google Apps Script Guidelines
+
+## File Naming & Structure
+
+```
+scripts/
+├── Code.gs          # Main entry point
+├── Sheets.gs        # Google Sheets helpers
+├── Firebase.gs      # Firebase REST API calls
+├── Utils.gs         # Utility functions
+├── Triggers.gs      # Time-based & event triggers
+└── appsscript.json  # Manifest
+```
+
+## appsscript.json Template
+
+```json
+{
+  "timeZone": "Asia/Bangkok",
+  "dependencies": {},
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/spreadsheets",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/drive.readonly"
+  ]
+}
+```
+
+## Coding Style
+
+- Use **ES6+ syntax** — Apps Script V8 runtime supports it
+- Always use `const`/`let` — no `var`
+- Wrap main logic in try/catch and log errors with `console.error()`
+- Use `PropertiesService` for secrets — never hardcode API keys
+- Prefer **batch Sheets operations** (get/set ranges) over cell-by-cell
+
+## Reading from Google Sheets
+
+```js
+function getSheetData(sheetName) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) throw new Error(`Sheet "${sheetName}" not found`);
+  
+  const [headers, ...rows] = sheet.getDataRange().getValues();
+  return rows.map((row) =>
+    Object.fromEntries(headers.map((h, i) => [h, row[i]]))
+  );
+}
+```
+
+## Writing to Google Sheets
+
+```js
+function appendRow(sheetName, rowData) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const row = headers.map((h) => rowData[h] ?? "");
+  sheet.appendRow(row);
+}
+
+// Batch write (prefer over appendRow in loops)
+function batchWrite(sheetName, rows) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(sheetName);
+  const lastRow = sheet.getLastRow();
+  sheet.getRange(lastRow + 1, 1, rows.length, rows[0].length).setValues(rows);
+}
+```
+
+## Calling Firebase REST API from Apps Script
+
+```js
+function writeToFirestore(collectionPath, docId, data) {
+  const projectId = PropertiesService.getScriptProperties().getProperty("FIREBASE_PROJECT_ID");
+  const token = ScriptApp.getOAuthToken(); // if using service account identity
+  
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionPath}/${docId}`;
+  
+  const fields = Object.fromEntries(
+    Object.entries(data).map(([k, v]) => [
+      k,
+      typeof v === "string" ? { stringValue: v } :
+      typeof v === "number" ? { integerValue: v } :
+      typeof v === "boolean" ? { booleanValue: v } :
+      { stringValue: String(v) }
+    ])
+  );
+
+  const options = {
+    method: "patch",
+    contentType: "application/json",
+    headers: { Authorization: `Bearer ${token}` },
+    payload: JSON.stringify({ fields }),
+    muteHttpExceptions: true,
+  };
+
+  const response = UrlFetchApp.fetch(url, options);
+  if (response.getResponseCode() !== 200) {
+    throw new Error(`Firestore error: ${response.getContentText()}`);
+  }
+  return JSON.parse(response.getContentText());
+}
+```
+
+## Calling your Vercel API from Apps Script
+
+```js
+function callVercelAPI(endpoint, payload) {
+  const baseUrl = PropertiesService.getScriptProperties().getProperty("VERCEL_APP_URL");
+  const apiKey = PropertiesService.getScriptProperties().getProperty("API_SECRET_KEY");
+
+  const options = {
+    method: "post",
+    contentType: "application/json",
+    headers: { "x-api-key": apiKey },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  };
+
+  const response = UrlFetchApp.fetch(`${baseUrl}${endpoint}`, options);
+  const code = response.getResponseCode();
+  if (code < 200 || code >= 300) {
+    console.error(`API error ${code}: ${response.getContentText()}`);
+    return null;
+  }
+  return JSON.parse(response.getContentText());
+}
+```
+
+## Triggers Pattern
+
+```js
+// Set up triggers programmatically (run once)
+function setupTriggers() {
+  // Remove existing triggers first
+  ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+
+  // Daily sync at 8am Bangkok time
+  ScriptApp.newTrigger("dailySync")
+    .timeBased()
+    .atHour(8)
+    .everyDays(1)
+    .inTimezone("Asia/Bangkok")
+    .create();
+
+  // On sheet edit
+  ScriptApp.newTrigger("onSheetEdit")
+    .forSpreadsheet(SpreadsheetApp.getActiveSpreadsheet())
+    .onEdit()
+    .create();
+}
+
+function dailySync() {
+  try {
+    const data = getSheetData("Orders");
+    data.forEach((row) => callVercelAPI("/api/sync", row));
+    console.log(`Synced ${data.length} rows`);
+  } catch (e) {
+    console.error("dailySync failed:", e.message);
+  }
+}
+```
+
+## Secrets Management
+
+```js
+// Store secrets (run once manually):
+function setSecrets() {
+  PropertiesService.getScriptProperties().setProperties({
+    FIREBASE_PROJECT_ID: "your-project-id",
+    VERCEL_APP_URL: "https://your-app.vercel.app",
+    API_SECRET_KEY: "your-secret",
+  });
+}
+
+// Read secrets anywhere:
+const props = PropertiesService.getScriptProperties();
+const projectId = props.getProperty("FIREBASE_PROJECT_ID");
+```

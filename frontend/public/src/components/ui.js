@@ -35,6 +35,37 @@ export const STATUS_CFG = {
   'เกินกำหนด':      { cls: 'slate', dot: 'var(--s-late)' },
 };
 
+const OPTIMISTIC_STATUS_TTL_MS = 45000;
+
+function optimisticStatusKey(sourceId, rowNumber, colType = 'status') {
+  return `${String(sourceId)}|${Number(rowNumber)}|${String(colType || 'status')}`;
+}
+
+export function rememberOptimisticStatus(sourceId, rowNumber, colType, status, ttlMs = OPTIMISTIC_STATUS_TTL_MS) {
+  window.__PP_OPTIMISTIC_STATUS__ ||= new Map();
+  window.__PP_OPTIMISTIC_STATUS__.set(optimisticStatusKey(sourceId, rowNumber, colType), {
+    status,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
+export function clearOptimisticStatus(sourceId, rowNumber, colType) {
+  window.__PP_OPTIMISTIC_STATUS__?.delete(optimisticStatusKey(sourceId, rowNumber, colType));
+}
+
+function getOptimisticStatus(sourceId, rowNumber, colType = 'status') {
+  const store = window.__PP_OPTIMISTIC_STATUS__;
+  if (!store) return '';
+  const key = optimisticStatusKey(sourceId, rowNumber, colType);
+  const pending = store.get(key);
+  if (!pending) return '';
+  if (pending.expiresAt <= Date.now()) {
+    store.delete(key);
+    return '';
+  }
+  return pending.status || '';
+}
+
 export function statusBadge(status) {
   const normalizedStatus = normalizeTaskStatusValue(status);
   const c = STATUS_CFG[normalizedStatus] || STATUS_CFG['ยังไม่เริ่ม'];
@@ -43,9 +74,10 @@ export function statusBadge(status) {
 
 export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'status') {
   const isPublishStatus = colType === 'publishStatus';
+  const optimisticStatus = getOptimisticStatus(sourceId, rowNumber, colType);
   const normalizedCurrentStatus = isPublishStatus
-    ? normalizePublishStatusValue(currentStatus)
-    : normalizeTaskStatusValue(currentStatus);
+    ? normalizePublishStatusValue(optimisticStatus || currentStatus)
+    : normalizeTaskStatusValue(optimisticStatus || currentStatus);
   const options = isPublishStatus ? PUBLISH_STATUS_LIST : STATUS_LIST;
   const opts = options.map(s => {
     const c = STATUS_CFG[s];
@@ -62,7 +94,7 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
   const c = STATUS_CFG[normalizedCurrentStatus] || STATUS_CFG['ยังไม่เริ่ม'];
   return `
     <div class="swrap">
-      <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
+      <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}" data-col-type="${colType}">
         ${normalizedCurrentStatus}<span class="ca" aria-hidden="true"></span>
       </button>
       <div class="sdd">${opts}</div>
@@ -125,16 +157,32 @@ export function bindStatusDropdowns(container, onStatusChange) {
   });
 
   container.querySelectorAll('.dopt').forEach(opt => {
-    opt.addEventListener('click', async e => {
+    opt.addEventListener('click', e => {
       e.stopPropagation();
       closeStatusDropdowns();
       const sourceId  = opt.dataset.src;
       const rowNumber = parseInt(opt.dataset.row);
       const status    = opt.dataset.status;
       const colType   = opt.dataset.colType || 'status';
-      await onStatusChange(sourceId, rowNumber, status, colType);
+      rememberOptimisticStatus(sourceId, rowNumber, colType, status);
+      paintDropdownSelection(opt, status);
+      const result = onStatusChange(sourceId, rowNumber, status, colType);
+      if (result?.catch) result.catch(err => console.error('Status update failed:', err));
     });
   });
+}
+
+function paintDropdownSelection(opt, status) {
+  const wrap = opt.closest('.swrap');
+  const button = wrap?.querySelector('.sbtn[data-src]');
+  if (!button) return;
+
+  const cfg = STATUS_CFG[status] || STATUS_CFG['ยังไม่เริ่ม'];
+  button.className = `sbtn ${cfg.cls}`;
+  button.innerHTML = `${status}<span class="ca" aria-hidden="true"></span>`;
+
+  wrap.querySelectorAll('.dchk').forEach(check => check.remove());
+  opt.insertAdjacentHTML('beforeend', '<span class="dchk">✓</span>');
 }
 
 // ── DATE HELPERS ──────────────────────────────────────────
@@ -160,13 +208,20 @@ export function formatWeekday(dateStr) {
 }
 
 export function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 export function addDays(dateStr, n) {
   const d = new Date(dateStr + 'T00:00:00');
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 // ── DOM HELPERS ───────────────────────────────────────────

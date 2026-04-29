@@ -6,7 +6,7 @@
 // ── STATE ─────────────────────────────────────────────────
 export const state = {
   // Auth
-  user:     null,   // { email, name, role, picture, color }
+  user:     null,   // { email, name, role, picture }
   authed:   false,
 
   // Data
@@ -15,8 +15,11 @@ export const state = {
 
   // UI
   page:     'dash',
+  tableMode:'promote',
   loading:  false,
   lastSync: null,
+  latestActivities: [],
+  pendingActivities: [],
 
   // Filters (table page)
   filters: {
@@ -42,6 +45,8 @@ export const state = {
 // ── COMPUTED ──────────────────────────────────────────────
 export function getFilteredTasks() {
   const f = state.filters;
+  const q = String(f.q || '').trim().toLowerCase();
+  const hasColumnSets = f.columnSets && Object.values(f.columnSets).some(values => values?.length);
   return state.tasks.filter(t => {
     if (f.src     !== 'all' && t.sourceId !== f.src)   return false;
     if (f.status  && t.status   !== f.status)           return false;
@@ -50,12 +55,8 @@ export function getFilteredTasks() {
     if (f.owner   && t.owner    !== f.owner)            return false;
     if (f.dateFrom && t.date    <  f.dateFrom)          return false;
     if (f.dateTo   && t.date    >  f.dateTo)            return false;
-    if (f.q) {
-      const q = f.q.toLowerCase();
-      if (![t.detail, t.title, t.song, t.artist, t.channel, t.owner, t.publishOwner, t.publishStatus, t.note, t.type, t.size, t.day]
-        .some(v => String(v).toLowerCase().includes(q))) return false;
-    }
-    if (f.columnSets && !matchesColumnSetFilters(t, f.columnSets)) return false;
+    if (q && !String(t._searchText || '').includes(q)) return false;
+    if (hasColumnSets && !matchesColumnSetFilters(t, f.columnSets)) return false;
     return true;
   });
 }
@@ -98,14 +99,14 @@ export function getReportTasks() {
 }
 
 export function getStats() {
-  const t = state.tasks;
-  return {
-    total: t.length,
-    done:  t.filter(x => x.status === 'เสร็จแล้ว').length,
-    prog:  t.filter(x => x.status === 'กำลังทำ' || x.status === 'กำลังดำเนินการ').length,
-    pend:  t.filter(x => x.status === 'รอดำเนินการ' || x.status === 'ยังไม่เริ่ม').length,
-    late:  t.filter(x => x.status === 'เกินกำหนด').length,
-  };
+  return state.tasks.reduce((acc, task) => {
+    acc.total += 1;
+    if (task.status === 'เสร็จแล้ว') acc.done += 1;
+    else if (task.status === 'กำลังทำ' || task.status === 'กำลังดำเนินการ') acc.prog += 1;
+    else if (task.status === 'รอดำเนินการ' || task.status === 'ยังไม่เริ่ม') acc.pend += 1;
+    else if (task.status === 'เกินกำหนด') acc.late += 1;
+    return acc;
+  }, { total: 0, done: 0, prog: 0, pend: 0, late: 0 });
 }
 
 export function normalizeTasks(tasks = []) {
@@ -117,12 +118,31 @@ function hasVisibleDetail(task) {
 }
 
 function withComputedWeekday(task) {
+  const day = computeWeekday(task.date);
   return {
     ...task,
     status: normalizeTaskStatus(task.status),
     publishStatus: normalizePublishStatus(task.publishStatus),
-    day: computeWeekday(task.date),
+    day,
+    _searchText: buildSearchText(task, day),
   };
+}
+
+function buildSearchText(task, day) {
+  return [
+    task.detail,
+    task.title,
+    task.song,
+    task.artist,
+    task.channel,
+    task.owner,
+    task.publishOwner,
+    task.publishStatus,
+    task.note,
+    task.type,
+    task.size,
+    day,
+  ].map(value => String(value || '').toLowerCase()).join(' ');
 }
 
 function normalizeTaskStatus(status) {
@@ -154,14 +174,14 @@ function computeWeekday(dateStr) {
 // ── TASK UPDATER (Optimistic) ─────────────────────────────
 export function applyTaskUpdate(sourceId, rowNumber, status, field = 'status') {
   const task = state.tasks.find(
-    t => t.sourceId === String(sourceId) && t.rowNumber === rowNumber
+    t => String(t.sourceId) === String(sourceId) && Number(t.rowNumber) === Number(rowNumber)
   );
   if (task) task[field] = status;
 }
 
 export function rollbackTaskUpdate(sourceId, rowNumber, oldStatus, field = 'status') {
   const task = state.tasks.find(
-    t => t.sourceId === String(sourceId) && t.rowNumber === rowNumber
+    t => String(t.sourceId) === String(sourceId) && Number(t.rowNumber) === Number(rowNumber)
   );
   if (task) task[field] = oldStatus;
 }
@@ -173,17 +193,17 @@ export function applyFirestoreChange(type, id, data) {
     state.tasks = state.tasks.filter(t => t.id !== id);
     return;
   }
-  if (!hasVisibleDetail(data)) {
+  const idx = state.tasks.findIndex(t => t.id === id);
+  const mergedData = idx >= 0 ? { ...state.tasks[idx], id, ...data } : { id, ...data };
+  if (!hasVisibleDetail(mergedData)) {
     state.tasks = state.tasks.filter(t => t.id !== id);
     return;
   }
-  const nextData = withComputedWeekday(data);
-  const idx = state.tasks.findIndex(t => t.id === id);
+  const nextData = withComputedWeekday(mergedData);
   if (idx >= 0) {
-    // modified — merge เฉพาะ field ที่มีใน data
     Object.assign(state.tasks[idx], nextData);
   } else if (type === 'added') {
-    state.tasks.push({ id, ...nextData });
+    state.tasks.push(nextData);
     // sort ใหม่
     state.tasks.sort((a, b) =>
       a.date !== b.date ? a.date.localeCompare(b.date) : (a.order||0) - (b.order||0)

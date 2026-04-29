@@ -1,0 +1,151 @@
+---
+description: Google Sheets API helpers for Next.js / Firebase Functions
+globs: ["lib/sheets/**", "**/sheets*.ts", "**/sheets*.js"]
+alwaysApply: false
+---
+
+# 📊 Google Sheets API Guidelines
+
+## Setup (`lib/sheets/client.ts`)
+
+```ts
+import { google } from "googleapis";
+
+function getSheetsClient() {
+  const auth = new google.auth.GoogleAuth({
+    credentials: {
+      client_email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
+      private_key: process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+    },
+    scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+  });
+  return google.sheets({ version: "v4", auth });
+}
+
+export const sheets = getSheetsClient();
+export const SPREADSHEET_ID = process.env.GOOGLE_SHEETS_SPREADSHEET_ID!;
+```
+
+## Read Data from Sheet
+
+```ts
+export async function getSheetRows<T>(
+  sheetName: string
+): Promise<T[]> {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: sheetName,
+  });
+
+  const [headers, ...rows] = res.data.values ?? [];
+  if (!headers) return [];
+
+  return rows.map((row) =>
+    Object.fromEntries(headers.map((h: string, i: number) => [h, row[i] ?? ""]))
+  ) as T[];
+}
+```
+
+## Append a Row
+
+```ts
+export async function appendSheetRow(
+  sheetName: string,
+  rowData: Record<string, unknown>
+) {
+  // Read headers first to ensure column order
+  const headers = await getSheetHeaders(sheetName);
+  const row = headers.map((h) => rowData[h] ?? "");
+
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `${sheetName}!A1`,
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values: [row] },
+  });
+}
+
+async function getSheetHeaders(sheetName: string): Promise<string[]> {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `${sheetName}!1:1`,
+  });
+  return res.data.values?.[0] ?? [];
+}
+```
+
+## Batch Update Rows
+
+```ts
+export async function batchUpdateRows(
+  sheetName: string,
+  data: unknown[][]
+) {
+  await sheets.spreadsheets.values.append({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `${sheetName}!A1`,
+    valueInputOption: "USER_ENTERED",
+    insertDataOption: "INSERT_ROWS",
+    requestBody: { values: data },
+  });
+}
+```
+
+## Find and Update a Row
+
+```ts
+export async function updateRowById(
+  sheetName: string,
+  idColumn: string,
+  id: string,
+  updates: Record<string, unknown>
+) {
+  const res = await sheets.spreadsheets.values.get({
+    spreadsheetId: SPREADSHEET_ID,
+    range: sheetName,
+  });
+
+  const [headers, ...rows] = res.data.values ?? [];
+  const idIdx = headers.indexOf(idColumn);
+  const rowIdx = rows.findIndex((r: string[]) => r[idIdx] === id);
+
+  if (rowIdx === -1) throw new Error(`Row with ${idColumn}=${id} not found`);
+
+  const updatedRow = headers.map((h: string, i: number) =>
+    h in updates ? updates[h] : rows[rowIdx][i] ?? ""
+  );
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId: SPREADSHEET_ID,
+    range: `${sheetName}!A${rowIdx + 2}`, // +2: 1-indexed + header row
+    valueInputOption: "USER_ENTERED",
+    requestBody: { values: [updatedRow] },
+  });
+}
+```
+
+## Sheets as Webhook Log
+
+```ts
+export async function logWebhookEvent(event: {
+  timestamp: string;
+  source: string;
+  action: string;
+  payload: unknown;
+  status: "ok" | "error";
+}) {
+  await appendSheetRow("WebhookLog", {
+    ...event,
+    payload: JSON.stringify(event.payload),
+  });
+}
+```
+
+## Best Practices
+
+- Always **cache** Sheets reads when used in hot paths (use `unstable_cache` in Next.js)
+- Prefer **append** over **update** for audit trails
+- Use a **header row** in every sheet — never rely on column index
+- Add a `id` or `uid` column to every sheet for easy row lookups
+- Use `USER_ENTERED` as `valueInputOption` so dates/numbers are auto-parsed
+- Limit API calls — Sheets API quota: **60 reads/min**, **60 writes/min** per user

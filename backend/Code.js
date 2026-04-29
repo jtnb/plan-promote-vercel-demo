@@ -13,6 +13,7 @@
 const CONFIG = {
   FIRESTORE_PROJECT_ID: "vercel-demo-aeced",
   CONFIG_SHEET_ID: "1MJprnskr0u6a_TMKtgwmOSmPEqDFkPL_w5wWWvGn6R0",
+  ANNUAL_PLAN_SHEET_URL: "https://docs.google.com/spreadsheets/d/1ulG07x4swlX7tKmcTItIPSm7Anku6WvswFLbMpw1Cdw/edit?usp=sharing",
   ALLOWED_EMAILS: ["jantanath.pang@gmail.com", "jantanathb@gmail.com"],
   FRONTEND_URL: "https://plan-promote-vercel-demo.vercel.app",
   FIREBASE_API_KEY: "AIzaSyA3i8POV_TVrD9UfRul8g5R5VJwHbZn0d0",
@@ -69,7 +70,7 @@ const VALID_PUBLISH_STATUS = [
   "ลงระบบแล้ว",
   "เรียบร้อย",
 ];
-const APP_VERSION = "2026-04-28-display-time-v1";
+const APP_VERSION = "2026-05-02-annual-plan-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -93,7 +94,7 @@ function doGet(e) {
       ok: true,
       ts: Date.now(),
       version: APP_VERSION,
-      features: ["validateSheet", "xlsxAutoConvert", "gasUrlFromVercelEnv"],
+      features: ["validateSheet", "xlsxAutoConvert", "gasUrlFromVercelEnv", "annualPlan"],
     });
   }
 
@@ -105,6 +106,10 @@ function doGet(e) {
         return respond(getSources());
       case "getAllTasks":
         return respond(getAllTasks());
+      case "getActivities":
+        return respond(getActivities(e.parameter));
+      case "getAnnualPlan":
+        return respond(getAnnualPlan());
       case "bootstrap":
         return respond(getBootstrap());
       case "validateSheet":
@@ -174,6 +179,19 @@ function verifyToken(token) {
     return isAllowedEmail(email);
   } catch (_) {
     return false;
+  }
+}
+
+function resolveActorLabelFromToken(token) {
+  if (!token) return "ระบบ";
+  try {
+    const decoded = Utilities.newBlob(
+      Utilities.base64Decode(token),
+    ).getDataAsString();
+    const [email] = decoded.split("|");
+    return String(email || "").trim() || "ระบบ";
+  } catch (_) {
+    return "ระบบ";
   }
 }
 
@@ -407,6 +425,37 @@ function removeTrigger(triggerId) {
     .forEach((t) => ScriptApp.deleteTrigger(t));
 }
 
+function getCachedSheetColumns(sheet, cacheKeyParts) {
+  const lastCol = Math.max(sheet.getLastColumn(), 14);
+  const cacheKey = "cols:" + cacheKeyParts.concat([sheet.getSheetId(), lastCol]).join(":");
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && parsed.col) return { lastCol: parsed.lastCol || lastCol, col: parsed.col };
+    } catch (_) { }
+  }
+
+  const headers = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+  const col = resolveColumns(headers);
+  cache.put(cacheKey, JSON.stringify({ lastCol, col }), 21600);
+  return { lastCol, col };
+}
+
+function publishSheetStatusVersion(src, rowNumber, field, status, updatedAt) {
+  writeFirestore("meta/version", {
+    version: Date.now().toString(),
+    updatedAt,
+    source: src.name,
+    sourceId: src.id,
+    rowNumber,
+    field,
+    status,
+    updatedVia: "sheet",
+  });
+}
+
 // ── ON SHEET EDIT ─────────────────────────────────────────
 // รันอัตโนมัติทุกครั้งที่มีการแก้ไขใน Sheet ที่ Connect แล้ว
 // ลูกค้าไม่รู้ว่ามีฟังก์ชันนี้อยู่
@@ -414,6 +463,7 @@ function onSheetEdit(e) {
   try {
     const sheetId = e.source.getId();
     const row = e.range.getRow();
+    const editedCol = e.range.getColumn() - 1;
 
     // ข้าม header row
     if (row <= 1) return;
@@ -422,12 +472,10 @@ function onSheetEdit(e) {
     const src = getSources().find((s) => extractSheetId(s.url) === sheetId);
     if (!src) return;
 
-    // อ่านข้อมูล row ที่เปลี่ยน
-    const ss = SpreadsheetApp.openById(sheetId);
-    const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-    const lastCol = Math.max(sheet.getLastColumn(), 14);
-    const headers = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
-    const col = resolveColumns(headers);
+    // อ่านข้อมูล row ที่เปลี่ยนจาก event source โดยตรง เพื่อลดเวลาเปิดไฟล์ซ้ำ
+    const sheet = e.range.getSheet();
+    if (sheet.getName() !== src.sheet) return;
+    const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "edit"]);
     const vals = sheet.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
 
     if (!cell(vals, col.DATE)) return; // row ว่าง
@@ -442,9 +490,52 @@ function onSheetEdit(e) {
     }
 
     const task = buildTask(src, vals, row, col);
+    const isStatusEdit = editedCol === col.STATUS;
+    const isPublishStatusEdit = editedCol === col.PUBLISH_STATUS;
 
-    // เขียนลง Firestore เฉพาะ row ที่เปลี่ยน
-    writeFirestore(`tasks/${src.id}_${row}`, task);
+    const updatedAt = new Date().toISOString();
+
+    if (isStatusEdit) {
+      const fromStatus = normalizeTaskStatus(e.oldValue || "ยังไม่เริ่ม");
+      const toStatus = normalizeTaskStatus(cell(vals, col.STATUS) || "ยังไม่เริ่ม");
+      // ส่งสัญญาณให้ web patch cell ก่อน แล้วค่อยเขียน task เต็มตามหลัง
+      publishSheetStatusVersion(src, row, "status", toStatus, updatedAt);
+      if (fromStatus !== toStatus) {
+        appendActivityLog({
+          task,
+          field: "status",
+          fromStatus,
+          toStatus,
+          actor: task.owner || "ยังไม่ระบุ",
+          updatedVia: "sheet",
+        });
+      }
+    }
+    if (isPublishStatusEdit) {
+      const fromStatus = normalizePublishStatus(e.oldValue || "");
+      const toStatus = normalizePublishStatus(cell(vals, col.PUBLISH_STATUS) || "");
+      // ส่งสัญญาณให้ web patch cell ก่อน แล้วค่อยเขียน task เต็มตามหลัง
+      publishSheetStatusVersion(src, row, "publishStatus", toStatus, updatedAt);
+      if (fromStatus !== toStatus) {
+        appendActivityLog({
+          task,
+          field: "publishStatus",
+          fromStatus,
+          toStatus,
+          actor: task.publishOwner || "ยังไม่ระบุ",
+          updatedVia: "sheet",
+        });
+      }
+    }
+
+    // เขียน task เต็มหลัง version signal เพื่อไม่ให้ web ต้องรอ request นี้ก่อนเห็นสถานะ
+    writeFirestore(`tasks/${src.id}_${row}`, {
+      ...task,
+      updatedVia: "sheet",
+      updatedAt,
+    });
+
+    if (isStatusEdit || isPublishStatusEdit) return;
 
     // bump version เพื่อให้ polling clients รู้ว่ามีการเปลี่ยนแปลง
     writeFirestore("meta/version", {
@@ -542,12 +633,17 @@ function readSheetTasksWithMeta(src) {
   const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const values = sheet.getDataRange().getDisplayValues();
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 1 || lastColumn < 1) {
+    return { rows: 0, headers: [], tasks: [] };
+  }
+  const values = sheet.getRange(1, 1, lastRow, lastColumn).getDisplayValues();
   const headers = values[0] || [];
   const col = resolveColumns(headers);
   const rows = values.slice(1);
   return {
-    rows: Math.max(0, sheet.getLastRow() - 1),
+    rows: Math.max(0, lastRow - 1),
     headers: headers.map((h) => String(h || "").trim()),
     tasks: rows
       .map((r, i) => ({ row: r, rowNumber: i + 2 }))
@@ -653,7 +749,7 @@ function normalizePublishStatus(status) {
 
 // ── UPDATE STATUS ─────────────────────────────────────────
 // body: { sourceId, rowNumber, status, token }
-function updateStatus({ sourceId, rowNumber, status }) {
+function updateStatus({ sourceId, rowNumber, status, token }) {
   if (!VALID_TASK_STATUS.includes(status)) throw new Error("Invalid status");
 
   const src = getSources().find((s) => s.id === String(sourceId));
@@ -661,8 +757,14 @@ function updateStatus({ sourceId, rowNumber, status }) {
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 14)).getValues()[0];
-  const col = resolveColumns(headers);
+  const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "web"]);
+  const rowValues = sheet.getRange(rowNumber, 1, 1, lastCol).getDisplayValues()[0];
+  const prevStatus = normalizeTaskStatus(cell(rowValues, col.STATUS) || "ยังไม่เริ่ม");
+  const nextRowValues = rowValues.slice();
+  nextRowValues[col.STATUS] = status;
+  const nextTask = buildTask(src, nextRowValues, rowNumber, col);
+  const actor = resolveActorLabelFromToken(token);
+  const updatedAt = new Date().toISOString();
 
   // เขียนลง Sheet
   sheet.getRange(rowNumber, col.STATUS + 1).setValue(status);
@@ -673,23 +775,27 @@ function updateStatus({ sourceId, rowNumber, status }) {
     `tasks/${taskId}`,
     {
       status,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
       updatedVia: "webapp",
     },
     true,
   ); // merge = true
 
-  // bump version
-  writeFirestore("meta/version", {
-    version: Date.now().toString(),
-    updatedAt: new Date().toISOString(),
-  });
+  if (prevStatus !== status) {
+    appendActivityLog({
+      task: nextTask,
+      field: "status",
+      fromStatus: prevStatus,
+      toStatus: status,
+      actor,
+      updatedVia: "webapp",
+    });
+  }
 
-  logActivity(src.name, rowNumber, status);
-  return { taskId, status, updatedAt: new Date().toISOString() };
+  return { taskId, status, updatedAt };
 }
 
-function updatePublishStatus({ sourceId, rowNumber, status }) {
+function updatePublishStatus({ sourceId, rowNumber, status, token }) {
   if (!VALID_PUBLISH_STATUS.includes(status)) throw new Error("Invalid status");
 
   const src = getSources().find((s) => s.id === String(sourceId));
@@ -697,16 +803,74 @@ function updatePublishStatus({ sourceId, rowNumber, status }) {
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 14)).getValues()[0];
-  const col = resolveColumns(headers);
+  const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "web"]);
+  const rowValues = sheet.getRange(rowNumber, 1, 1, lastCol).getDisplayValues()[0];
+  const prevStatus = normalizePublishStatus(cell(rowValues, col.PUBLISH_STATUS) || "");
+  const nextRowValues = rowValues.slice();
+  nextRowValues[col.PUBLISH_STATUS] = status;
+  const nextTask = buildTask(src, nextRowValues, rowNumber, col);
+  const actor = resolveActorLabelFromToken(token);
+  const updatedAt = new Date().toISOString();
 
   sheet.getRange(rowNumber, col.PUBLISH_STATUS + 1).setValue(status);
 
   const taskId = `${sourceId}_${rowNumber}`;
-  writeFirestore(`tasks/${taskId}`, { publishStatus: status, updatedAt: new Date().toISOString(), updatedVia: "webapp" }, true);
-  writeFirestore("meta/version", { version: Date.now().toString(), updatedAt: new Date().toISOString() });
+  writeFirestore(`tasks/${taskId}`, { publishStatus: status, updatedAt, updatedVia: "webapp" }, true);
 
-  return { taskId, publishStatus: status, updatedAt: new Date().toISOString() };
+  if (prevStatus !== status) {
+    appendActivityLog({
+      task: nextTask,
+      field: "publishStatus",
+      fromStatus: prevStatus,
+      toStatus: status,
+      actor,
+      updatedVia: "webapp",
+    });
+  }
+
+  return { taskId, publishStatus: status, updatedAt };
+}
+
+function getActivities(params) {
+  const limit = Math.max(1, Math.min(500, Number(params.limit || 200)));
+  return listFirestoreActivities(limit);
+}
+
+function getAnnualPlan() {
+  const sheetId = extractSheetId(CONFIG.ANNUAL_PLAN_SHEET_URL);
+  const ss = SpreadsheetApp.openById(sheetId);
+  const sheet = ss.getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 1 || lastColumn < 1) {
+    return {
+      url: ss.getUrl(),
+      sheet: sheet.getName(),
+      headers: [],
+      rows: [],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  const values = sheet.getRange(1, 1, lastRow, lastColumn).getDisplayValues();
+  const headers = values[0].map((header, index) =>
+    String(header || "").trim() || `Column ${index + 1}`,
+  );
+  const rows = values
+    .slice(1)
+    .map((row, index) => ({
+      rowNumber: index + 2,
+      cells: row.map((cellValue) => String(cellValue || "")),
+    }))
+    .filter((row) => row.cells.some((cellValue) => String(cellValue || "").trim()));
+
+  return {
+    url: ss.getUrl(),
+    sheet: sheet.getName(),
+    headers,
+    rows,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 // ── EDIT SOURCE ───────────────────────────────────────────
@@ -747,6 +911,7 @@ function disconnectSheet({ id }) {
 
   // ลบ tasks ของ source นี้จาก Firestore
   deleteFirestoreByPrefix(`tasks/${id}_`);
+  deleteFirestoreActivitiesBySource(id);
 
   return { deleted: id };
 }
@@ -860,12 +1025,137 @@ function deleteFirestoreByPrefix(prefix) {
     });
 }
 
+function deleteFirestoreActivitiesBySource(sourceId) {
+  queryActivitiesBySource(sourceId, 500).forEach((activity) => {
+    if (activity.id) deleteFirestoreDoc(`activities/${activity.id}`);
+  });
+}
+
 function deleteFirestoreDoc(path) {
   UrlFetchApp.fetch(firestoreUrl(path), {
     method: "DELETE",
     headers: { Authorization: "Bearer " + getFirestoreToken() },
     muteHttpExceptions: true,
   });
+}
+
+function appendActivityLog({ task, field, fromStatus, toStatus, actor, updatedVia }) {
+  const updatedAt = new Date().toISOString();
+  const eventType = field === "publishStatus" ? "publish_status" : "work_status";
+  const scopeLabel = field === "publishStatus" ? "ลงระบบ" : "สถานะงาน";
+  const activityId = buildActivityId(task.id, eventType, toStatus, updatedVia, updatedAt);
+  const activity = {
+    id: activityId,
+    taskId: task.id,
+    sourceId: task.sourceId,
+    sourceName: task.sourceName,
+    detail: formatActivityDetail(task),
+    owner: task.owner || "",
+    actor: actor || "ระบบ",
+    eventType,
+    scopeLabel,
+    fromStatus: fromStatus || "",
+    toStatus: toStatus || "",
+    updatedAt,
+    updatedVia: updatedVia || "system",
+  };
+  writeFirestore(`activities/${activityId}`, activity, false);
+  return activity;
+}
+
+function formatActivityDetail(task) {
+  const type = String(task.type || "").trim();
+  const mv = String(task.title || task.song || "").trim();
+  const date = formatActivityDate(task.date || task.deadline || "");
+  const detail = [type, mv, date ? "OA: " + date : ""]
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+  return detail || String(task.detail || task.title || "").trim();
+}
+
+function formatActivityDate(value) {
+  const text = String(value || "").trim();
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  return text;
+}
+
+function buildActivityId(taskId, eventType, toStatus, updatedVia, updatedAt) {
+  const bucketMs = 5 * 60 * 1000;
+  const bucket = Math.floor(new Date(updatedAt).getTime() / bucketMs);
+  const raw = [taskId, eventType, toStatus, updatedVia || "system", bucket].map((value) => String(value || "")).join("|");
+  return Utilities.base64EncodeWebSafe(raw).replace(/=+$/g, "");
+}
+
+function listFirestoreActivities(limit) {
+  return runFirestoreActivityQuery({
+    orderBy: [{ field: { fieldPath: "updatedAt" }, direction: "DESCENDING" }],
+    limit,
+  });
+}
+
+function queryActivitiesBySource(sourceId, limit) {
+  return runFirestoreActivityQuery({
+    where: {
+      fieldFilter: {
+        field: { fieldPath: "sourceId" },
+        op: "EQUAL",
+        value: { stringValue: String(sourceId || "") },
+      },
+    },
+    limit: Math.max(1, Math.min(500, Number(limit || 200))),
+  });
+}
+
+function runFirestoreActivityQuery({ where, orderBy, limit }) {
+  const url = `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const structuredQuery = {
+    from: [{ collectionId: "activities" }],
+    limit,
+  };
+  if (where) structuredQuery.where = where;
+  if (orderBy) structuredQuery.orderBy = orderBy;
+
+  const payload = {
+    structuredQuery: {
+      ...structuredQuery,
+    },
+  };
+  const raw = UrlFetchApp.fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + getFirestoreToken(),
+      "Content-Type": "application/json",
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  }).getContentText();
+
+  const rows = JSON.parse(raw);
+  return rows
+    .map((row) => row.document && decodeFirestoreDocument(row.document))
+    .filter(Boolean);
+}
+
+
+function decodeFirestoreDocument(doc) {
+  const fields = doc.fields || {};
+  const data = {};
+  Object.keys(fields).forEach((key) => {
+    data[key] = decodeFirestoreValue(fields[key]);
+  });
+  if (!data.id) data.id = String(doc.name || "").split("/").pop();
+  return data;
+}
+
+function decodeFirestoreValue(field) {
+  if (field.stringValue !== undefined) return field.stringValue;
+  if (field.integerValue !== undefined) return Number(field.integerValue);
+  if (field.doubleValue !== undefined) return Number(field.doubleValue);
+  if (field.booleanValue !== undefined) return field.booleanValue;
+  if (field.timestampValue !== undefined) return field.timestampValue;
+  return "";
 }
 
 // ── HELPERS ───────────────────────────────────────────────

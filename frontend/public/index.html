@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=filter-search-lock-23">
+<link rel="stylesheet" href="./style.css?v=table-topbar-dropdown-3">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -176,7 +176,16 @@
     </div>
     <nav class="nav">
       <button class="nav-btn active" data-page="dash">แดชบอร์ด</button>
-      <button class="nav-btn" data-page="table">ตารางงาน</button>
+      <div class="nav-dd" id="tableNavDropdown">
+        <button class="nav-btn nav-dd-btn" data-page="table" data-table-nav-toggle="1" id="tableNavBtn" type="button" aria-haspopup="menu" aria-expanded="false" onclick="window.__ppToggleTableNav?.(event)">
+          <span>ตารางงาน</span>
+          <span class="nav-caret" aria-hidden="true"></span>
+        </button>
+        <div class="nav-dd-menu" id="tableNavMenu" role="menu" hidden>
+          <button type="button" role="menuitemradio" data-table-mode="promote" aria-checked="true" onclick="window.__ppSelectTableMode?.(event, 'promote')">ตารางโปรโมตเพลง</button>
+          <button type="button" role="menuitemradio" data-table-mode="annual" aria-checked="false" onclick="window.__ppSelectTableMode?.(event, 'annual')">ตารางแผนประจำปี</button>
+        </div>
+      </div>
       <button class="nav-btn" data-page="report">รายงาน</button>
       <button class="nav-btn" data-page="settings">ตั้งค่า</button>
     </nav>
@@ -224,29 +233,89 @@
           <div class="dash-meta-row" aria-label="ข้อมูลสรุปแดชบอร์ด">
             <span class="dash-meta-label">ซิงค์ล่าสุด</span>
             <strong id="dashSync">วันนี้ --:--</strong>
-            <span class="dash-meta-dot">•</span>
-            <strong id="dash-project-count">0</strong>
-            <span>โปรเจกต์ที่ทำอยู่</span>
-            <span class="dash-meta-dot">•</span>
-            <strong id="dash-team-count">0</strong>
-            <span>สมาชิกทีม</span>
+          </div>
+
+          <div class="dash-setup-card" id="dashSetupCard" hidden>
+            <div class="dash-setup-copy">
+              <div class="dash-setup-kicker">FIRST-TIME SETUP</div>
+              <div class="dash-setup-title">เริ่มต้นใช้งานด้วยการเพิ่ม Google Sheet แรก</div>
+              <div class="dash-setup-desc">เชื่อม Google Sheet ของเพลงหรือโปรเจกต์ก่อน แล้วแดชบอร์ดนี้จะเริ่มแสดงความคืบหน้า งานด่วน และอัปเดตล่าสุดให้อัตโนมัติ</div>
+            </div>
+            <div class="dash-setup-actions">
+              <button class="dash-setup-btn" id="dash-setup-btn" type="button">ไปหน้าตั้งค่า</button>
+              <div class="dash-setup-hint">ใช้เวลาไม่กี่ขั้นตอนในการเพิ่ม source แรก</div>
+            </div>
           </div>
 
       <div class="kpi-row">
         <div class="kpi-card">
-          <div class="kpi-eyebrow"><span class="dot"></span><span>งานทั้งหมด</span></div>
+          <div class="kpi-eyebrow kpi-eyebrow-help">
+            <span class="dot"></span>
+            <span>งานทั้งหมด</span>
+            <button
+              type="button"
+              class="kpi-help-btn"
+              aria-label="ดูเงื่อนไขการนับงานทั้งหมด"
+              aria-describedby="kpiTotalScope"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+            <div class="kpi-tooltip" id="kpiTotalScope" role="tooltip">
+              <div class="kpi-tooltip-title">เงื่อนไขการนับงานทั้งหมด</div>
+              <div class="kpi-tooltip-sub">ตัวเลขนี้ไม่ได้นับข้อมูลดิบจาก Google Sheet</div>
+              <div class="kpi-tooltip-foot">นับเฉพาะงานที่มีรายละเอียดชิ้นงานในคอลัมน์รายละเอียดเท่านั้น</div>
+            </div>
+          </div>
           <div class="kpi-num" id="k-total" style="color:var(--text)">–</div>
-          <div class="kpi-label">จากทุก release</div>
+          <div class="kpi-label">จากทุกเพลง</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-eyebrow" style="color:var(--s-done)"><span class="dot"></span><span>เสร็จแล้ว</span></div>
+          <div class="kpi-eyebrow kpi-eyebrow-help" style="color:var(--s-done)">
+            <span class="dot"></span>
+            <span>เสร็จแล้ว</span>
+            <button
+              type="button"
+              class="kpi-help-btn"
+              aria-label="ดูเงื่อนไขการนับงานเสร็จแล้ว"
+              aria-describedby="kpiDoneScope"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+            <div class="kpi-tooltip" id="kpiDoneScope" role="tooltip">
+              <div class="kpi-tooltip-title">เงื่อนไขการนับงานเสร็จแล้ว</div>
+              <div class="kpi-tooltip-sub">ตัวเลขนี้อ้างอิงจากสถานะลงระบบ</div>
+              <div class="kpi-tooltip-foot">นับเฉพาะงานที่มีสถานะลงระบบเป็น “เรียบร้อย”</div>
+            </div>
+          </div>
           <div class="kpi-num" id="k-done" style="color:var(--s-done)">–</div>
           <div class="kpi-label" id="k-done-t"></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-eyebrow" style="color:var(--accent)"><span class="dot"></span><span>ความคืบหน้ารวม</span></div>
+          <div class="kpi-eyebrow kpi-eyebrow-help" style="color:var(--accent)">
+            <span class="dot"></span>
+            <span>ความคืบหน้ารวม</span>
+            <button
+              type="button"
+              class="kpi-help-btn"
+              aria-label="ดูสูตรคำนวณความคืบหน้ารวม"
+              aria-describedby="kpiProgressFormula"
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+            <div class="kpi-tooltip" id="kpiProgressFormula" role="tooltip">
+              <div class="kpi-tooltip-title">สูตรคำนวณความคืบหน้า</div>
+              <div class="kpi-tooltip-sub">คิดจากสถานะลงระบบแบบถ่วงน้ำหนัก</div>
+              <div class="kpi-tooltip-list">
+                <span><b>ยังไม่ได้ลง</b><em>0%</em></span>
+                <span><b>กำลังดำเนินการ</b><em>25%</em></span>
+                <span><b>ลงระบบแล้ว</b><em>60%</em></span>
+                <span><b>เรียบร้อย</b><em>100%</em></span>
+              </div>
+              <div class="kpi-tooltip-foot">คะแนนรวมทุกงานหารจำนวนงานทั้งหมด</div>
+            </div>
+          </div>
           <div class="kpi-num" id="k-pct" style="color:var(--accent)">–</div>
-          <div class="kpi-label">ตามแผน release</div>
+          <div class="kpi-label">ตามแผนโปรโมต</div>
         </div>
         <div class="kpi-card urg">
           <div class="kpi-eyebrow" style="color:var(--s-late)"><span class="dot"></span><span>ส่งภายใน 48 ชม.</span></div>
@@ -254,7 +323,7 @@
           <div class="kpi-label" id="k-urg-t"></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-eyebrow" style="color:var(--s-prog)"><span class="dot"></span><span>Releases</span></div>
+          <div class="kpi-eyebrow" style="color:var(--s-prog)"><span class="dot"></span><span>เพลง</span></div>
           <div class="kpi-num" id="k-src" style="color:var(--s-prog)">–</div>
           <div class="kpi-label">เพลงที่กำลังโปรโมต</div>
         </div>
@@ -267,7 +336,7 @@
             <div>
               <div class="dl-section">
                 <div class="dl-head">
-                  <div>
+                  <div class="dl-head-copy">
                     <div class="dl-title"><span class="dl-flame">!</span><span>งานที่ต้องส่งเร็วๆ นี้</span></div>
                     <div class="sec-sub">รายการที่ต้องตามก่อนถึงคิวปล่อยงาน</div>
                   </div>
@@ -277,15 +346,19 @@
               </div>
 
               <div class="sec-block">
-                <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span><span class="sec-num">LIVE</span></div>
-                <div class="sec-sub">ภาพรวมงานโปรโมตแยกตามเพลงและแคมเปญ</div>
+                <div class="card-head">
+                  <div class="sec-title"><span>ความคืบหน้าแต่ละเพลง</span></div>
+                  <div class="sec-sub">ภาพรวมงานโปรโมตแยกตามเพลงและแคมเปญ</div>
+                </div>
                 <div class="src-prog-grid" id="spGrid"></div>
               </div>
             </div>
             <div>
               <div class="act-section">
-                <div class="sec-title" style="margin-bottom:4px"><span>อัปเดตล่าสุด</span><span class="sec-num">LIVE</span></div>
-                <div class="sec-sub">การเปลี่ยนสถานะจากทีม</div>
+                <div class="card-head card-head-inline">
+                  <div class="sec-title"><span>อัปเดตล่าสุด</span><span class="sec-num">LIVE</span></div>
+                  <div class="sec-sub">การเปลี่ยนสถานะจากทีม</div>
+                </div>
                 <div class="act-list" id="actList"></div>
               </div>
             </div>
@@ -297,7 +370,8 @@
 
   <!-- ════════ TABLE ════════ -->
   <div class="page" id="page-table">
-    <div class="stats-bar">
+    <div class="table-mode-view table-promote-view" id="tablePromoteView">
+      <div class="stats-bar">
       <div class="stat"><span class="stat-num" id="stt" style="color:var(--sb-total)">–</span><span class="stat-label">งานลงระบบทั้งหมด</span></div>
       <div class="stat-sep"></div>
       <div class="stat"><span class="stat-num" id="std" style="color:var(--sb-done)">–</span><span class="stat-label">เรียบร้อย</span></div>
@@ -310,9 +384,9 @@
         <div class="pb-seg" id="pbp" style="background:var(--sb-prog)"></div>
         <div class="pb-seg" id="pbw" style="background:var(--sb-pend)"></div>
       </div>
-    </div>
+      </div>
 
-    <div class="toolbar">
+      <div class="toolbar">
       <div class="toolbar-main">
         <div class="sb">
           <span class="si" aria-hidden="true">
@@ -340,9 +414,9 @@
           </button>
         </div>
       </div>
-    </div>
+      </div>
 
-    <div class="tscroll">
+      <div class="tscroll">
       <table>
         <thead>
           <tr>
@@ -365,6 +439,33 @@
         </thead>
         <tbody id="tbody"></tbody>
       </table>
+      </div>
+    </div>
+
+    <div class="table-mode-view table-annual-view" id="tableAnnualView" hidden>
+      <div class="annual-shell">
+        <div class="annual-card">
+          <div class="annual-head">
+            <div>
+              <div class="annual-kicker">YEARLY PLAN</div>
+              <h2>ตารางแผนประจำปี</h2>
+              <p>ดึงข้อมูลจาก Google Sheet แผนประจำปี เพื่อดูภาพรวมโปรเจกต์และ milestone แยกจากตารางโปรโมตเพลง</p>
+            </div>
+            <button class="annual-refresh-btn" id="annualRefreshBtn" type="button">รีเฟรชแผน</button>
+          </div>
+          <div class="annual-meta" id="annualPlanMeta">กำลังเตรียมข้อมูล...</div>
+          <div class="annual-table-wrap">
+            <table class="annual-table">
+              <thead id="annualPlanHead"></thead>
+              <tbody id="annualPlanBody"></tbody>
+            </table>
+          </div>
+          <div class="annual-empty" id="annualPlanEmpty" hidden>
+            <strong>ยังไม่มีข้อมูลในตารางแผนประจำปี</strong>
+            <span>เมื่อเพิ่มข้อมูลใน Google Sheet แล้ว ระบบจะแสดงรายการที่นี่</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -581,7 +682,53 @@
     return true;
   };
 </script>
-<script type="module" src="./src/app.js?v=auth-pending-flicker-1"></script>
+<script>
+  window.__ppToggleTableNav = window.__ppToggleTableNav || function(event){
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    event?.stopImmediatePropagation?.();
+    const menu = document.getElementById('tableNavMenu');
+    const btn = document.getElementById('tableNavBtn');
+    if (!menu || !btn) return;
+    const shouldOpen = menu.hidden;
+    menu.hidden = !shouldOpen;
+    btn.setAttribute('aria-expanded', String(shouldOpen));
+  };
+  window.__ppSelectTableMode = window.__ppSelectTableMode || function(event, mode){
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    event?.stopImmediatePropagation?.();
+    const safeMode = mode === 'annual' ? 'annual' : 'promote';
+    localStorage.setItem('pp_table_mode', safeMode);
+    localStorage.setItem('pp_page', 'table');
+    document.querySelectorAll('[data-table-mode]').forEach(btn => {
+      const active = btn.dataset.tableMode === safeMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
+    const menu = document.getElementById('tableNavMenu');
+    const btn = document.getElementById('tableNavBtn');
+    if (menu) menu.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+    document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+    document.getElementById('page-table')?.classList.add('active');
+    document.querySelectorAll('[data-page]').forEach(navBtn => navBtn.classList.remove('active'));
+    btn?.classList.add('active');
+    const promoteView = document.getElementById('tablePromoteView');
+    const annualView = document.getElementById('tableAnnualView');
+    if (promoteView) promoteView.hidden = safeMode !== 'promote';
+    if (annualView) annualView.hidden = safeMode !== 'annual';
+  };
+  document.addEventListener('click', event => {
+    if (!event.target.closest?.('#tableNavDropdown')) {
+      const menu = document.getElementById('tableNavMenu');
+      const btn = document.getElementById('tableNavBtn');
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+</script>
+<script type="module" src="./src/app.js?v=prod-status-sync-46"></script>
 
 </body>
 </html>

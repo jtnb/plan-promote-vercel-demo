@@ -1,0 +1,71 @@
+---
+description: Global rules for Firebase + Apps Script + Vercel Web App + Google Sheets stack
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# 🏗️ Project Stack Overview
+
+This project uses:
+- **Frontend**: Next.js (React) — deployed on **Vercel**
+- **Backend/DB**: **Firebase** (Firestore, Auth, Storage, Functions)
+- **Automation/Integration**: **Google Apps Script**
+- **Data Store**: **Google Sheets** (as lightweight DB / reporting layer)
+
+---
+
+## 📐 General Coding Principles
+
+- Write clean, typed TypeScript everywhere (frontend + Firebase Functions)
+- Prefer `async/await` over `.then()` chains
+- Always handle errors explicitly — no silent failures
+- Use environment variables for all secrets/config — never hardcode
+- Comment non-obvious logic; keep self-documenting names
+- Small, single-responsibility functions — max ~50 lines per function
+- Validate all user input on both client and server
+
+---
+
+## 🗂️ Project Structure (Next.js + Firebase)
+
+```
+/
+├── app/                    # Next.js App Router
+│   ├── (auth)/             # Auth-gated routes
+│   ├── api/                # API Route Handlers
+│   └── layout.tsx
+├── components/             # Reusable UI components
+├── lib/
+│   ├── firebase/           # Firebase client & admin SDK setup
+│   ├── sheets/             # Google Sheets API helpers
+│   └── utils/              # Shared utilities
+├── functions/              # Firebase Cloud Functions (Node.js)
+├── scripts/                # Google Apps Script files (.gs / .ts)
+├── types/                  # Shared TypeScript types
+├── .env.local              # Local env vars (never commit)
+└── firestore.rules         # Firestore security rules
+```
+
+---
+
+## 🔐 Environment Variables Pattern
+
+```env
+# Firebase Client
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+
+# Firebase Admin (server-side only — never NEXT_PUBLIC_)
+FIREBASE_ADMIN_PROJECT_ID=
+FIREBASE_ADMIN_CLIENT_EMAIL=
+FIREBASE_ADMIN_PRIVATE_KEY=
+
+# Google Sheets
+GOOGLE_SHEETS_SPREADSHEET_ID=
+GOOGLE_SERVICE_ACCOUNT_EMAIL=
+GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
+```
