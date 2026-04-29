@@ -21,10 +21,10 @@ import { renderDash } from './components/dashboard.js';
 import {
   renderTable, buildSourceChips,
   initFilterOptions
-} from './components/table.js?v=full-source-names-1';
+} from './components/table.js?v=badge-palette-1';
 import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
-import { toast } from './components/ui.js?v=status-caret-align-2';
+import { toast } from './components/ui.js?v=badge-family-1';
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {

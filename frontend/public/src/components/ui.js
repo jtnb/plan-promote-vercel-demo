@@ -34,7 +34,7 @@ export const STATUS_CFG = {
 
 export function statusBadge(status) {
   const c = STATUS_CFG[status] || STATUS_CFG['รอดำเนินการ'];
-  return `<span class="sbtn ${c.cls}" style="pointer-events:none;font-size:11px">${status}</span>`;
+  return `<span class="sbtn ${c.cls}" style="pointer-events:none">${status}</span>`;
 }
 
 export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'status') {

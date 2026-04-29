@@ -4,22 +4,24 @@
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js?v=pub-status-3';
+         formatWeekday }                      from './ui.js?v=badge-family-1';
+
+const PLACEHOLDER_BADGE = { color: '#6F7480', bg: '#F3F4F6' };
 
 const TYPE_OPTIONS = [
-  { label: 'KV', color: '#2563A8', bg: '#EAF2FB' },
-  { label: 'AD', color: '#A33A4A', bg: '#FCECEF' },
-  { label: 'MV MASTER 4K', color: '#9A6A18', bg: '#FFF4D8' },
-  { label: 'MV ANOTHER VER.', color: '#237C8E', bg: '#E8F6F8' },
-  { label: 'AD CLIP', color: '#5B6472', bg: '#F0F2F5' },
-  { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', color: '#6B4FA1', bg: '#F2EEFA' },
-  { label: 'ประชุม', color: '#7C5E22', bg: '#F8F1DF' },
-  { label: 'ยังไม่เลือก', color: '#6F7480', bg: '#F3F4F6' },
-  { label: 'ใส่เสียง', color: '#34785C', bg: '#EAF7F0' },
-  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#4F7288', bg: '#EAF3F7' },
-  { label: 'TEASER', color: '#B05E2E', bg: '#FFF0E6' },
-  { label: 'Softtalk', color: '#9B5374', bg: '#FBEFF5' },
-  { label: 'บ้านครูสลา', color: '#5F7B3A', bg: '#EFF6E6' },
+  { label: 'KV', color: '#3F658A', bg: '#EDF3F8' },
+  { label: 'AD', color: '#8E5A63', bg: '#F8EEF1' },
+  { label: 'MV MASTER 4K', color: '#8B6A3F', bg: '#F8F3EA' },
+  { label: 'MV ANOTHER VER.', color: '#4C7480', bg: '#EDF5F6' },
+  { label: 'AD CLIP', color: '#5A6D86', bg: '#EDF3F8' },
+  { label: 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', color: '#6D5C8B', bg: '#F1EEF7' },
+  { label: 'ประชุม', color: '#7A6544', bg: '#F6F2EA' },
+  { label: 'ยังไม่เลือก', ...PLACEHOLDER_BADGE },
+  { label: 'ใส่เสียง', color: '#4B7463', bg: '#EDF5F1' },
+  { label: 'ส่งลงระบบ/ลิขสิทธิ์', color: '#557285', bg: '#EDF4F7' },
+  { label: 'TEASER', color: '#9A684A', bg: '#F9F1EA' },
+  { label: 'Softtalk', color: '#8A6175', bg: '#F7EEF3' },
+  { label: 'บ้านครูสลา', color: '#667A4E', bg: '#F1F5EB' },
 ];
 
 const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
@@ -28,20 +30,20 @@ const TYPE_STYLE = TYPE_OPTIONS.reduce((map, item) => {
 }, {});
 
 const ARTIST_OPTIONS = [
-  { label: 'ยังไม่ระบุ', color: '#6F7480', bg: '#F3F4F6' },
-  { label: 'จ่อย รวมมิตร', color: '#8A5A44', bg: '#F8EFEA' },
-  { label: 'ดำ ดัสกร', color: '#4F5F73', bg: '#EEF2F6' },
-  { label: 'หนิงๆ คำพะนาง', color: '#9B5374', bg: '#FBEFF5' },
-  { label: 'ตัส ชนะชัย', color: '#3F6F86', bg: '#EAF4F7' },
-  { label: 'มายด์หมี วิยะดา', color: '#7B5EA7', bg: '#F2EEFA' },
-  { label: 'เต้ อธิรัตน์', color: '#8A6A24', bg: '#F8F1DF' },
-  { label: 'เอิร์น วราภรณ์', color: '#A15F6D', bg: '#FBEDEF' },
-  { label: 'บอล ธนากร', color: '#4F7288', bg: '#EAF3F7' },
-  { label: 'หลิว บุญญารัตน์', color: '#5F7B3A', bg: '#EFF6E6' },
-  { label: "Song de' GUEST / แขกรับเชิญ", color: '#6B4FA1', bg: '#F2EEFA' },
-  { label: 'เอิร์ธ อนาวิน', color: '#34785C', bg: '#EAF7F0' },
-  { label: 'ศิลปิน GMM / โปรเจคพิเศษ', color: '#2563A8', bg: '#EAF2FB' },
-  { label: 'ครูสลา', color: '#A66A2B', bg: '#FFF0E1' },
+  { label: 'ยังไม่ระบุ', ...PLACEHOLDER_BADGE },
+  { label: 'จ่อย รวมมิตร', color: '#8A6850', bg: '#F8F2EC' },
+  { label: 'ดำ ดัสกร', color: '#566B84', bg: '#EEF3F8' },
+  { label: 'หนิงๆ คำพะนาง', color: '#8E6279', bg: '#F8EEF3' },
+  { label: 'ตัส ชนะชัย', color: '#547587', bg: '#EDF4F7' },
+  { label: 'มายด์หมี วิยะดา', color: '#756595', bg: '#F2EFF7' },
+  { label: 'เต้ อธิรัตน์', color: '#88714B', bg: '#F7F2E9' },
+  { label: 'เอิร์น วราภรณ์', color: '#9A6A74', bg: '#F8EEF0' },
+  { label: 'บอล ธนากร', color: '#5A7183', bg: '#EEF4F6' },
+  { label: 'หลิว บุญญารัตน์', color: '#6B7B58', bg: '#F1F5EC' },
+  { label: "Song de' GUEST / แขกรับเชิญ", color: '#6F628A', bg: '#F2EEF6' },
+  { label: 'เอิร์ธ อนาวิน', color: '#587464', bg: '#EEF5F1' },
+  { label: 'ศิลปิน GMM / โปรเจคพิเศษ', color: '#4D6786', bg: '#EEF3F8' },
+  { label: 'ครูสลา', color: '#92704A', bg: '#F8F1E8' },
 ];
 
 const ARTIST_STYLE = ARTIST_OPTIONS.reduce((map, item) => {
@@ -50,12 +52,12 @@ const ARTIST_STYLE = ARTIST_OPTIONS.reduce((map, item) => {
 }, {});
 
 const OWNER_OPTIONS = [
-  { label: 'เอิร์ธ',        color: '#2E7D6A', bg: '#E6F4F1' },
-  { label: 'เบลล์',         color: '#9C6070', bg: '#F6EAED' },
-  { label: 'แพรวา',         color: '#7264A3', bg: '#EEEAF6' },
-  { label: 'ยังไม่ระบุ',    color: '#6F7480', bg: '#F3F4F6' },
-  { label: 'JIPATA PROD.',  color: '#3C5E8A', bg: '#E8EFF7' },
-  { label: 'XOFTCORE ST.',  color: '#7A4A5E', bg: '#F3E9ED' },
+  { label: 'เอิร์ธ',        color: '#587466', bg: '#EEF5F1' },
+  { label: 'เบลล์',         color: '#8D6672', bg: '#F7EEF1' },
+  { label: 'แพรวา',         color: '#756991', bg: '#F1EEF6' },
+  { label: 'ยังไม่ระบุ',    ...PLACEHOLDER_BADGE },
+  { label: 'JIPATA PROD.',  color: '#516B86', bg: '#EEF3F8' },
+  { label: 'XOFTCORE ST.',  color: '#7A6170', bg: '#F5EDF1' },
 ];
 
 const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
@@ -64,15 +66,15 @@ const OWNER_STYLE = OWNER_OPTIONS.reduce((map, item) => {
 }, {});
 
 const PUBLISH_OWNER_OPTIONS = [
-  { label: 'เอิร์ธ',        color: '#4A6FA5', bg: '#EAF0F8' },
-  { label: 'เบลล์',         color: '#A0683A', bg: '#F8EFE6' },
-  { label: 'แพรวา',         color: '#4A7B5A', bg: '#EAF3EE' },
-  { label: 'ยังไม่ระบุ',    color: '#7A7570', bg: '#F4F2F0' },
-  { label: 'JIPATA PROD.',  color: '#2A7080', bg: '#E4F2F5' },
-  { label: 'XOFTCORE ST.',  color: '#6A4E8A', bg: '#EDE8F5' },
-  { label: 'บี',            color: '#A05070', bg: '#F5EAF0' },
-  { label: 'ดิว',           color: '#6A7A30', bg: '#EFF3E0' },
-  { label: 'ซอฟ',           color: '#8A4A35', bg: '#F5EAE5' },
+  { label: 'เอิร์ธ',        color: '#5A7086', bg: '#EEF3F7' },
+  { label: 'เบลล์',         color: '#967052', bg: '#F8F1EA' },
+  { label: 'แพรวา',         color: '#5F7867', bg: '#EEF5F0' },
+  { label: 'ยังไม่ระบุ',    ...PLACEHOLDER_BADGE },
+  { label: 'JIPATA PROD.',  color: '#547685', bg: '#EDF4F6' },
+  { label: 'XOFTCORE ST.',  color: '#73668D', bg: '#F1EEF6' },
+  { label: 'บี',            color: '#8F6878', bg: '#F7EEF2' },
+  { label: 'ดิว',           color: '#6D7A58', bg: '#F1F5EA' },
+  { label: 'ซอฟ',           color: '#8B6655', bg: '#F7EFEA' },
 ];
 
 const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
@@ -82,29 +84,29 @@ const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
 
 // keyword → style (longest/most-specific keywords first)
 const CHANNEL_RULES = [
-  { key: 'ทุกช่องทาง',      color: '#A84F1A', bg: '#FFF0E6' },
-  { key: 'หมัดหลอย',        color: '#7A5230', bg: '#F5EDE5' },
-  { key: 'ส่องเด้ออ้าย',    color: '#2A7868', bg: '#E4F3F0' },
-  { key: 'บ้านครูสลา',      color: '#2560A0', bg: '#E4EEF8' },
-  { key: 'จิปาถะ',          color: '#246038', bg: '#E4F2EA' },
-  { key: 'Softtalk',        color: '#8A4060', bg: '#F6EAF0' },
-  { key: 'ช่อง FC',         color: '#7050A8', bg: '#EEE8F8' },
-  { key: 'ส่วนตัว',         color: '#7050A8', bg: '#EEE8F8' },
-  { key: 'ส่งให้ศิลปิน',    color: '#502880', bg: '#EBE4F6' },
-  { key: 'ช่องแยก',         color: '#8A7020', bg: '#F8F2DC' },
-  { key: 'TikTok',          color: '#1C2030', bg: '#D6D8E0' },
-  { key: 'SHORTS',          color: '#B02020', bg: '#FCEAEA' },
-  { key: 'YouTube',         color: '#B02020', bg: '#FCEAEA' },
-  { key: 'Facebook',        color: '#1A4FA3', bg: '#E8EEF7' },
-  { key: 'IG',              color: '#1A4FA3', bg: '#E8EEF7' },
-  { key: 'ยังไม่ระบุ',      color: '#6F7480', bg: '#F3F4F6' },
+  { key: 'ทุกช่องทาง',      color: '#8F6A4B', bg: '#F8F1EA' },
+  { key: 'หมัดหลอย',        color: '#826857', bg: '#F6F0EB' },
+  { key: 'ส่องเด้ออ้าย',    color: '#5A766B', bg: '#EDF5F1' },
+  { key: 'บ้านครูสลา',      color: '#546C86', bg: '#EEF3F8' },
+  { key: 'จิปาถะ',          color: '#5A7558', bg: '#EEF5EC' },
+  { key: 'Softtalk',        color: '#876374', bg: '#F7EEF2' },
+  { key: 'ช่อง FC',         color: '#746792', bg: '#F2EEF6' },
+  { key: 'ส่วนตัว',         color: '#746792', bg: '#F2EEF6' },
+  { key: 'ส่งให้ศิลปิน',    color: '#6E6188', bg: '#F1EEF6' },
+  { key: 'ช่องแยก',         color: '#84704E', bg: '#F7F2E8' },
+  { key: 'TikTok',          color: '#536474', bg: '#EDF2F6' },
+  { key: 'SHORTS',          color: '#8B6262', bg: '#F8EEEE' },
+  { key: 'YouTube',         color: '#8B6262', bg: '#F8EEEE' },
+  { key: 'Facebook',        color: '#4E6C88', bg: '#EDF3F8' },
+  { key: 'IG',              color: '#6F657F', bg: '#F2EFF5' },
+  { key: 'ยังไม่ระบุ',      ...PLACEHOLDER_BADGE },
 ];
 
 function getChannelStyle(label) {
   for (const rule of CHANNEL_RULES) {
     if (label.includes(rule.key)) return rule;
   }
-  return { color: '#6F7480', bg: '#F3F4F6' };
+  return PLACEHOLDER_BADGE;
 }
 
 function channelBadge(channel) {
@@ -243,11 +245,13 @@ function artistBadge(artist) {
 
 function getTypeStyle(label) {
   if (TYPE_STYLE[label]) return TYPE_STYLE[label];
+  if (label === 'ยังไม่เลือก') return PLACEHOLDER_BADGE;
   if (label.startsWith('ถ่ายMV / CONTENT')) return TYPE_STYLE['ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'];
   return { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
 function getArtistStyle(label) {
+  if (label === 'ยังไม่ระบุ') return PLACEHOLDER_BADGE;
   return ARTIST_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
