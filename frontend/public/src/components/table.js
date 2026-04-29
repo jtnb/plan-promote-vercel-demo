@@ -4,7 +4,7 @@
 import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
-         formatWeekday }                      from './ui.js?v=badge-family-1';
+         formatWeekday }                      from './ui.js?v=publish-status-copy-1';
 
 const PLACEHOLDER_BADGE = { color: '#6F7480', bg: '#F3F4F6' };
 
@@ -74,7 +74,7 @@ const PUBLISH_OWNER_OPTIONS = [
   { label: 'XOFTCORE ST.',  color: '#73668D', bg: '#F1EEF6' },
   { label: 'บี',            color: '#8F6878', bg: '#F7EEF2' },
   { label: 'ดิว',           color: '#6D7A58', bg: '#F1F5EA' },
-  { label: 'ซอฟ',           color: '#8B6655', bg: '#F7EFEA' },
+  { label: 'ซอฟ',           color: '#5F7881', bg: '#EEF4F6' },
 ];
 
 const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
@@ -86,7 +86,7 @@ const PUBLISH_OWNER_STYLE = PUBLISH_OWNER_OPTIONS.reduce((map, item) => {
 const CHANNEL_RULES = [
   { key: 'ทุกช่องทาง',      color: '#8F6A4B', bg: '#F8F1EA' },
   { key: 'หมัดหลอย',        color: '#826857', bg: '#F6F0EB' },
-  { key: 'ส่องเด้ออ้าย',    color: '#5A766B', bg: '#EDF5F1' },
+  { key: 'ส่องเด้ออ้าย',    color: '#3F7A74', bg: '#E8F5F3' },
   { key: 'บ้านครูสลา',      color: '#546C86', bg: '#EEF3F8' },
   { key: 'จิปาถะ',          color: '#5A7558', bg: '#EEF5EC' },
   { key: 'Softtalk',        color: '#876374', bg: '#F7EEF2' },
@@ -94,7 +94,7 @@ const CHANNEL_RULES = [
   { key: 'ส่วนตัว',         color: '#746792', bg: '#F2EEF6' },
   { key: 'ส่งให้ศิลปิน',    color: '#6E6188', bg: '#F1EEF6' },
   { key: 'ช่องแยก',         color: '#84704E', bg: '#F7F2E8' },
-  { key: 'TikTok',          color: '#536474', bg: '#EDF2F6' },
+  { key: 'TikTok',          color: '#3E5875', bg: '#E8F0F7' },
   { key: 'SHORTS',          color: '#8B6262', bg: '#F8EEEE' },
   { key: 'YouTube',         color: '#8B6262', bg: '#F8EEEE' },
   { key: 'Facebook',        color: '#4E6C88', bg: '#EDF3F8' },
@@ -198,7 +198,7 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
           <td class="t-center">${channelBadge(t.channel)}</td>
           <td class="publish-owner-cell-td">${publishOwnerBadge(t.publishOwner)}</td>
-          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่เริ่ม', 'publishStatus')}</td>
+          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่ได้ลง', 'publishStatus')}</td>
           <td class="tmut note-cell">${t.note ?? ''}</td>
         </tr>`;
       });

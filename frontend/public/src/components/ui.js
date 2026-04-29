@@ -21,13 +21,16 @@ export function toast(type, title, body) {
 
 // ── STATUS ────────────────────────────────────────────────
 export const STATUS_LIST = ['ยังไม่เริ่ม','กำลังดำเนินการ','ลงระบบแล้ว','เสร็จแล้ว'];
+export const PUBLISH_STATUS_LIST = ['ยังไม่ได้ลง','กำลังดำเนินการ','ลงระบบแล้ว','เรียบร้อย'];
 
 export const STATUS_CFG = {
   'เสร็จแล้ว':      { cls: 'sdone', dot: 'var(--s-done)' },
+  'เรียบร้อย':      { cls: 'sdone', dot: 'var(--s-done)' },
   'ลงระบบแล้ว':     { cls: 'sdone2', dot: 'var(--s-done2)' },
   'กำลังดำเนินการ': { cls: 'sprog', dot: 'var(--s-prog)' },
   'กำลังทำ':        { cls: 'sprog', dot: 'var(--s-prog)' },
   'ยังไม่เริ่ม':    { cls: 'spend', dot: 'var(--s-pend)' },
+  'ยังไม่ได้ลง':    { cls: 'spend', dot: 'var(--s-pend)' },
   'รอดำเนินการ':    { cls: 'spend', dot: 'var(--s-pend)' },
   'เกินกำหนด':      { cls: 'slate', dot: 'var(--s-late)' },
 };
@@ -38,7 +41,12 @@ export function statusBadge(status) {
 }
 
 export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'status') {
-  const opts = STATUS_LIST.map(s => {
+  const isPublishStatus = colType === 'publishStatus';
+  const normalizedCurrentStatus = isPublishStatus
+    ? normalizePublishStatusValue(currentStatus)
+    : currentStatus;
+  const options = isPublishStatus ? PUBLISH_STATUS_LIST : STATUS_LIST;
+  const opts = options.map(s => {
     const c = STATUS_CFG[s];
     return `<div class="dopt"
       data-src="${sourceId}"
@@ -46,18 +54,25 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
       data-status="${s}"
       data-col-type="${colType}">
       ${s}
-      ${currentStatus === s ? '<span class="dchk">✓</span>' : ''}
+      ${normalizedCurrentStatus === s ? '<span class="dchk">✓</span>' : ''}
     </div>`;
   }).join('');
 
-  const c = STATUS_CFG[currentStatus] || STATUS_CFG['รอดำเนินการ'];
+  const c = STATUS_CFG[normalizedCurrentStatus] || STATUS_CFG['รอดำเนินการ'];
   return `
     <div class="swrap">
       <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}">
-        ${currentStatus}<span class="ca" aria-hidden="true"></span>
+        ${normalizedCurrentStatus}<span class="ca" aria-hidden="true"></span>
       </button>
       <div class="sdd">${opts}</div>
     </div>`;
+}
+
+export function normalizePublishStatusValue(status) {
+  const value = String(status || '').trim();
+  if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
+  if (value === 'เสร็จแล้ว') return 'เรียบร้อย';
+  return value;
 }
 
 // ── BIND STATUS DROPDOWNS ─────────────────────────────────

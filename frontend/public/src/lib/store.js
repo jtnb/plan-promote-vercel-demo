@@ -119,8 +119,16 @@ function hasVisibleDetail(task) {
 function withComputedWeekday(task) {
   return {
     ...task,
+    publishStatus: normalizePublishStatus(task.publishStatus),
     day: computeWeekday(task.date),
   };
+}
+
+function normalizePublishStatus(status) {
+  const value = String(status || '').trim();
+  if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
+  if (value === 'เสร็จแล้ว') return 'เรียบร้อย';
+  return value;
 }
 
 function computeWeekday(dateStr) {
