@@ -797,6 +797,20 @@ function bindHeaderFilters() {
   if (document.body.dataset.boundHeaderFilters === '1') return;
   document.body.dataset.boundHeaderFilters = '1';
 
+  document.querySelectorAll('.tscroll').forEach(scroller => {
+    scroller.addEventListener('scroll', () => {
+      if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+    }, { passive: true });
+  });
+
+  window.addEventListener('wheel', () => {
+    if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+  }, { passive: true });
+
+  window.addEventListener('touchmove', () => {
+    if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+  }, { passive: true });
+
   document.addEventListener('click', event => {
     const btn = event.target.closest('.th-filter-btn');
     const menu = event.target.closest('.header-filter-menu');
