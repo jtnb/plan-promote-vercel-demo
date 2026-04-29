@@ -26,10 +26,14 @@ import { renderReport, initReportFilter } from './components/report.js';
 import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js?v=publish-status-copy-1';
 
+const PAGE_STORAGE_KEY = 'pp_page';
+const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
+
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   removeDeprecatedWorkspaceSwitcher();
   restoreTheme();
+  restoreSavedPage();
   startLoginClock();
   bindNav();
   bindGlobalEvents();
@@ -42,7 +46,13 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  showLoginScreen();
+  if (hasToken()) {
+    restoreCachedAppState();
+    showApp();
+    renderCurrentPage();
+  } else {
+    showLoginScreen();
+  }
   onAuthChange(handleAuthChange);
 });
 
@@ -240,6 +250,7 @@ function showLoginScreen() {
 function showApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
+  syncActivePageUi();
 
   // แสดง user info
   const pic = document.getElementById('user-pic');
@@ -391,12 +402,22 @@ function bindNav() {
 }
 
 export function navigateTo(page, btn) {
+  if (!VALID_PAGES.has(page)) return;
   state.page = page;
+  localStorage.setItem(PAGE_STORAGE_KEY, page);
+  syncActivePageUi(btn);
+  renderCurrentPage();
+}
+
+function syncActivePageUi(activeBtn) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
-  document.getElementById('page-' + page)?.classList.add('active');
-  if (btn) btn.classList.add('active');
-  renderCurrentPage();
+  document.getElementById('page-' + state.page)?.classList.add('active');
+  if (activeBtn) {
+    activeBtn.classList.add('active');
+    return;
+  }
+  document.querySelector(`[data-page="${state.page}"]`)?.classList.add('active');
 }
 
 function renderCurrentPage() {
@@ -593,6 +614,26 @@ function toggleTheme() {
   localStorage.setItem('pp_theme', next);
   const icon = document.getElementById('themeIcon');
   if (icon) icon.textContent = next === 'dark' ? '☀' : '☾';
+}
+
+function restoreSavedPage() {
+  const savedPage = localStorage.getItem(PAGE_STORAGE_KEY);
+  if (VALID_PAGES.has(savedPage)) state.page = savedPage;
+}
+
+function restoreCachedAppState() {
+  const cached = localStorage.getItem('pp_cache');
+  if (!cached) return;
+  try {
+    const { sources, tasks, at } = JSON.parse(cached);
+    state.sources = sources || [];
+    state.tasks = normalizeTasks(tasks);
+    state.lastSync = at ? new Date(at) : new Date();
+    buildSourceChips(state.sources);
+    updateSyncBadge();
+  } catch (_) {
+    localStorage.removeItem('pp_cache');
+  }
 }
 
 // Expose ให้ HTML inline handlers ใช้
