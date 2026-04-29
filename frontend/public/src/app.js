@@ -920,10 +920,16 @@ function filterHeaderFilterOptions(menu, rawQuery) {
 function getHeaderFilterOptions(col) {
   const read = HEADER_FILTERS[col];
   if (!read) return [];
-  return [...new Set(state.tasks.flatMap(task => read(task)
+  const options = [...new Set(state.tasks.flatMap(task => read(task)
     .map(value => String(value || '').trim())
     .filter(Boolean)))]
     .sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+
+  if (col === 'publishStatus') {
+    return options.filter(value => value !== 'ยังไม่เริ่ม' && value !== 'เสร็จแล้ว');
+  }
+
+  return options;
 }
 
 function syncHeaderFilterButtons() {
