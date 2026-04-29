@@ -2,7 +2,7 @@
 // File: frontend/src/components/table.js
 // ============================================================
 import { statusDropdown, bindStatusDropdowns,
-         formatDateHeader, todayStr, addDays,
+         formatDateHeader, todayStr,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=status-dropdown-autoclose-1';
 
@@ -208,13 +208,12 @@ export function renderTable(tasks, sources, onStatusChange) {
         </div>
       </td></tr>`;
       groups[date].forEach(t => {
-        const isUrg  = t.status !== 'เสร็จแล้ว' && t.deadline >= today && t.deadline <= addDays(today, 2);
         const isTodayRow = t.date === today;
         const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
 
-        html += `<tr class="row${isUrg ? ' urg-row' : ''}${isTodayRow ? ' today-row' : ''}">
+        html += `<tr class="row${isTodayRow ? ' today-row' : ''}">
           <td class="tnum t-center">${n++}</td>
-          <td class="tm t-center">${formatDateCell(t.date)}</td>
+          <td class="tm t-center td-date">${formatDateCell(t.date)}</td>
           <td class="tmut t-center tday${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
           <td class="tm t-center tm-time">${escapeHtml(t.time || '')}</td>
           <td class="t-center td-type">${typeBadge(t.type)}</td>
@@ -223,7 +222,6 @@ export function renderTable(tasks, sources, onStatusChange) {
           <td class="wrap wrap-detail">
             <div class="task-detail">
               <div class="task-detail-main">${escapeHtml(t.detail || '')}</div>
-              ${isUrg ? '<div class="task-detail-meta"><span class="urgbadge">เร่งด่วน</span><span class="urgnote">ส่งภายใน 48 ชม.</span></div>' : ''}
             </div>
           </td>
           <td class="size-cell"><span class="size-value">${escapeHtml(t.size || '')}</span></td>

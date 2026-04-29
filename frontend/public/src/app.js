@@ -873,11 +873,13 @@ function bindHeaderFilters() {
     }, { passive: true });
   });
 
-  window.addEventListener('wheel', () => {
+  window.addEventListener('wheel', event => {
+    if (event.target.closest('.header-filter-menu')) return;
     if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
   }, { passive: true });
 
-  window.addEventListener('touchmove', () => {
+  window.addEventListener('touchmove', event => {
+    if (event.target.closest('.header-filter-menu')) return;
     if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
   }, { passive: true });
 
@@ -918,7 +920,7 @@ function openHeaderFilterMenu(btn) {
       </div>
       <div class="hfm-count">${selected.size || 'ทั้งหมด'}</div>
     </div>
-    <input class="hfm-search" type="search" placeholder="ค้นหาตัวเลือก...">
+    <input class="hfm-search" type="search" placeholder="ค้นหาตัวเลือก..." style="font-size:12px;line-height:1.2;font-weight:400;">
     <div class="hfm-list">
       ${options.length ? options.map(value => `
         <label class="hfm-option" data-filter-value="${escapeAttr(normalizeFilterSearch(value))}">

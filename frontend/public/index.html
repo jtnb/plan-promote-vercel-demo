@@ -6,7 +6,7 @@
 <title>Song De' Promote</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=auth-pending-flicker-1">
+<link rel="stylesheet" href="./style.css?v=filter-search-lock-23">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -298,17 +298,17 @@
   <!-- ════════ TABLE ════════ -->
   <div class="page" id="page-table">
     <div class="stats-bar">
-      <div class="stat"><span class="stat-num" id="stt" style="color:var(--text)">–</span><span class="stat-label">งานลงระบบทั้งหมด</span></div>
+      <div class="stat"><span class="stat-num" id="stt" style="color:var(--sb-total)">–</span><span class="stat-label">งานลงระบบทั้งหมด</span></div>
       <div class="stat-sep"></div>
-      <div class="stat"><span class="stat-num" id="std" style="color:var(--s-done)">–</span><span class="stat-label">เรียบร้อย</span></div>
-      <div class="stat"><span class="stat-num" id="stl" style="color:var(--s-done2)">–</span><span class="stat-label">ลงระบบแล้ว</span></div>
-      <div class="stat"><span class="stat-num" id="stp" style="color:var(--s-prog)">–</span><span class="stat-label">กำลังดำเนินการ</span></div>
-      <div class="stat"><span class="stat-num" id="stw" style="color:var(--s-pend)">–</span><span class="stat-label">ยังไม่ได้ลง</span></div>
+      <div class="stat"><span class="stat-num" id="std" style="color:var(--sb-done)">–</span><span class="stat-label">เรียบร้อย</span></div>
+      <div class="stat"><span class="stat-num" id="stl" style="color:var(--sb-live)">–</span><span class="stat-label">ลงระบบแล้ว</span></div>
+      <div class="stat"><span class="stat-num" id="stp" style="color:var(--sb-prog)">–</span><span class="stat-label">กำลังดำเนินการ</span></div>
+      <div class="stat"><span class="stat-num" id="stw" style="color:var(--sb-pend)">–</span><span class="stat-label">ยังไม่ได้ลง</span></div>
       <div class="pb">
-        <div class="pb-seg" id="pbd" style="background:var(--s-done)"></div>
-        <div class="pb-seg" id="pbl" style="background:var(--s-done2)"></div>
-        <div class="pb-seg" id="pbp" style="background:var(--s-prog)"></div>
-        <div class="pb-seg" id="pbw" style="background:var(--s-pend)"></div>
+        <div class="pb-seg" id="pbd" style="background:var(--sb-done)"></div>
+        <div class="pb-seg" id="pbl" style="background:var(--sb-live)"></div>
+        <div class="pb-seg" id="pbp" style="background:var(--sb-prog)"></div>
+        <div class="pb-seg" id="pbw" style="background:var(--sb-pend)"></div>
       </div>
     </div>
 
@@ -359,8 +359,8 @@
             <th style="min-width:150px"><button class="th-filter-btn" data-col="status" type="button"><span class="th-label">สถานะชิ้นงาน</span><span class="filter-ico"></span></button></th>
             <th><button class="th-filter-btn" data-col="channel" type="button"><span class="th-label">ช่องทางที่ปล่อยผลงาน</span><span class="filter-ico"></span></button></th>
             <th><button class="th-filter-btn" data-col="publishOwner" type="button"><span class="th-label">ผู้รับผิดชอบลงระบบ</span><span class="filter-ico"></span></button></th>
-            <th><button class="th-filter-btn" data-col="publishStatus" type="button"><span class="th-label">สถานะลงระบบ</span><span class="filter-ico"></span></button></th>
-            <th class="th-plain">หมายเหตุ</th>
+            <th style="min-width:150px"><button class="th-filter-btn" data-col="publishStatus" type="button"><span class="th-label">สถานะลงระบบ</span><span class="filter-ico"></span></button></th>
+            <th class="th-plain th-note">หมายเหตุ</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>

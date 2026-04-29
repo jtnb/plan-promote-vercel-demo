@@ -144,7 +144,7 @@ const DAY_TH   = ['อาทิตย์','จันทร์','อังคา�
 export function formatDateHeader(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
   const [y, m, day] = dateStr.split('-').map(Number);
-  return `${DAY_TH[d.getDay()]} · ${day} ${MONTH_TH[m]} ${y - 2500 + 543}`;
+  return `${DAY_TH[d.getDay()]} · ${day} ${MONTH_TH[m]} ${y}`;
 }
 
 export function formatDateCell(dateStr) {
