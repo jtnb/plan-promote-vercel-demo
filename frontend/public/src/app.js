@@ -27,6 +27,7 @@ import { renderSettings } from './components/settings.js';
 import { toast } from './components/ui.js?v=status-dropdown-autoclose-1';
 
 const PAGE_STORAGE_KEY = 'pp_page';
+const CACHE_STORAGE_KEY = 'pp_cache';
 const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
@@ -46,12 +47,9 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  if (hasToken()) {
-    restoreCachedAppState();
+  if (hasToken() && restoreCachedAppState()) {
     showApp();
     renderCurrentPage();
-  } else {
-    showLoginScreen();
   }
   onAuthChange(handleAuthChange);
 });
@@ -126,7 +124,7 @@ function startDevBypass() {
   });
   state.authed = true;
 
-  const cached = localStorage.getItem('pp_cache');
+  const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (cached) {
     try {
       const { sources, tasks, at } = JSON.parse(cached);
@@ -134,7 +132,7 @@ function startDevBypass() {
       state.tasks = normalizeTasks(tasks);
       state.lastSync = at ? new Date(at) : new Date();
     } catch (_) {
-      localStorage.removeItem('pp_cache');
+      localStorage.removeItem(CACHE_STORAGE_KEY);
       applyDevMockData();
     }
   } else {
@@ -212,6 +210,18 @@ function addDaysDate(date, days) {
 async function handleAuthChange(firebaseUser) {
   if (firebaseUser) {
     try {
+      state.user = resolveUserProfile({
+        email: firebaseUser.email,
+        name: firebaseUser.displayName,
+        picture: firebaseUser.photoURL,
+      });
+      let renderedCache = hasToken() && restoreCachedAppState();
+      if (renderedCache) {
+        state.authed = true;
+        showApp();
+        renderCurrentPage();
+      }
+
       // แลก Firebase ID Token เป็น GAS session token
       const idToken = await firebaseUser.getIdToken();
       const info = await exchangeToken(idToken);
@@ -224,8 +234,15 @@ async function handleAuthChange(firebaseUser) {
       state.authed = true;
       sessionStorage.removeItem('pp_login_intent');
 
-      showApp();
-      await initialLoad();
+      if (!renderedCache) {
+        renderedCache = restoreCachedAppState();
+        if (renderedCache) {
+          showApp();
+          renderCurrentPage();
+        }
+      }
+      await initialLoad({ skipCacheRender: renderedCache });
+      if (!renderedCache) showApp();
       startRealtimeListener();
 
     } catch (err) {
@@ -243,11 +260,13 @@ async function handleAuthChange(firebaseUser) {
 }
 
 function showLoginScreen() {
+  document.body.dataset.auth = 'login';
   document.getElementById('login-screen').style.display = 'block';
   document.getElementById('app').style.display = 'none';
 }
 
 function showApp() {
+  document.body.dataset.auth = 'app';
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   syncActivePageUi();
@@ -263,11 +282,11 @@ function showApp() {
 }
 
 // ── INITIAL LOAD ──────────────────────────────────────────
-async function initialLoad() {
+async function initialLoad({ skipCacheRender = false } = {}) {
   setLoading(true);
   let renderedCache = false;
-  const cached = localStorage.getItem('pp_cache');
-  if (cached) {
+  const cached = localStorage.getItem(CACHE_STORAGE_KEY);
+  if (!skipCacheRender && cached) {
     try {
       const { sources, tasks, at } = JSON.parse(cached);
       state.sources = sources || [];
@@ -278,7 +297,7 @@ async function initialLoad() {
       updateSyncBadge();
       renderedCache = true;
     } catch (_) {
-      localStorage.removeItem('pp_cache');
+      localStorage.removeItem(CACHE_STORAGE_KEY);
     }
   }
 
@@ -289,18 +308,18 @@ async function initialLoad() {
     state.lastSync = new Date();
 
     // cache ใน localStorage เพื่อ stale-while-revalidate
-    localStorage.setItem('pp_cache', JSON.stringify({
-      sources, tasks, at: Date.now()
-    }));
+    persistAppCache(state.sources, state.tasks);
 
     updateSyncBadge();
     buildSourceChips(state.sources);
     renderCurrentPage();
+    return true;
 
   } catch (err) {
     // ถ้า fresh load ล้มเหลว ลอง load จาก cache
     if (renderedCache) {
       toast('err', 'โหลดข้อมูลสดไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
+      return true;
     } else if (cached) {
       const { sources, tasks } = JSON.parse(cached);
       state.sources = sources;
@@ -308,8 +327,10 @@ async function initialLoad() {
       buildSourceChips(state.sources);
       renderCurrentPage();
       toast('err', 'โหลดข้อมูลไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
+      return true;
     } else {
       toast('err', 'โหลดข้อมูลไม่ได้', err.message);
+      return false;
     }
   } finally {
     setLoading(false);
@@ -342,6 +363,7 @@ function startRealtimeListener() {
 
     if (hasChange) {
       // re-render เฉพาะส่วนที่ต้องการ ไม่ reload ทั้งหน้า
+      persistAppCache(state.sources, state.tasks);
       renderCurrentPage();
       updateSyncBadge();
       toast('ok', 'ข้อมูลอัปเดตแล้ว', 'มีการแก้ไขจาก Google Sheet');
@@ -358,9 +380,7 @@ export async function syncAll() {
     state.tasks = normalizeTasks(tasks);
     state.lastSync = new Date();
 
-    localStorage.setItem('pp_cache', JSON.stringify({
-      sources, tasks, at: Date.now()
-    }));
+    persistAppCache(state.sources, state.tasks);
 
     buildSourceChips(state.sources);
     renderCurrentPage();
@@ -443,6 +463,7 @@ export async function updateStatus(sourceId, rowNumber, newStatus, colType = 'st
     } else {
       await api.updateStatus(sourceId, rowNumber, newStatus);
     }
+    persistAppCache();
     toast('ok', 'บันทึกแล้ว', `→ ${newStatus}`);
   } catch (err) {
     rollbackTaskUpdate(sourceId, rowNumber, oldStatus, colType);
@@ -459,6 +480,7 @@ export async function connectSheet(name, url, sheet, color) {
   // โหลด tasks ใหม่ทั้งหมด เพราะมี source ใหม่
   const tasks = await api.getAllTasks();
   state.tasks = normalizeTasks(tasks);
+  persistAppCache(state.sources, state.tasks);
   renderCurrentPage();
   return result;
 }
@@ -468,6 +490,7 @@ export async function disconnectSheet(id) {
   state.sources = state.sources.filter(s => s.id !== id);
   state.tasks = state.tasks.filter(t => t.sourceId !== id);
   buildSourceChips(state.sources);
+  persistAppCache(state.sources, state.tasks);
   renderCurrentPage();
 }
 
@@ -476,6 +499,7 @@ export async function editSource(id, name, url, sheet, color) {
   const src = state.sources.find(s => s.id === id);
   if (src) Object.assign(src, { name, url, sheet, color });
   buildSourceChips(state.sources);
+  persistAppCache(state.sources, state.tasks);
   renderCurrentPage();
   return result;
 }
@@ -484,6 +508,7 @@ export async function pingSource(id) {
   const result = await api.pingSource(id);
   const src = state.sources.find(s => s.id === id);
   if (src) { src.ok = result.ok; src.rows = result.rows; }
+  persistAppCache(state.sources, state.tasks);
   renderSettings(state.sources);
   return result;
 }
@@ -534,7 +559,6 @@ function bindGlobalEvents() {
         btn.disabled = true;
       }
       localStorage.removeItem('pp_dev_bypass');
-      localStorage.removeItem('pp_cache');
       clearToken();
       sessionStorage.setItem('pp_login_intent', '1');
       await signInWithGoogle();
@@ -571,6 +595,7 @@ function bindGlobalEvents() {
       }
       state.sources = [];
       state.tasks = [];
+      localStorage.removeItem(CACHE_STORAGE_KEY);
       buildSourceChips(state.sources);
       renderCurrentPage();
       toast('ok', 'ยกเลิกทั้งหมดแล้ว', 'ข้อมูลใน Google Sheets ยังคงอยู่');
@@ -596,7 +621,6 @@ function restoreTheme() {
 
 function clearSessionData() {
   clearToken();
-  localStorage.removeItem('pp_cache');
   sessionStorage.removeItem('pp_login_intent');
   state.authed = false;
   state.user = null;
@@ -622,18 +646,31 @@ function restoreSavedPage() {
 }
 
 function restoreCachedAppState() {
-  const cached = localStorage.getItem('pp_cache');
-  if (!cached) return;
+  const cached = localStorage.getItem(CACHE_STORAGE_KEY);
+  if (!cached) return false;
   try {
     const { sources, tasks, at } = JSON.parse(cached);
-    state.sources = sources || [];
-    state.tasks = normalizeTasks(tasks);
+    const cachedSources = sources || [];
+    const cachedTasks = normalizeTasks(tasks);
+    if (!cachedSources.length && !cachedTasks.length) return false;
+    state.sources = cachedSources;
+    state.tasks = cachedTasks;
     state.lastSync = at ? new Date(at) : new Date();
     buildSourceChips(state.sources);
     updateSyncBadge();
+    return true;
   } catch (_) {
-    localStorage.removeItem('pp_cache');
+    localStorage.removeItem(CACHE_STORAGE_KEY);
+    return false;
   }
+}
+
+function persistAppCache(sources = state.sources, tasks = state.tasks) {
+  localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+    sources,
+    tasks,
+    at: Date.now(),
+  }));
 }
 
 // Expose ให้ HTML inline handlers ใช้

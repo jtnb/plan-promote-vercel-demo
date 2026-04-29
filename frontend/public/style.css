@@ -128,6 +128,12 @@ body{background:var(--bg);color:var(--text);font-family:'Sarabun',system-ui,sans
 
 /* ── APP ── */
 #app{display:none;}
+body[data-auth="pending"] #login-screen,
+body[data-auth="pending"] #app,
+body[data-auth="app"] #login-screen,
+body[data-auth="login"] #app{
+  display:none !important;
+}
 
 /* ── TOPBAR ── */
 .topbar{
