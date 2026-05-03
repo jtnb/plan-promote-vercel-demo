@@ -811,6 +811,8 @@ function exposeTableNavHelpers() {
     event?.stopImmediatePropagation?.();
     selectTableMode(mode);
   };
+  window.addEventListener('scroll', closeTableNavMenu, { passive: true });
+  document.querySelector('#page-table .tscroll')?.addEventListener('scroll', closeTableNavMenu, { passive: true });
 }
 
 function syncTableModeUi() {

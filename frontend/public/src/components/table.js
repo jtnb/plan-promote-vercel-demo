@@ -230,10 +230,10 @@ export function renderTable(tasks, sources, onStatusChange) {
       groups[date].forEach(t => {
         const isTodayRow = t.date === today;
         const isUrgentSoon = t.date === today || t.date === tomorrow;
-        const isUrgent = isUrgentSoon && (t.status !== 'เสร็จแล้ว' || t.publishStatus !== 'ลงระบบแล้ว');
+        const isUrgent = isUrgentSoon && (t.status !== 'เสร็จแล้ว' || t.publishStatus !== 'เรียบร้อย');
         const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
 
-        html += `<tr class="row${isTodayRow ? ' today-row' : ''}">
+        html += `<tr class="row${isTodayRow ? ' today-row' : ''}" data-date="${escapeHtml(t.date)}">
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center td-date">${formatDateCell(t.date)}</td>
           <td class="tmut t-center tday${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
@@ -277,6 +277,38 @@ export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusCh
 
   cell.innerHTML = statusDropdown(sourceId, rowNumber, status, colType);
   bindStatusDropdowns(cell, onStatusChange);
+
+  // Update urgent badge in real-time when status changes
+  const row = cell.closest('tr');
+  if (row) {
+    const date = row.dataset.date;
+    const today = todayStr();
+    const tomorrow = addDays(today, 1);
+    const isUrgentSoon = date === today || date === tomorrow;
+
+    if (isUrgentSoon) {
+      const actualColType = colType || 'status';
+      const otherColType = actualColType === 'status' ? 'publishStatus' : 'status';
+      const otherBtn = row.querySelector(`.sbtn[data-col-type="${otherColType}"]`);
+      const otherStatus = otherBtn ? otherBtn.textContent.trim() : '';
+
+      const currentStatus = actualColType === 'status' ? status : otherStatus;
+      const currentPublishStatus = actualColType === 'publishStatus' ? status : otherStatus;
+
+      const isUrgent = currentStatus !== 'เสร็จแล้ว' || currentPublishStatus !== 'เรียบร้อย';
+
+      const detailMain = row.querySelector('.task-detail-main');
+      if (detailMain) {
+        const existingBadge = detailMain.querySelector('.urgent-badge');
+        if (isUrgent && !existingBadge) {
+          detailMain.insertAdjacentHTML('beforeend', ' <span class="urgent-badge">ด่วน!</span>');
+        } else if (!isUrgent && existingBadge) {
+          existingBadge.remove();
+        }
+      }
+    }
+  }
+
   return true;
 }
 
