@@ -10,7 +10,8 @@ export const state = {
   authed:   false,
 
   // Data
-  sources:  [],     // [{ id, name, url, sheet, color, rows, ok }]
+  sources:  [],     // promote sources: [{ id, name, url, sheet, color, rows, ok }]
+  annualSources: [], // annual plan sources: [{ id, name, url, sheet, color, rows, ok }]
   tasks:    [],     // [{ id, sourceId, rowNumber, date, status, ... }]
 
   // UI

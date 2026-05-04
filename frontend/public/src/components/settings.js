@@ -8,16 +8,57 @@ import {
   editSource, pingSource
 } from '../app.js';
 
+const SOURCE_LABELS = {
+  promote: {
+    note: 'Sync ข้อมูลไปตารางโปรโมตเพลง',
+    nameLabel: 'ชื่อเพลง / Project',
+    placeholder: 'เช่น ฮักแท้แต่เก่า',
+    badge: 'โปรโมตเพลง',
+  },
+  annual: {
+    note: 'Sync ข้อมูลไปตารางแผนประจำปี',
+    nameLabel: 'ชื่อแผน / Project',
+    placeholder: 'เช่น แผนประจำปี 2026',
+    badge: 'แผนประจำปี',
+  },
+};
+
+let _settingsSources = [];
+let _addSourceType = 'promote';
+
 // ── RENDER ────────────────────────────────────────────────
-export function renderSettings(sources) {
-  const wrap = document.getElementById('scards');
+export function renderSettings(sources = [], annualSources = []) {
+  _settingsSources = [
+    ...sources.map(source => ({ ...source, sourceType: source.sourceType || 'promote' })),
+    ...annualSources.map(source => ({ ...source, sourceType: source.sourceType || 'annual' })),
+  ];
+  renderSourceSummary(sources, annualSources);
+  renderSourceCards(document.getElementById('scards'), _settingsSources);
+}
+
+function renderSourceSummary(sources = [], annualSources = []) {
+  const el = document.getElementById('sourceSummary');
+  if (!el) return;
+  el.innerHTML = `
+    <span><strong>${sources.length}</strong> โปรโมตเพลง</span>
+    <span><strong>${annualSources.length}</strong> แผนประจำปี</span>
+  `;
+}
+
+function renderSourceCards(wrap, sources = []) {
   if (!wrap) return;
 
-  wrap.innerHTML = sources.map((s, i) => `
-    <div class="scard" style="--src-color:${s.color};animation:fadeUp .2s ease ${i * .05}s both">
+  wrap.innerHTML = sources.length ? sources.map((s, i) => {
+    const sourceType = s.sourceType === 'annual' ? 'annual' : 'promote';
+    const label = SOURCE_LABELS[sourceType];
+    return `
+    <div class="scard" data-source-type="${sourceType}" style="--src-color:${s.color};animation:fadeUp .2s ease ${i * .05}s both">
       <span class="scard-disc"></span>
       <div class="scbody">
-        <div class="scname">${s.name}</div>
+        <div class="scname-row">
+          <div class="scname">${s.name}</div>
+          <span class="stype-badge" data-source-type="${sourceType}">${label.badge}</span>
+        </div>
         <div class="scurl">${s.url}</div>
         <div class="scmeta">
           <span class="mbadge ${s.ok !== false ? 'mok' : 'merr'}" title="${escapeAttr(s.error || '')}">
@@ -32,17 +73,17 @@ export function renderSettings(sources) {
         <button class="ibtn" data-edit="${s.id}" title="แก้ไข" style="font-size:11px">✎</button>
         <button class="ibtn del" data-del="${s.id}" title="ยกเลิกการเชื่อมต่อ">✕</button>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('') : `<div class="sempty">ยังไม่มี Google Sheet source</div>`;
 
-  // Bind buttons
   wrap.querySelectorAll('[data-ping]').forEach(btn =>
     btn.addEventListener('click', () => doPing(btn.dataset.ping))
   );
   wrap.querySelectorAll('[data-edit]').forEach(btn =>
-    btn.addEventListener('click', () => openEditModal(btn.dataset.edit, sources))
+    btn.addEventListener('click', () => openEditModal(btn.dataset.edit))
   );
   wrap.querySelectorAll('[data-del]').forEach(btn =>
-    btn.addEventListener('click', () => openDisconnectModal(btn.dataset.del, sources))
+    btn.addEventListener('click', () => openDisconnectModal(btn.dataset.del))
   );
 }
 
@@ -74,24 +115,29 @@ let _validating = false;
 
 export function bindAddForm() {
   const form = document.getElementById('addform');
-  const btn = document.getElementById('addbtn');
+  const addBtn = document.getElementById('addbtn');
+  const sourceTypeSelect = document.getElementById('fsourceType');
   const savBtn = document.getElementById('savebtn');
   const valBtn = document.getElementById('valbtn');
   const colorInput = document.getElementById('fcolor');
   const colorPrev = document.getElementById('cprev');
+  setAddSourceType(_addSourceType);
 
-  if (btn && btn.dataset.boundAddToggle !== '1') {
-    btn.dataset.boundAddToggle = '1';
-    btn.addEventListener('click', event => {
+  if (addBtn && addBtn.dataset.boundAddToggle !== '1') {
+    addBtn.dataset.boundAddToggle = '1';
+    addBtn.addEventListener('click', event => {
       event.preventDefault();
       form?.classList.add('open');
-      btn.style.display = 'none';
     });
+  }
+
+  if (sourceTypeSelect && sourceTypeSelect.dataset.boundSourceType !== '1') {
+    sourceTypeSelect.dataset.boundSourceType = '1';
+    sourceTypeSelect.addEventListener('change', () => setAddSourceType(sourceTypeSelect.value));
   }
 
   document.getElementById('cancel-add')?.addEventListener('click', () => {
     form?.classList.remove('open');
-    btn.style.display = 'block';
     resetAddForm();
   });
 
@@ -158,16 +204,30 @@ async function doSave() {
   const url = document.getElementById('fu')?.value.trim();
   const sheet = document.getElementById('fsh')?.value.trim() || 'Sheet1';
   const color = document.getElementById('fcolor')?.value.trim() || '#888888';
+  const sourceType = document.getElementById('fsourceType')?.value || _addSourceType;
 
   try {
-    await connectSheet(name, url, sheet, color);
+    await connectSheet(name, url, sheet, color, sourceType);
     document.getElementById('addform')?.classList.remove('open');
-    document.getElementById('addbtn').style.display = 'block';
     resetAddForm();
-    toast('ok', `เชื่อมต่อ "${name}" แล้ว`, 'ติดตั้ง trigger อัตโนมัติเรียบร้อย');
+    const label = sourceType === 'annual' ? 'แผนประจำปี' : 'โปรโมตเพลง';
+    toast('ok', `เชื่อมต่อ "${name}" แล้ว`, `sync ไปตาราง${label}เรียบร้อย`);
   } catch (err) {
     toast('err', 'เชื่อมต่อไม่สำเร็จ', err.message);
   }
+}
+
+function setAddSourceType(sourceType) {
+  _addSourceType = sourceType === 'annual' ? 'annual' : 'promote';
+  const config = SOURCE_LABELS[_addSourceType];
+  const typeInput = document.getElementById('fsourceType');
+  const note = document.getElementById('sourceTypeNote');
+  const label = document.getElementById('fnameLabel');
+  const nameInput = document.getElementById('fn');
+  if (typeInput) typeInput.value = _addSourceType;
+  if (note) note.textContent = config.note;
+  if (label) label.textContent = config.nameLabel;
+  if (nameInput) nameInput.placeholder = config.placeholder;
 }
 
 function resetAddForm() {
@@ -183,17 +243,24 @@ function resetAddForm() {
   if (savebtn) savebtn.disabled = true;
   const cprev = document.getElementById('cprev');
   if (cprev) cprev.style.setProperty('--cp', '#e05555');
+  setAddSourceType(_addSourceType);
 }
 
 // ── EDIT MODAL ────────────────────────────────────────────
 let _editId = null;
 
-function openEditModal(id, sources) {
-  const s = sources.find(x => x.id === id);
+function openEditModal(id) {
+  const s = _settingsSources.find(x => String(x.id) === String(id));
   if (!s) return;
   _editId = id;
 
-  const fields = { 'em-name': s.name, 'em-sheet': s.sheet, 'em-url': s.url, 'em-color': s.color?.toUpperCase() };
+  const fields = {
+    'em-name': s.name,
+    'em-sheet': s.sheet,
+    'em-url': s.url,
+    'em-color': s.color?.toUpperCase(),
+    'em-source-type': s.sourceType || 'promote',
+  };
   Object.entries(fields).forEach(([fId, val]) => {
     const el = document.getElementById(fId);
     if (el) el.value = val;
@@ -223,8 +290,9 @@ export function bindEditModal() {
     const sheet = document.getElementById('em-sheet')?.value.trim();
     const url = document.getElementById('em-url')?.value.trim();
     const color = document.getElementById('em-color')?.value.trim();
+    const sourceType = document.getElementById('em-source-type')?.value || 'promote';
     try {
-      await editSource(_editId, name, url, sheet, color);
+      await editSource(_editId, name, url, sheet, color, sourceType);
       closeModal('editModal');
       toast('ok', `แก้ไข "${name}" แล้ว`, '');
     } catch (err) {
@@ -236,9 +304,9 @@ export function bindEditModal() {
 // ── DISCONNECT MODAL ──────────────────────────────────────
 let _disconnectId = null;
 
-function openDisconnectModal(id, sources) {
+function openDisconnectModal(id) {
   _disconnectId = id;
-  const src = sources.find(x => x.id === id);
+  const src = _settingsSources.find(x => String(x.id) === String(id));
   const nameEl = document.getElementById('delName');
   if (nameEl) nameEl.textContent = src?.name || '';
   openModal('delModal');

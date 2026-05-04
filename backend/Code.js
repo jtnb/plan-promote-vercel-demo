@@ -70,6 +70,8 @@ const VALID_PUBLISH_STATUS = [
   "ลงระบบแล้ว",
   "เรียบร้อย",
 ];
+const SOURCE_TYPE_PROMOTE = "promote";
+const SOURCE_TYPE_ANNUAL = "annual";
 const APP_VERSION = "2026-05-02-annual-plan-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
@@ -104,6 +106,8 @@ function doGet(e) {
     switch (action) {
       case "getSources":
         return respond(getSources());
+      case "getAnnualSources":
+        return respond(getAnnualSources());
       case "getAllTasks":
         return respond(getAllTasks());
       case "getActivities":
@@ -239,11 +243,12 @@ function verifyGoogleIdToken(idToken) {
 }
 
 // ── CONNECT SHEET ─────────────────────────────────────────
-// body: { name, url, sheet | sheetName, color, token }
-function connectSheet({ name, url, sheet, sheetName, color }) {
+// body: { name, url, sheet | sheetName, color, sourceType, token }
+function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableType }) {
   try {
     if (!name || !url) throw new Error("name and url required");
 
+    const normalizedSourceType = normalizeSourceType(sourceType || tableType);
     const requestedSheetName = sheetName || sheet || "Sheet1";
     const sourceColor = color || "#888888";
     const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
@@ -269,17 +274,21 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
       sourceColor,
       triggerId,
       new Date().toISOString(),
+      normalizedSourceType,
     ]);
 
-    // sync ข้อมูลเข้า Firestore ครั้งแรก
-    const tasks = readSheetTasks({
-      id: srcId,
-      name,
-      url: sourceUrl,
-      sheet: targetSheet.getName(),
-      color: sourceColor,
-    });
-    batchWriteFirestore(tasks);
+    if (normalizedSourceType === SOURCE_TYPE_PROMOTE) {
+      // sync ข้อมูลเข้า Firestore ครั้งแรก
+      const tasks = readSheetTasks({
+        id: srcId,
+        name,
+        url: sourceUrl,
+        sheet: targetSheet.getName(),
+        color: sourceColor,
+        sourceType: normalizedSourceType,
+      });
+      batchWriteFirestore(tasks);
+    }
 
     return {
       id: srcId,
@@ -287,6 +296,7 @@ function connectSheet({ name, url, sheet, sheetName, color }) {
       url: sourceUrl,
       sheet: targetSheet.getName(),
       color: sourceColor,
+      sourceType: normalizedSourceType,
       rows: rowCount,
       ok: true,
       converted: sourceFile.converted,
@@ -469,7 +479,7 @@ function onSheetEdit(e) {
     if (row <= 1) return;
 
     // หา source จาก sheetId
-    const src = getSources().find((s) => extractSheetId(s.url) === sheetId);
+    const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => extractSheetId(s.url) === sheetId);
     if (!src) return;
 
     // อ่านข้อมูล row ที่เปลี่ยนจาก event source โดยตรง เพื่อลดเวลาเปิดไฟล์ซ้ำ
@@ -549,7 +559,13 @@ function onSheetEdit(e) {
 }
 
 // ── GET SOURCES ───────────────────────────────────────────
-function getSources() {
+function normalizeSourceType(value) {
+  return String(value || SOURCE_TYPE_PROMOTE).trim() === SOURCE_TYPE_ANNUAL
+    ? SOURCE_TYPE_ANNUAL
+    : SOURCE_TYPE_PROMOTE;
+}
+
+function getAllSources() {
   const sheet = getConfigSheet();
   const rows = sheet.getDataRange().getValues().slice(1);
   return rows
@@ -561,18 +577,30 @@ function getSources() {
       sheet: r[3],
       color: r[4],
       triggerId: r[5],
+      sourceType: normalizeSourceType(r[7]),
     }));
+}
+
+function getSources(sourceType) {
+  const targetType = normalizeSourceType(sourceType);
+  return getAllSources().filter((src) => src.sourceType === targetType);
+}
+
+function getAnnualSources() {
+  return getSources(SOURCE_TYPE_ANNUAL);
 }
 
 // ── GET ALL TASKS ─────────────────────────────────────────
 function getAllTasks() {
-  const sources = getSources();
+  const sources = getSources(SOURCE_TYPE_PROMOTE);
   return getAllTasksForSources(sources);
 }
 
 function getBootstrap() {
-  const sources = getSources();
+  const sources = getSources(SOURCE_TYPE_PROMOTE);
+  const annualSources = getAnnualSources();
   const enrichedSources = [];
+  const enrichedAnnualSources = [];
   const allTasks = [];
 
   sources.forEach((src) => {
@@ -596,8 +624,29 @@ function getBootstrap() {
     }
   });
 
+  annualSources.forEach((src) => {
+    try {
+      const result = readAnnualPlanSource(src);
+      enrichedAnnualSources.push({
+        ...src,
+        ok: true,
+        rows: result.rows.length,
+        headers: result.headers,
+      });
+    } catch (ex) {
+      console.error("Error reading annual " + src.name + ":", ex.message);
+      enrichedAnnualSources.push({
+        ...src,
+        ok: false,
+        rows: 0,
+        error: ex.message,
+      });
+    }
+  });
+
   return {
     sources: enrichedSources,
+    annualSources: enrichedAnnualSources,
     tasks: sortTasks(allTasks),
   };
 }
@@ -752,7 +801,7 @@ function normalizePublishStatus(status) {
 function updateStatus({ sourceId, rowNumber, status, token }) {
   if (!VALID_TASK_STATUS.includes(status)) throw new Error("Invalid status");
 
-  const src = getSources().find((s) => s.id === String(sourceId));
+  const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => s.id === String(sourceId));
   if (!src) throw new Error("Source not found");
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
@@ -798,7 +847,7 @@ function updateStatus({ sourceId, rowNumber, status, token }) {
 function updatePublishStatus({ sourceId, rowNumber, status, token }) {
   if (!VALID_PUBLISH_STATUS.includes(status)) throw new Error("Invalid status");
 
-  const src = getSources().find((s) => s.id === String(sourceId));
+  const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => s.id === String(sourceId));
   if (!src) throw new Error("Source not found");
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
@@ -837,13 +886,62 @@ function getActivities(params) {
 }
 
 function getAnnualPlan() {
-  const sheetId = extractSheetId(CONFIG.ANNUAL_PLAN_SHEET_URL);
+  const annualSources = getAnnualSources();
+  if (annualSources.length) return getAnnualPlanForSources(annualSources);
+
+  return getAnnualPlanForSources([{
+    id: "annual-default",
+    name: "ตารางแผนประจำปี",
+    url: CONFIG.ANNUAL_PLAN_SHEET_URL,
+    sheet: "",
+    color: "#888888",
+    sourceType: SOURCE_TYPE_ANNUAL,
+  }]);
+}
+
+function getAnnualPlanForSources(sources) {
+  const plans = sources.map(readAnnualPlanSource);
+  const headers = plans.reduce(
+    (selected, plan) => (plan.headers.length > selected.length ? plan.headers : selected),
+    [],
+  );
+  const rows = [];
+
+  plans.forEach((plan) => {
+    const width = Math.max(headers.length, plan.headers.length);
+    plan.rows.forEach((row) => {
+      rows.push({
+        ...row,
+        cells: Array.from({ length: width }, (_, index) => row.cells?.[index] || ""),
+        sourceId: plan.sourceId,
+        sourceName: plan.sourceName,
+        sourceColor: plan.sourceColor,
+      });
+    });
+  });
+
+  return {
+    url: plans[0]?.url || "",
+    sheet: plans[0]?.sheet || "",
+    sourceName: plans[0]?.sourceName || "",
+    sourceCount: plans.length,
+    headers,
+    rows,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function readAnnualPlanSource(src) {
+  const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
-  const sheet = ss.getSheets()[0];
+  const sheet = src.sheet ? (ss.getSheetByName(src.sheet) || ss.getSheets()[0]) : ss.getSheets()[0];
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
   if (lastRow < 1 || lastColumn < 1) {
     return {
+      sourceId: src.id,
+      sourceName: src.name,
+      sourceColor: src.color,
       url: ss.getUrl(),
       sheet: sheet.getName(),
       headers: [],
@@ -865,6 +963,9 @@ function getAnnualPlan() {
     .filter((row) => row.cells.some((cellValue) => String(cellValue || "").trim()));
 
   return {
+    sourceId: src.id,
+    sourceName: src.name,
+    sourceColor: src.color,
     url: ss.getUrl(),
     sheet: sheet.getName(),
     headers,
@@ -874,17 +975,46 @@ function getAnnualPlan() {
 }
 
 // ── EDIT SOURCE ───────────────────────────────────────────
-function editSource({ id, name, url, sheet, color }) {
+function editSource({ id, name, url, sheet, color, sourceType }) {
   const cfg = getConfigSheet();
   const rows = cfg.getDataRange().getValues();
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(id)) {
       const r = i + 1;
+      const previousSource = {
+        id: String(rows[i][0]),
+        name: rows[i][1],
+        url: rows[i][2],
+        sheet: rows[i][3],
+        color: rows[i][4],
+        sourceType: normalizeSourceType(rows[i][7]),
+      };
+      const nextSourceType = sourceType ? normalizeSourceType(sourceType) : previousSource.sourceType;
       if (name) cfg.getRange(r, 2).setValue(name);
       if (url) cfg.getRange(r, 3).setValue(url);
       if (sheet) cfg.getRange(r, 4).setValue(sheet);
       if (color) cfg.getRange(r, 5).setValue(color);
-      return { id, name, url, sheet, color };
+      cfg.getRange(r, 8).setValue(nextSourceType);
+
+      const nextSource = {
+        ...previousSource,
+        name: name || previousSource.name,
+        url: url || previousSource.url,
+        sheet: sheet || previousSource.sheet,
+        color: color || previousSource.color,
+        sourceType: nextSourceType,
+      };
+
+      if (previousSource.sourceType !== nextSourceType) {
+        if (nextSourceType === SOURCE_TYPE_ANNUAL) {
+          deleteFirestoreByPrefix(`tasks/${id}_`);
+          deleteFirestoreActivitiesBySource(id);
+        } else {
+          batchWriteFirestore(readSheetTasks(nextSource));
+        }
+      }
+
+      return nextSource;
     }
   }
   throw new Error("Source not found: " + id);
@@ -892,7 +1022,7 @@ function editSource({ id, name, url, sheet, color }) {
 
 // ── DISCONNECT SHEET ──────────────────────────────────────
 function disconnectSheet({ id }) {
-  const sources = getSources();
+  const sources = getAllSources();
   const src = sources.find((s) => s.id === String(id));
   if (!src) throw new Error("Source not found");
 
@@ -909,16 +1039,18 @@ function disconnectSheet({ id }) {
     }
   }
 
-  // ลบ tasks ของ source นี้จาก Firestore
-  deleteFirestoreByPrefix(`tasks/${id}_`);
-  deleteFirestoreActivitiesBySource(id);
+  if (src.sourceType === SOURCE_TYPE_PROMOTE) {
+    // ลบ tasks ของ source นี้จาก Firestore
+    deleteFirestoreByPrefix(`tasks/${id}_`);
+    deleteFirestoreActivitiesBySource(id);
+  }
 
   return { deleted: id };
 }
 
 // ── PING SOURCE ───────────────────────────────────────────
 function pingSource({ id }) {
-  const src = getSources().find((s) => s.id === String(id));
+  const src = getAllSources().find((s) => s.id === String(id));
   if (!src) throw new Error("Source not found");
   try {
     const ss = SpreadsheetApp.openById(extractSheetId(src.url));
@@ -1172,8 +1304,11 @@ function getConfigSheet() {
       "color",
       "triggerId",
       "createdAt",
+      "sourceType",
     ]);
   }
+  const headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 8)).getValues()[0];
+  if (!headers[7]) sheet.getRange(1, 8).setValue("sourceType");
   return sheet;
 }
 

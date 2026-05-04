@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=table-urgent-badge-match-dashboard-1">
+<link rel="stylesheet" href="./style.css?v=settings-source-dropdown-1">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -542,19 +542,35 @@
   <div class="page" id="page-settings">
     <div class="sscroll"><div class="sinner">
       <div class="stitle">ตั้งค่า</div>
-      <div class="ssub">จัดการ Google Sheet ที่ใช้เป็นแหล่งข้อมูลงานโปรโมต</div>
+      <div class="ssub">จัดการ Google Sheet สำหรับตารางโปรโมตเพลงและตารางแผนประจำปี</div>
 
-      <div class="ssec">
-        <div class="seclbl">GOOGLE SHEET SOURCES</div>
+      <div class="ssec source-library">
+        <div class="source-library-head">
+          <div>
+            <div class="seclbl">GOOGLE SHEET SOURCES</div>
+            <div class="source-library-copy">เพิ่ม source ครั้งเดียว แล้วเลือกปลายทาง sync จาก dropdown</div>
+          </div>
+          <div class="source-summary" id="sourceSummary"></div>
+        </div>
         <div class="scards" id="scards"></div>
-        <button class="addbtn" id="addbtn">+ เพิ่ม Sheet ใหม่</button>
+        <button class="addbtn" id="addbtn" type="button">+ เพิ่ม Google Sheet Source</button>
 
         <div class="addform" id="addform">
           <div class="fgrid">
             <div class="field">
-              <label>ชื่อเพลง / Project</label>
+              <label>Source Type</label>
+              <select id="fsourceType" class="source-type-select">
+                <option value="promote">ตารางโปรโมตเพลง</option>
+                <option value="annual">ตารางแผนประจำปี</option>
+              </select>
+              <span class="fhint" id="sourceTypeNote">Sync ข้อมูลไปตารางโปรโมตเพลง</span>
+            </div>
+            <div class="field">
+              <label id="fnameLabel">ชื่อเพลง / Project</label>
               <input type="text" id="fn" placeholder="เช่น ฮักแท้แต่เก่า">
             </div>
+          </div>
+          <div class="fgrid">
             <div class="field">
               <label>Sheet Tab Name</label>
               <input type="text" id="fsh" value="Sheet1">
@@ -625,7 +641,16 @@
     </div>
     <input type="hidden" id="em-id">
     <div class="em-grid">
+      <div class="field">
+        <label>Source Type</label>
+        <select id="em-source-type" class="source-type-select">
+          <option value="promote">ตารางโปรโมตเพลง</option>
+          <option value="annual">ตารางแผนประจำปี</option>
+        </select>
+      </div>
       <div class="field"><label>ชื่อเพลง / Project</label><input type="text" id="em-name"></div>
+    </div>
+    <div class="em-grid">
       <div class="field"><label>Sheet Tab Name</label><input type="text" id="em-sheet"></div>
     </div>
     <div class="em-grid full">
@@ -729,7 +754,7 @@
     }
   });
 </script>
-<script type="module" src="./src/app.js?v=prod-status-sync-46"></script>
+<script type="module" src="./src/app.js?v=settings-source-dropdown-1"></script>
 
 </body>
 </html>

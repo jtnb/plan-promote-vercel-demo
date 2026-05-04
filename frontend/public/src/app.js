@@ -10,14 +10,14 @@ import {
 import {
   api, exchangeToken, clearToken,
   hasToken
-} from './lib/api.js?v=annual-plan-1';
+} from './lib/api.js?v=settings-source-dropdown-1';
 import { resolveUserProfile } from './lib/config.js?v=user-profile-static-color-1';
 import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=prod-status-sync-28';
+} from './lib/store.js?v=settings-source-dropdown-1';
 import { renderDash } from './components/dashboard.js?v=prod-status-sync-31';
 import {
   renderTable, buildSourceChips,
@@ -25,14 +25,14 @@ import {
   updateTableStats
 } from './components/table.js?v=prod-status-sync-42';
 import { renderReport, initReportFilter } from './components/report.js?v=prod-status-sync-28';
-import { renderSettings } from './components/settings.js';
+import { renderSettings } from './components/settings.js?v=settings-source-dropdown-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
 
 const PAGE_STORAGE_KEY = 'pp_page';
 const TABLE_MODE_STORAGE_KEY = 'pp_table_mode';
 const CACHE_STORAGE_KEY = 'pp_cache';
 const USER_STORAGE_KEY = 'pp_user';
-const CACHE_SCHEMA_VERSION = 'pp-cache-v2';
+const CACHE_SCHEMA_VERSION = 'pp-cache-v3';
 const DASH_ACTIVITY_LIMIT = 20;
 const SHEET_POLL_IDLE_MS = 15000;
 const SHEET_POLL_ACTIVE_MS = 2000;
@@ -155,8 +155,9 @@ function startDevBypass() {
   const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (cached) {
     try {
-      const { sources, tasks, at } = JSON.parse(cached);
+      const { sources, annualSources, tasks, at } = JSON.parse(cached);
       state.sources = sources || [];
+      state.annualSources = annualSources || [];
       state.tasks = normalizeTasks(tasks);
       state.lastSync = at ? new Date(at) : new Date();
     } catch (_) {
@@ -349,8 +350,9 @@ async function initialLoad({ skipCacheRender = false } = {}) {
   const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (!skipCacheRender && cached) {
     try {
-      const { sources, tasks, at } = JSON.parse(cached);
+      const { sources, annualSources, tasks, at } = JSON.parse(cached);
       state.sources = sources || [];
+      state.annualSources = annualSources || [];
       state.tasks = normalizeTasks(tasks);
       state.lastSync = at ? new Date(at) : null;
       buildSourceChips(state.sources);
@@ -363,7 +365,7 @@ async function initialLoad({ skipCacheRender = false } = {}) {
   }
 
   try {
-    const [{ sources, tasks }, activityItems] = await Promise.all([
+    const [{ sources, annualSources, tasks }, activityItems] = await Promise.all([
       loadFreshData(),
       fetchDashboardActivities().catch(err => {
         console.warn('Activity preload failed:', err);
@@ -373,13 +375,14 @@ async function initialLoad({ skipCacheRender = false } = {}) {
     const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
     const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
     state.sources = sources;
+    state.annualSources = annualSources || [];
     pushActivitiesFromTaskLists(previousTasks, nextTasks);
     state.tasks = nextTasks;
     state.lastSync = new Date();
     applyActivitiesFromBackend(activityItems, { render: false });
 
     // cache ใน localStorage เพื่อ stale-while-revalidate
-    persistAppCache(state.sources, state.tasks);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
 
     updateSyncBadge();
     buildSourceChips(state.sources);
@@ -392,8 +395,9 @@ async function initialLoad({ skipCacheRender = false } = {}) {
       toast('err', 'โหลดข้อมูลสดไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
       return true;
     } else if (cached) {
-      const { sources, tasks } = JSON.parse(cached);
+      const { sources, annualSources, tasks } = JSON.parse(cached);
       state.sources = sources;
+      state.annualSources = annualSources || [];
       state.tasks = normalizeTasks(tasks);
       buildSourceChips(state.sources);
       renderCurrentPage();
@@ -446,7 +450,7 @@ function startRealtimeListener() {
 
     if (hasChange) {
       // re-render เฉพาะส่วนที่ต้องการ ไม่ reload ทั้งหน้า
-      persistAppCache(state.sources, state.tasks);
+      persistAppCache(state.sources, state.tasks, state.annualSources);
       if (patchedTableOnly) {
         updateTableStats(getFilteredTasks());
       } else {
@@ -510,8 +514,8 @@ async function runSheetPolling() {
 
   _sheetPollInFlight = true;
   try {
-    const { sources, tasks } = await loadFreshData();
-    const applied = applyFreshSheetData(sources, tasks, { reason: 'poll' });
+    const { sources, annualSources, tasks } = await loadFreshData();
+    const applied = applyFreshSheetData(sources, tasks, { annualSources, reason: 'poll' });
     if (applied) boostSheetPolling(10000);
   } catch (err) {
     console.warn('Sheet polling failed:', err);
@@ -549,7 +553,7 @@ function applySheetStatusVersion(version) {
     !shouldRerenderTableForStatusChange(field) &&
     patchStatusCell(version.sourceId, rowNumber, version.status, field, updateStatus);
 
-  persistAppCache(state.sources, state.tasks);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
   if (patched) {
     updateTableStats(getFilteredTasks());
   } else {
@@ -562,8 +566,8 @@ function refreshAfterSheetVersion() {
   if (_sheetVersionRefreshPromise || isDevBypass() || !state.authed || !hasToken()) return;
 
   _sheetVersionRefreshPromise = loadFreshData()
-    .then(({ sources, tasks }) => {
-      applyFreshSheetData(sources, tasks, { forceRender: true, reason: 'version' });
+    .then(({ sources, annualSources, tasks }) => {
+      applyFreshSheetData(sources, tasks, { annualSources, forceRender: true, reason: 'version' });
     })
     .catch(err => {
       console.warn('Sheet version refresh failed:', err);
@@ -573,23 +577,26 @@ function refreshAfterSheetVersion() {
     });
 }
 
-function applyFreshSheetData(sources, rawTasks, { forceRender = false, reason = 'fresh' } = {}) {
+function applyFreshSheetData(sources, rawTasks, { annualSources = state.annualSources, forceRender = false, reason = 'fresh' } = {}) {
   const previousTasks = state.tasks.slice();
   const protectedPreviousTasks = applyPendingStatusOverrides(previousTasks);
   const nextTasks = applyPendingStatusOverrides(normalizeTasks(rawTasks));
   const diff = diffTaskLists(protectedPreviousTasks, nextTasks);
   const sourcesChanged = haveSourcesChanged(state.sources, sources);
+  const annualSourcesChanged = haveSourcesChanged(state.annualSources, annualSources);
 
-  if (!forceRender && !sourcesChanged && !diff.hasChanges) return false;
+  if (!forceRender && !sourcesChanged && !annualSourcesChanged && !diff.hasChanges) return false;
 
   state.sources = sources;
+  state.annualSources = annualSources || [];
   pushActivitiesFromTaskLists(protectedPreviousTasks, nextTasks);
   state.tasks = nextTasks;
   state.lastSync = new Date();
-  persistAppCache(state.sources, state.tasks);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
   if (sourcesChanged) buildSourceChips(state.sources);
 
-  if (forceRender || sourcesChanged || diff.needsFullRender || state.page !== 'table') {
+  if (annualSourcesChanged) _annualPlanData = null;
+  if (forceRender || sourcesChanged || annualSourcesChanged || diff.needsFullRender || state.page !== 'table') {
     renderCurrentPage();
   } else {
     patchSheetStatusDiffs(diff.statusChanges);
@@ -692,7 +699,7 @@ export async function syncAll() {
       return;
     }
 
-    const [{ sources, tasks }, activityItems] = await Promise.all([
+    const [{ sources, annualSources, tasks }, activityItems] = await Promise.all([
       loadFreshData(),
       fetchDashboardActivities().catch(err => {
         console.warn('Activity preload failed:', err);
@@ -702,12 +709,13 @@ export async function syncAll() {
     const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
     const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
     state.sources = sources;
+    state.annualSources = annualSources || [];
     pushActivitiesFromTaskLists(previousTasks, nextTasks);
     state.tasks = nextTasks;
     state.lastSync = new Date();
     applyActivitiesFromBackend(activityItems, { render: false });
 
-    persistAppCache(state.sources, state.tasks);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
 
     buildSourceChips(state.sources);
     renderCurrentPage();
@@ -727,11 +735,15 @@ async function loadFreshData() {
     if (!String(err.message || '').includes('Unknown action: bootstrap')) {
       throw err;
     }
-    const [sources, tasks] = await Promise.all([
+    const [sources, annualSources, tasks] = await Promise.all([
       api.getSources(),
+      api.getAnnualSources().catch(sourceErr => {
+        if (String(sourceErr.message || '').includes('Unknown action: getAnnualSources')) return [];
+        throw sourceErr;
+      }),
       api.getAllTasks(),
     ]);
-    return { sources, tasks };
+    return { sources, annualSources, tasks };
   }
 }
 
@@ -881,15 +893,16 @@ function refreshAfterTopbarNavigation() {
       return [];
     }),
   ])
-    .then(([{ sources, tasks }, activityItems]) => {
+    .then(([{ sources, annualSources, tasks }, activityItems]) => {
       const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
       const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
       state.sources = sources;
+      state.annualSources = annualSources || [];
       pushActivitiesFromTaskLists(previousTasks, nextTasks);
       state.tasks = nextTasks;
       state.lastSync = new Date();
       applyActivitiesFromBackend(activityItems, { render: false });
-      persistAppCache(state.sources, state.tasks);
+      persistAppCache(state.sources, state.tasks, state.annualSources);
       buildSourceChips(state.sources);
       renderCurrentPage();
       updateSyncBadge();
@@ -940,7 +953,7 @@ function renderCurrentPage() {
       initReportFilter(state);
       renderReport(getReportTasksFromDom(), state.sources);
       break;
-    case 'settings': renderSettings(state.sources); break;
+    case 'settings': renderSettings(state.sources, state.annualSources); break;
   }
 }
 
@@ -973,7 +986,10 @@ function renderAnnualPlan(status = '') {
   }
 
   const updatedAt = data.updatedAt ? formatAnnualUpdatedAt(data.updatedAt) : '';
-  meta.textContent = `${rows.length} รายการ · ${data.sheet || 'Sheet'}${updatedAt ? ` · อัปเดต ${updatedAt}` : ''}`;
+  const sourceLabel = data.sourceCount > 1
+    ? `${data.sourceCount} sources`
+    : (data.sourceName || data.sheet || 'Sheet');
+  meta.textContent = `${rows.length} รายการ · ${sourceLabel}${data.sheet ? ` · ${data.sheet}` : ''}${updatedAt ? ` · อัปเดต ${updatedAt}` : ''}`;
   head.innerHTML = `<tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr>`;
   body.innerHTML = rows.map(row => `
     <tr>
@@ -1442,16 +1458,19 @@ function shouldRerenderTableForStatusChange(colType) {
 }
 
 // ── SETTINGS ACTIONS ──────────────────────────────────────
-export async function connectSheet(name, url, sheet, color) {
-  const result = await api.connectSheet(name, url, sheet, color);
-  const { sources, tasks } = await loadFreshData().catch(async () => ({
-    sources: [...state.sources, result],
+export async function connectSheet(name, url, sheet, color, sourceType = 'promote') {
+  const result = await api.connectSheet(name, url, sheet, color, sourceType);
+  const { sources, annualSources, tasks } = await loadFreshData().catch(async () => ({
+    sources: sourceType === 'annual' ? state.sources : [...state.sources, result],
+    annualSources: sourceType === 'annual' ? [...state.annualSources, result] : state.annualSources,
     tasks: await api.getAllTasks(),
   }));
   state.sources = sources;
+  state.annualSources = annualSources || [];
   state.tasks = normalizeTasks(tasks);
+  if (sourceType === 'annual') _annualPlanData = null;
   buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
   renderCurrentPage();
   return result;
 }
@@ -1459,29 +1478,47 @@ export async function connectSheet(name, url, sheet, color) {
 export async function disconnectSheet(id) {
   await api.disconnectSheet(id);
   state.sources = state.sources.filter(s => String(s.id) !== String(id));
+  state.annualSources = state.annualSources.filter(s => String(s.id) !== String(id));
   state.tasks = state.tasks.filter(t => String(t.sourceId) !== String(id));
+  _annualPlanData = null;
   pruneActivitiesForConnectedSources();
   buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
   renderCurrentPage();
 }
 
-export async function editSource(id, name, url, sheet, color) {
-  const result = await api.editSource(id, name, url, sheet, color);
-  const src = state.sources.find(s => s.id === id);
-  if (src) Object.assign(src, { name, url, sheet, color });
+export async function editSource(id, name, url, sheet, color, sourceType) {
+  const previousType = state.annualSources.some(s => String(s.id) === String(id)) ? 'annual' : 'promote';
+  const nextType = sourceType === 'annual' ? 'annual' : 'promote';
+  const result = await api.editSource(id, name, url, sheet, color, nextType);
+  const src = [...state.sources, ...state.annualSources].find(s => s.id === id);
+  if (src) Object.assign(src, { name, url, sheet, color, sourceType: nextType });
+  if (previousType !== nextType) {
+    const fresh = await loadFreshData();
+    state.sources = fresh.sources || [];
+    state.annualSources = fresh.annualSources || [];
+    state.tasks = normalizeTasks(fresh.tasks || []);
+  }
+  if (previousType === nextType && src) {
+    if (nextType === 'annual') {
+      state.annualSources = state.annualSources.map(s => String(s.id) === String(id) ? src : s);
+    } else {
+      state.sources = state.sources.map(s => String(s.id) === String(id) ? src : s);
+    }
+  }
+  if (previousType === 'annual' || nextType === 'annual') _annualPlanData = null;
   buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
   renderCurrentPage();
   return result;
 }
 
 export async function pingSource(id) {
   const result = await api.pingSource(id);
-  const src = state.sources.find(s => s.id === id);
+  const src = [...state.sources, ...state.annualSources].find(s => s.id === id);
   if (src) { src.ok = result.ok; src.rows = result.rows; }
-  persistAppCache(state.sources, state.tasks);
-  renderSettings(state.sources);
+  persistAppCache(state.sources, state.tasks, state.annualSources);
+  renderSettings(state.sources, state.annualSources);
   return result;
 }
 
@@ -1573,16 +1610,19 @@ function bindGlobalEvents() {
   });
 
   document.getElementById('reset-all-btn')?.addEventListener('click', async () => {
-    if (!state.sources.length) return;
+    const allSources = [...state.sources, ...state.annualSources];
+    if (!allSources.length) return;
     const ok = window.confirm('ยกเลิกการเชื่อมต่อทุก Google Sheet source? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
     if (!ok) return;
     setLoading(true);
     try {
-      for (const source of [...state.sources]) {
+      for (const source of allSources) {
         await api.disconnectSheet(source.id);
       }
       state.sources = [];
+      state.annualSources = [];
       state.tasks = [];
+      _annualPlanData = null;
       state.latestActivities = [];
       state.pendingActivities = [];
       localStorage.removeItem(CACHE_STORAGE_KEY);
@@ -1654,11 +1694,13 @@ function restoreCachedAppState() {
   const cached = localStorage.getItem(CACHE_STORAGE_KEY);
   if (!cached) return false;
   try {
-    const { sources, tasks, latestActivities, pendingActivities, at } = JSON.parse(cached);
+    const { sources, annualSources, tasks, latestActivities, pendingActivities, at } = JSON.parse(cached);
     const cachedSources = sources || [];
+    const cachedAnnualSources = annualSources || [];
     const cachedTasks = normalizeTasks(tasks);
-    if (!cachedSources.length && !cachedTasks.length) return false;
+    if (!cachedSources.length && !cachedAnnualSources.length && !cachedTasks.length) return false;
     state.sources = cachedSources;
+    state.annualSources = cachedAnnualSources;
     state.tasks = cachedTasks;
     state.latestActivities = Array.isArray(latestActivities) ? latestActivities.slice(0, 20) : [];
     state.pendingActivities = Array.isArray(pendingActivities) ? pendingActivities.slice(0, 20) : [];
@@ -1666,7 +1708,7 @@ function restoreCachedAppState() {
     state.lastSync = at ? new Date(at) : new Date();
     buildSourceChips(state.sources);
     updateSyncBadge();
-    persistAppCache(state.sources, state.tasks);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
     return true;
   } catch (_) {
     localStorage.removeItem(CACHE_STORAGE_KEY);
@@ -1748,10 +1790,11 @@ function getTopbarUserLabel(user) {
   return '';
 }
 
-function persistAppCache(sources = state.sources, tasks = state.tasks) {
+function persistAppCache(sources = state.sources, tasks = state.tasks, annualSources = state.annualSources) {
   localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
     version: CACHE_SCHEMA_VERSION,
     sources,
+    annualSources,
     tasks,
     latestActivities: (state.latestActivities || []).slice(0, 20),
     pendingActivities: (state.pendingActivities || []).slice(0, 20),
@@ -1777,7 +1820,6 @@ window.pp = {
 // Added here to handle elements defined in index.html
 
 function bindPageEvents() {
-  bindAddSheetToggle();
   bindFilterToggle();
   bindHeaderFilters();
 
@@ -1852,7 +1894,7 @@ function bindPageEvents() {
   document.getElementById('cancel-edit')?.addEventListener('click', () => closeModal('editModal'));
 
   // Settings bind
-  import('./components/settings.js').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
+  import('./components/settings.js?v=settings-source-dropdown-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
 
   // Modal overlay click close
   ['delModal', 'editModal'].forEach(id => {
@@ -1872,19 +1914,6 @@ function bindFilterToggle() {
     toggle.classList.toggle('active', isOpen);
     toggle.setAttribute('aria-expanded', String(isOpen));
     if (isOpen) initFilterOptions(state.tasks);
-  });
-}
-
-function bindAddSheetToggle() {
-  const form = document.getElementById('addform');
-  const btn = document.getElementById('addbtn');
-  if (!form || !btn || btn.dataset.boundAddToggle === '1') return;
-
-  btn.dataset.boundAddToggle = '1';
-  btn.addEventListener('click', event => {
-    event.preventDefault();
-    form.classList.add('open');
-    btn.style.display = 'none';
   });
 }
 
