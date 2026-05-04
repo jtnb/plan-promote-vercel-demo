@@ -28,7 +28,7 @@ async function gasGet(action, params = {}) {
   const url = new URL(GAS_URL, window.location.origin);
   url.searchParams.set('action', action);
   url.searchParams.set('token', _token);
-  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  appendSearchParams(url, params);
 
   const json = await fetchJson(url.toString());
   if (!json.ok) throw new Error(json.error || 'API error');
@@ -68,6 +68,13 @@ async function fetchJson(url, options) {
   }
 }
 
+function appendSearchParams(url, params = {}) {
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    url.searchParams.set(key, String(value));
+  });
+}
+
 // ── AUTH ──────────────────────────────────────────────────
 // แลก Google ID Token เป็น GAS token
 export async function exchangeToken(googleIdToken) {
@@ -89,12 +96,13 @@ export const api = {
   getAnnualSources: ()                          => gasGet('getAnnualSources'),
   getAllTasks:       ()                          => gasGet('getAllTasks'),
   getActivities:    (limit = 200)              => gasGet('getActivities',    { limit }),
-  getAnnualPlan:     ()                          => gasGet('getAnnualPlan'),
+  getAnnualPlanVersion: ()                      => gasGet('getAnnualPlanVersion', { _ts: Date.now() }),
+  getAnnualPlan:     (fresh = false, filters = {}) => gasGet('getAnnualPlan', { ...(fresh ? { _ts: Date.now() } : {}), ...filters }),
   connectSheet:     (name, url, sheet, color, sourceType = 'promote') => gasPost('connectSheet', { name, url, sheet, color, sourceType }),
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color, sourceType) => gasPost('editSource', { id, name, url, sheet, color, sourceType }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
-  validateSheet:    (url, sheet)                => gasGet('validateSheet',     { url, sheet }),
-  updateStatus:        (sourceId, rowNumber, status) => gasPost('updateStatus',        { sourceId, rowNumber, status }),
-  updatePublishStatus: (sourceId, rowNumber, status) => gasPost('updatePublishStatus', { sourceId, rowNumber, status }),
+  validateSheet:    (url, sheet, sourceType)    => gasGet('validateSheet',     { url, sheet, sourceType }),
+  updateStatus:        (sourceId, rowNumber, status, prevStatus) => gasPost('updateStatus',        { sourceId, rowNumber, status, ...(prevStatus !== undefined ? { prevStatus } : {}) }),
+  updatePublishStatus: (sourceId, rowNumber, status, prevStatus) => gasPost('updatePublishStatus', { sourceId, rowNumber, status, ...(prevStatus !== undefined ? { prevStatus } : {}) }),
 };

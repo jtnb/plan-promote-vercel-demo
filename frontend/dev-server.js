@@ -1,7 +1,7 @@
 const fs = require('fs');
 const http = require('http');
-const https = require('https');
 const path = require('path');
+const { corsHeaders, requestText } = require('./lib/gas-proxy');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -36,7 +36,7 @@ function serveStatic(requestPath, res) {
   const cleanPath = decodeURIComponent(requestPath === '/' ? '/index.html' : requestPath);
   const filePath = path.normalize(path.join(PUBLIC_DIR, cleanPath));
 
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  if (!isPathInside(filePath, PUBLIC_DIR)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
@@ -48,6 +48,11 @@ function serveStatic(requestPath, res) {
 
   res.writeHead(200, { 'Content-Type': contentType(finalPath) });
   fs.createReadStream(finalPath).pipe(res);
+}
+
+function isPathInside(filePath, parentDir) {
+  const relative = path.relative(parentDir, filePath);
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
 
 async function proxyGas(req, res, sourceUrl) {
@@ -84,47 +89,6 @@ async function proxyGas(req, res, sourceUrl) {
   res.end(upstream.text);
 }
 
-function requestText(url, method, body, redirects = 0) {
-  return new Promise((resolve, reject) => {
-    const options = { method, headers: {} };
-    if (method === 'POST') {
-      options.headers['Content-Type'] = 'text/plain;charset=utf-8';
-      options.headers['Content-Length'] = Buffer.byteLength(body);
-    }
-
-    const request = https.request(url, options, response => {
-      const location = response.headers.location;
-      if (location && response.statusCode >= 300 && response.statusCode < 400) {
-        response.resume();
-        if (redirects >= 5) {
-          reject(new Error('Apps Script redirect limit exceeded'));
-          return;
-        }
-        const nextUrl = new URL(location, url);
-        const nextMethod = response.statusCode === 307 || response.statusCode === 308 ? method : 'GET';
-        resolve(requestText(nextUrl, nextMethod, nextMethod === 'POST' ? body : '', redirects + 1));
-        return;
-      }
-
-      let text = '';
-      response.setEncoding('utf8');
-      response.on('data', chunk => { text += chunk; });
-      response.on('end', () => {
-        resolve({
-          statusCode: response.statusCode,
-          contentType: response.headers['content-type'],
-          text,
-        });
-      });
-    });
-
-    request.on('error', reject);
-    request.setTimeout(25000, () => request.destroy(new Error('Apps Script request timed out')));
-    if (method === 'POST') request.write(body);
-    request.end();
-  });
-}
-
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -146,14 +110,6 @@ function loadEnv(filePath) {
       if (process.env[key] !== undefined) return;
       process.env[key] = rawValue.replace(/^['"]|['"]$/g, '');
     });
-}
-
-function corsHeaders() {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-  };
 }
 
 function contentType(filePath) {

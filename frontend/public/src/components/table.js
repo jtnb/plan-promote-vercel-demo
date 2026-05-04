@@ -5,6 +5,7 @@ import { statusDropdown, bindStatusDropdowns,
          formatDateHeader, todayStr, addDays,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=prod-status-sync-28';
+import { escapeAttr, escapeHtml, escapeHtmlWithBreaks, safeCssColor } from '../lib/html.js';
 
 const PLACEHOLDER_BADGE = { color: '#6E726B', bg: '#F2F1EE' };
 
@@ -141,12 +142,13 @@ export function buildSourceChips(sources) {
 
   wrap.innerHTML =
     `<div class="chip on" data-src="all">ทั้งหมด</div>` +
-    sources.map(s =>
-      `<div class="schip" data-src="${s.id}" style="--chip-color:${s.color}">
-        <span class="sdot" style="background:${s.color}"></span>
+    sources.map(s => {
+      const color = safeCssColor(s.color);
+      return `<div class="schip" data-src="${escapeAttr(s.id)}" style="--chip-color:${color}">
+        <span class="sdot" style="background:${color}"></span>
         ${escapeHtml(s.name)}
-      </div>`
-    ).join('');
+      </div>`;
+    }).join('');
 
   wrap.querySelectorAll('[data-src]').forEach(el => {
     el.addEventListener('click', () => {
@@ -233,10 +235,10 @@ export function renderTable(tasks, sources, onStatusChange) {
         const isUrgent = isUrgentSoon && (t.status !== 'เสร็จแล้ว' || t.publishStatus !== 'เรียบร้อย');
         const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
 
-        html += `<tr class="row${isTodayRow ? ' today-row' : ''}" data-date="${escapeHtml(t.date)}">
+        html += `<tr class="row${isTodayRow ? ' today-row' : ''}" data-date="${escapeAttr(t.date)}">
           <td class="tnum t-center">${n++}</td>
           <td class="tm t-center td-date">${formatDateCell(t.date)}</td>
-          <td class="tmut t-center tday${new Date(t.date).getDay() === 0 ? ' tmut-sun' : ''}">${formatWeekday(t.date)}</td>
+          <td class="tmut t-center tday${t.day === 'อาทิตย์' ? ' tmut-sun' : ''}">${escapeHtml(t.day)}</td>
           <td class="tm t-center tm-time">${escapeHtml(t.time || '')}</td>
           <td class="t-center td-type">${typeBadge(t.type)}</td>
           <td class="wrap t-center title-cell"><div class="mv-title">${escapeHtml(t.title || '')}</div></td>
@@ -267,16 +269,15 @@ export function renderTable(tasks, sources, onStatusChange) {
 }
 
 export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusChange) {
-  const button = [...document.querySelectorAll('.sbtn[data-src][data-row][data-col-type]')].find(btn =>
-    String(btn.dataset.src) === String(sourceId) &&
-    Number(btn.dataset.row) === Number(rowNumber) &&
-    String(btn.dataset.colType || 'status') === String(colType || 'status')
+  const colTypeStr = String(colType || 'status');
+  const button = document.querySelector(
+    `.sbtn[data-src="${String(sourceId)}"][data-row="${Number(rowNumber)}"][data-col-type="${colTypeStr}"]`
   );
   const cell = button?.closest('td');
   if (!cell) return false;
 
   cell.innerHTML = statusDropdown(sourceId, rowNumber, status, colType);
-  bindStatusDropdowns(cell, onStatusChange);
+  // tbody delegation (set up in renderTable) handles clicks on the replaced content
 
   // Update urgent badge in real-time when status changes
   const row = cell.closest('tr');
@@ -357,27 +358,17 @@ function getArtistStyle(label) {
   return ARTIST_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
 }
 
-function escapeHtml(value) {
-  return String(value || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function escapeHtmlWithBreaks(value) {
-  return escapeHtml(value).replace(/\n/g, '<br>');
-}
-
 // ── TABLE STATS ───────────────────────────────────────────
 export function updateTableStats(tasks) {
   const t = tasks.length;
-  const d = tasks.filter(x => x.publishStatus === 'เรียบร้อย').length;
-  const l = tasks.filter(x => x.publishStatus === 'ลงระบบแล้ว').length;
-  const p = tasks.filter(x => x.publishStatus === 'กำลังดำเนินการ').length;
-  const w = tasks.filter(x => x.publishStatus === 'ยังไม่ได้ลง').length;
-  
+  let d = 0, l = 0, p = 0, w = 0;
+  for (const x of tasks) {
+    const ps = x.publishStatus;
+    if      (ps === 'เรียบร้อย')        d++;
+    else if (ps === 'ลงระบบแล้ว')       l++;
+    else if (ps === 'กำลังดำเนินการ')   p++;
+    else if (ps === 'ยังไม่ได้ลง')      w++;
+  }
 
   setText('stt', t); setText('std', d);
   setText('stp', p); setText('stw', w); setText('stl', l);

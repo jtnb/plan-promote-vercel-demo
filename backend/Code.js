@@ -72,6 +72,10 @@ const VALID_PUBLISH_STATUS = [
 ];
 const SOURCE_TYPE_PROMOTE = "promote";
 const SOURCE_TYPE_ANNUAL = "annual";
+const SOURCE_TAB_NAME = {
+  promote: ["Sheet1"],
+  annual: ["แผนประจำปี", "Annual", "annual"],
+};
 const APP_VERSION = "2026-05-02-annual-plan-v1";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
@@ -112,8 +116,10 @@ function doGet(e) {
         return respond(getAllTasks());
       case "getActivities":
         return respond(getActivities(e.parameter));
+      case "getAnnualPlanVersion":
+        return respond(getAnnualPlanVersion());
       case "getAnnualPlan":
-        return respond(getAnnualPlan());
+        return respond(getAnnualPlan(e.parameter));
       case "bootstrap":
         return respond(getBootstrap());
       case "validateSheet":
@@ -174,13 +180,18 @@ function doPost(e) {
 function verifyToken(token) {
   if (!token) return false;
   try {
-    const decoded = Utilities.newBlob(
-      Utilities.base64Decode(token),
-    ).getDataAsString();
-    const [email, ts] = decoded.split("|");
-    // token หมดอายุใน 24 ชั่วโมง
+    const decoded = Utilities.newBlob(Utilities.base64Decode(token)).getDataAsString();
+    const lastPipe = decoded.lastIndexOf("|");
+    if (lastPipe < 0) return false;
+    const payload = decoded.substring(0, lastPipe);
+    const sig     = decoded.substring(lastPipe + 1);
+    const [email, ts] = payload.split("|");
     if (Date.now() - parseInt(ts) > 86400000) return false;
-    return isAllowedEmail(email);
+    if (!isAllowedEmail(email)) return false;
+    const expected = Utilities.base64Encode(
+      Utilities.computeHmacSha256Signature(payload, getTokenSecret())
+    );
+    return sig === expected;
   } catch (_) {
     return false;
   }
@@ -203,13 +214,14 @@ function resolveActorLabelFromToken(token) {
 // body: { googleIdToken }
 function doPost_exchangeToken(googleIdToken) {
   const info = verifyGoogleIdToken(googleIdToken);
-  const email = String(info.email || "")
-    .trim()
-    .toLowerCase();
-
+  const email = String(info.email || "").trim().toLowerCase();
   if (!isAllowedEmail(email)) throw new Error("Email not allowed: " + email);
 
-  const token = Utilities.base64Encode(`${email}|${Date.now()}`);
+  const payload = `${email}|${Date.now()}`;
+  const sig     = Utilities.base64Encode(
+    Utilities.computeHmacSha256Signature(payload, getTokenSecret())
+  );
+  const token = Utilities.base64Encode(`${payload}|${sig}`);
   return { token, email, name: info.name, picture: info.picture };
 }
 
@@ -255,7 +267,7 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
     const sheetId = sourceFile.id;
     const sourceUrl = sourceFile.url;
     const ss = SpreadsheetApp.openById(sheetId);
-    const targetSheet = ss.getSheetByName(requestedSheetName) || ss.getSheets()[0];
+    const targetSheet = getValidatedSourceSheet(ss, requestedSheetName, normalizedSourceType);
 
     // ตรวจสอบว่าเข้าถึงได้
     const rowCount = Math.max(0, targetSheet.getLastRow() - 1);
@@ -290,6 +302,7 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
       batchWriteFirestore(tasks);
     }
 
+    invalidateSourceListCache();
     return {
       id: srcId,
       name,
@@ -309,16 +322,16 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
 
 // ── VALIDATE SHEET ────────────────────────────────────────
 // body/query: { url, sheet | sheetName }
-function validateSheet({ url, sheet, sheetName }) {
+function validateSheet({ url, sheet, sheetName, sourceType }) {
   try {
     if (!url) throw new Error("Google Sheet URL required");
 
+    const normalizedSourceType = normalizeSourceType(sourceType);
+    const requestedSheetName = sheetName || sheet || "Sheet1";
     const sourceFile = ensureGoogleSpreadsheet(extractSheetId(url));
     const sheetId = sourceFile.id;
     const ss = SpreadsheetApp.openById(sheetId);
-    const requestedSheetName = sheetName || sheet || "Sheet1";
-    const targetSheet = ss.getSheetByName(requestedSheetName);
-    if (!targetSheet) throw new Error("Sheet tab not found: " + requestedSheetName);
+    const targetSheet = getValidatedSourceSheet(ss, requestedSheetName, normalizedSourceType);
 
     const rows = Math.max(0, targetSheet.getLastRow() - 1);
     return {
@@ -328,15 +341,33 @@ function validateSheet({ url, sheet, sheetName }) {
       url: sourceFile.url,
       converted: sourceFile.converted,
       originalUrl: sourceFile.converted ? url : "",
+      sourceType: normalizedSourceType,
     };
   } catch (ex) {
+    const message = String(ex && ex.message ? ex.message : ex);
+    const isMissingTab = message.includes('ไม่พบแท็บนี้ใน Google Sheet') || message.includes('Sheet Tab Name ไม่ถูกต้อง') || message.includes('กรุณากรอก Sheet Tab Name');
     return {
       ok: false,
       rows: 0,
       sheet: sheetName || sheet || "Sheet1",
-      error: "เข้า Google Sheet ไม่ได้: " + ex.message,
+      error: isMissingTab ? message : "เข้า Google Sheet ไม่ได้: " + message,
     };
   }
+}
+
+function validateSheetTabName(sheetName) {
+  const tab = String(sheetName || "").trim();
+  if (!tab) throw new Error("กรุณากรอก Sheet Tab Name");
+  return tab;
+}
+
+function getValidatedSourceSheet(ss, requestedSheetName) {
+  validateSheetTabName(requestedSheetName);
+  const sheet = ss.getSheetByName(requestedSheetName);
+  if (!sheet) {
+    throw new Error('ไม่พบแท็บนี้ใน Google Sheet — กรุณาตรวจสอบชื่อแท็บอีกครั้ง');
+  }
+  return sheet;
 }
 
 function ensureGoogleSpreadsheet(fileId) {
@@ -466,6 +497,22 @@ function publishSheetStatusVersion(src, rowNumber, field, status, updatedAt) {
   });
 }
 
+function publishAnnualPlanVersion(src, range, updatedAt) {
+  writeFirestore("meta/version", {
+    version: Date.now().toString(),
+    updatedAt,
+    source: src.name,
+    sourceId: src.id,
+    sourceType: SOURCE_TYPE_ANNUAL,
+    sheet: src.sheet,
+    rowNumber: range.getRow(),
+    columnNumber: range.getColumn(),
+    rowCount: range.getNumRows(),
+    columnCount: range.getNumColumns(),
+    updatedVia: "annualSheet",
+  });
+}
+
 // ── ON SHEET EDIT ─────────────────────────────────────────
 // รันอัตโนมัติทุกครั้งที่มีการแก้ไขใน Sheet ที่ Connect แล้ว
 // ลูกค้าไม่รู้ว่ามีฟังก์ชันนี้อยู่
@@ -478,13 +525,23 @@ function onSheetEdit(e) {
     // ข้าม header row
     if (row <= 1) return;
 
-    // หา source จาก sheetId
-    const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => extractSheetId(s.url) === sheetId);
+    const sheet = e.range.getSheet();
+
+    // หา source จาก spreadsheet id และชื่อแท็บ เพื่อรองรับไฟล์เดียวที่มีหลาย source
+    const src = getAllSourcesCached().find((s) =>
+      extractSheetId(s.url) === sheetId && sheet.getName() === s.sheet
+    );
     if (!src) return;
 
+    // ทุก edit ใน source → ล้าง task cache ของ source นั้น
+    invalidateSourceCache(src.id);
+
     // อ่านข้อมูล row ที่เปลี่ยนจาก event source โดยตรง เพื่อลดเวลาเปิดไฟล์ซ้ำ
-    const sheet = e.range.getSheet();
-    if (sheet.getName() !== src.sheet) return;
+    if (src.sourceType === SOURCE_TYPE_ANNUAL) {
+      publishAnnualPlanVersion(src, e.range, new Date().toISOString());
+      return;
+    }
+
     const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "edit"]);
     const vals = sheet.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
 
@@ -590,6 +647,67 @@ function getAnnualSources() {
   return getSources(SOURCE_TYPE_ANNUAL);
 }
 
+// ── SOURCE LIST CACHE (30 s) ──────────────────────────────
+// Avoids re-reading the config sheet on every API call.
+function getAllSourcesCached() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("sources:all");
+  if (cached) {
+    try { return JSON.parse(cached); } catch (_) {}
+  }
+  const sources = getAllSources();
+  try { cache.put("sources:all", JSON.stringify(sources), 30); } catch (_) {}
+  return sources;
+}
+
+function invalidateSourceListCache() {
+  try { CacheService.getScriptCache().remove("sources:all"); } catch (_) {}
+}
+
+// ── TASK DATA CACHE (5 min) ───────────────────────────────
+// Avoids reopening spreadsheets on every bootstrap/poll call.
+// Invalidated in onSheetEdit whenever a source's data changes.
+function getCachedSourceResult(src) {
+  const cache = CacheService.getScriptCache();
+  const key = "stasks:" + src.id;
+  const cached = cache.get(key);
+  if (cached) {
+    try { return normalizeSourceResult(JSON.parse(cached)); } catch (_) {}
+  }
+  const result = normalizeSourceResult(readSheetTasksWithMeta(src));
+  const serialized = JSON.stringify(result);
+  // CacheService per-key limit is ~100 KB; skip caching oversized sources.
+  if (serialized.length < 90000) {
+    try { cache.put(key, serialized, 300); } catch (_) {}
+  }
+  return result;
+}
+
+function normalizeSourceResult(result) {
+  const safe = result && typeof result === "object" ? result : {};
+  return {
+    rows: Number(safe.rows || 0),
+    headers: Array.isArray(safe.headers) ? safe.headers : [],
+    tasks: Array.isArray(safe.tasks) ? safe.tasks : [],
+  };
+}
+
+function getCachedTaskByRow(src, rowNumber) {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("stasks:" + src.id);
+  if (!cached) return null;
+  try {
+    const { tasks } = JSON.parse(cached);
+    return (Array.isArray(tasks) ? tasks : []).find((t) => Number(t.rowNumber) === Number(rowNumber)) || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function invalidateSourceCache(srcId) {
+  try { CacheService.getScriptCache().remove("stasks:" + String(srcId)); } catch (_) {}
+}
+
 // ── GET ALL TASKS ─────────────────────────────────────────
 function getAllTasks() {
   const sources = getSources(SOURCE_TYPE_PROMOTE);
@@ -605,14 +723,14 @@ function getBootstrap() {
 
   sources.forEach((src) => {
     try {
-      const result = readSheetTasksWithMeta(src);
+      const result = getCachedSourceResult(src);
       enrichedSources.push({
         ...src,
         ok: true,
         rows: result.rows,
         headers: result.headers,
       });
-      allTasks.push(...result.tasks);
+      allTasks.push(...(Array.isArray(result.tasks) ? result.tasks : []));
     } catch (ex) {
       console.error("Error reading " + src.name + ":", ex.message);
       enrichedSources.push({
@@ -656,8 +774,8 @@ function getAllTasksForSources(sources) {
 
   sources.forEach((src) => {
     try {
-      const result = readSheetTasksWithMeta(src);
-      allTasks.push(...result.tasks);
+      const result = getCachedSourceResult(src);
+      allTasks.push(...(Array.isArray(result.tasks) ? result.tasks : []));
     } catch (ex) {
       console.error("Error reading " + src.name + ":", ex.message);
     }
@@ -762,7 +880,6 @@ function buildTask(src, r, rowNumber, col) {
     deadline: fmtDate(cell(r, col.DEADLINE)) || date,
     status,
     note: cell(r, col.NOTE),
-    updatedAt: new Date().toISOString(),
   };
 }
 
@@ -797,79 +914,66 @@ function normalizePublishStatus(status) {
 }
 
 // ── UPDATE STATUS ─────────────────────────────────────────
-// body: { sourceId, rowNumber, status, token }
-function updateStatus({ sourceId, rowNumber, status, token }) {
-  if (!VALID_TASK_STATUS.includes(status)) throw new Error("Invalid status");
-
-  const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => s.id === String(sourceId));
-  if (!src) throw new Error("Source not found");
-
-  const ss = SpreadsheetApp.openById(extractSheetId(src.url));
-  const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
-  const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "web"]);
-  const rowValues = sheet.getRange(rowNumber, 1, 1, lastCol).getDisplayValues()[0];
-  const prevStatus = normalizeTaskStatus(cell(rowValues, col.STATUS) || "ยังไม่เริ่ม");
-  const nextRowValues = rowValues.slice();
-  nextRowValues[col.STATUS] = status;
-  const nextTask = buildTask(src, nextRowValues, rowNumber, col);
-  const actor = resolveActorLabelFromToken(token);
-  const updatedAt = new Date().toISOString();
-
-  // เขียนลง Sheet
-  sheet.getRange(rowNumber, col.STATUS + 1).setValue(status);
-
-  // เขียนลง Firestore ทันที
-  const taskId = `${sourceId}_${rowNumber}`;
-  writeFirestore(
-    `tasks/${taskId}`,
-    {
-      status,
-      updatedAt,
-      updatedVia: "webapp",
-    },
-    true,
-  ); // merge = true
-
-  if (prevStatus !== status) {
-    appendActivityLog({
-      task: nextTask,
-      field: "status",
-      fromStatus: prevStatus,
-      toStatus: status,
-      actor,
-      updatedVia: "webapp",
-    });
-  }
-
-  return { taskId, status, updatedAt };
+// body: { sourceId, rowNumber, status, token, prevStatus? }
+// prevStatus ส่งมาจาก frontend เพื่อข้ามการอ่าน row ซ้ำใน GAS
+function updateStatus(params) {
+  return updateTaskStatusField(params, {
+    validStatuses: VALID_TASK_STATUS,
+    columnKey: "STATUS",
+    field: "status",
+    normalize: normalizeTaskStatus,
+    defaultPreviousStatus: "ยังไม่เริ่ม",
+    responseKey: "status",
+  });
 }
 
-function updatePublishStatus({ sourceId, rowNumber, status, token }) {
-  if (!VALID_PUBLISH_STATUS.includes(status)) throw new Error("Invalid status");
+function updatePublishStatus(params) {
+  return updateTaskStatusField(params, {
+    validStatuses: VALID_PUBLISH_STATUS,
+    columnKey: "PUBLISH_STATUS",
+    field: "publishStatus",
+    normalize: normalizePublishStatus,
+    defaultPreviousStatus: "",
+    responseKey: "publishStatus",
+  });
+}
 
-  const src = getSources(SOURCE_TYPE_PROMOTE).find((s) => s.id === String(sourceId));
+function updateTaskStatusField({ sourceId, rowNumber, status, token, prevStatus: clientPrev }, config) {
+  if (!config.validStatuses.includes(status)) throw new Error("Invalid status");
+
+  const rowIndex = Number(rowNumber);
+  if (!Number.isFinite(rowIndex) || rowIndex < 2) throw new Error("Invalid rowNumber");
+  const src = getAllSourcesCached().find((s) => s.id === String(sourceId));
   if (!src) throw new Error("Source not found");
 
   const ss = SpreadsheetApp.openById(extractSheetId(src.url));
   const sheet = ss.getSheetByName(src.sheet) || ss.getSheets()[0];
   const { lastCol, col } = getCachedSheetColumns(sheet, [src.id, "web"]);
-  const rowValues = sheet.getRange(rowNumber, 1, 1, lastCol).getDisplayValues()[0];
-  const prevStatus = normalizePublishStatus(cell(rowValues, col.PUBLISH_STATUS) || "");
-  const nextRowValues = rowValues.slice();
-  nextRowValues[col.PUBLISH_STATUS] = status;
-  const nextTask = buildTask(src, nextRowValues, rowNumber, col);
-  const actor = resolveActorLabelFromToken(token);
   const updatedAt = new Date().toISOString();
+  const taskId = `${sourceId}_${rowIndex}`;
+  const actor = resolveActorLabelFromToken(token);
 
-  sheet.getRange(rowNumber, col.PUBLISH_STATUS + 1).setValue(status);
+  const clientPrevNorm = String(clientPrev || "").trim();
+  const useClientPrev = config.validStatuses.includes(clientPrevNorm);
 
-  const taskId = `${sourceId}_${rowNumber}`;
-  writeFirestore(`tasks/${taskId}`, { publishStatus: status, updatedAt, updatedVia: "webapp" }, true);
+  let prevStatus, taskForLog;
+  if (useClientPrev) {
+    prevStatus = clientPrevNorm;
+    taskForLog = getCachedTaskByRow(src, rowIndex)
+      || { id: taskId, sourceId, sourceName: src.name, rowNumber: rowIndex };
+  } else {
+    const rowValues = sheet.getRange(rowIndex, 1, 1, lastCol).getDisplayValues()[0];
+    prevStatus = config.normalize(cell(rowValues, col[config.columnKey]) || config.defaultPreviousStatus);
+    taskForLog = buildTask(src, rowValues, rowIndex, col);
+  }
+
+  sheet.getRange(rowIndex, col[config.columnKey] + 1).setValue(status);
+  writeFirestore(`tasks/${taskId}`, { [config.field]: status, updatedAt, updatedVia: "webapp" }, true);
 
   if (prevStatus !== status) {
     appendActivityLog({
-      task: nextTask,
-      field: "publishStatus",
+      task: taskForLog,
+      field: config.field,
       fromStatus: prevStatus,
       toStatus: status,
       actor,
@@ -877,7 +981,8 @@ function updatePublishStatus({ sourceId, rowNumber, status, token }) {
     });
   }
 
-  return { taskId, publishStatus: status, updatedAt };
+  invalidateSourceCache(src.id);
+  return { taskId, [config.responseKey]: status, updatedAt };
 }
 
 function getActivities(params) {
@@ -885,22 +990,98 @@ function getActivities(params) {
   return listFirestoreActivities(limit);
 }
 
-function getAnnualPlan() {
+function getAnnualPlan(params) {
   const annualSources = getAnnualSources();
-  if (annualSources.length) return getAnnualPlanForSources(annualSources);
+  if (!annualSources.length) return getEmptyAnnualPlan(params);
 
-  return getAnnualPlanForSources([{
-    id: "annual-default",
-    name: "ตารางแผนประจำปี",
-    url: CONFIG.ANNUAL_PLAN_SHEET_URL,
-    sheet: "",
-    color: "#888888",
-    sourceType: SOURCE_TYPE_ANNUAL,
-  }]);
+  const isFresh = !!params?._ts;
+  const filter = normalizeAnnualPlanFilter(params);
+  const scriptCache = CacheService.getScriptCache();
+  const dataCacheKey =
+    "annualPlan:" +
+    annualSources.map((s) => s.id).sort().join(",") +
+    ":" +
+    (filter.year || "all");
+
+  if (!isFresh) {
+    try {
+      const cached = scriptCache.get(dataCacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch (_) {}
+  }
+
+  const result = getAnnualPlanForSources(annualSources, params);
+
+  try { scriptCache.put(dataCacheKey, JSON.stringify(result), 300); } catch (_) {}
+  return result;
 }
 
-function getAnnualPlanForSources(sources) {
-  const plans = sources.map(readAnnualPlanSource);
+function getAnnualPlanVersion() {
+  const sources = getAnnualSources();
+  if (!sources.length) {
+    return {
+      version: "no-annual-source",
+      updatedAt: "",
+      sourceCount: 0,
+      sources: [],
+      noSource: true,
+    };
+  }
+
+  const scriptCache = CacheService.getScriptCache();
+  const versionCacheKey = "annualPlanVersion:" + sources.map((s) => s.id).sort().join(",");
+  try {
+    const cached = scriptCache.get(versionCacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (_) {}
+
+  const items = sources.map((src) => {
+    const file = DriveApp.getFileById(extractSheetId(src.url));
+    const updatedAt = file.getLastUpdated().toISOString();
+    return {
+      sourceId: src.id,
+      sourceName: src.name,
+      sheet: src.sheet || "",
+      updatedAt,
+    };
+  });
+  const version = items
+    .map((item) => `${item.sourceId}:${item.updatedAt}`)
+    .sort()
+    .join("|");
+  const latestUpdatedAt = items.reduce(
+    (latest, item) => (!latest || item.updatedAt > latest ? item.updatedAt : latest),
+    "",
+  );
+  const result = {
+    version,
+    updatedAt: latestUpdatedAt,
+    sourceCount: items.length,
+    sources: items,
+  };
+
+  try { scriptCache.put(versionCacheKey, JSON.stringify(result), 30); } catch (_) {}
+  return result;
+}
+
+function getEmptyAnnualPlan(params) {
+  return {
+    url: "",
+    sheet: "",
+    sourceName: "",
+    sourceCount: 0,
+    headers: [],
+    rows: [],
+    filter: normalizeAnnualPlanFilter(params),
+    updatedAt: new Date().toISOString(),
+    noSource: true,
+    emptyReason: "noAnnualSource",
+  };
+}
+
+function getAnnualPlanForSources(sources, params) {
+  const filter = normalizeAnnualPlanFilter(params);
+  const plans = sources.map((src) => readAnnualPlanSource(src, filter));
   const headers = plans.reduce(
     (selected, plan) => (plan.headers.length > selected.length ? plan.headers : selected),
     [],
@@ -909,7 +1090,7 @@ function getAnnualPlanForSources(sources) {
 
   plans.forEach((plan) => {
     const width = Math.max(headers.length, plan.headers.length);
-    plan.rows.forEach((row) => {
+    filterAnnualPlanRows(plan.rows, plan.headers.length, filter).forEach((row) => {
       rows.push({
         ...row,
         cells: Array.from({ length: width }, (_, index) => row.cells?.[index] || ""),
@@ -927,11 +1108,81 @@ function getAnnualPlanForSources(sources) {
     sourceCount: plans.length,
     headers,
     rows,
+    filter,
     updatedAt: new Date().toISOString(),
   };
 }
 
-function readAnnualPlanSource(src) {
+function normalizeAnnualPlanFilter(params) {
+  return {
+    year: String(params?.year || "").trim(),
+    month: String(params?.month || "").trim(),
+    q: String(params?.q || "").trim().toLowerCase(),
+  };
+}
+
+function parseAnnualPlanMonthTitle(title) {
+  const text = String(title || "").trim();
+  const match = text.match(/^(มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)(?:\s+([0-9]{2,4}))?/);
+  if (!match) return null;
+  const rawYear = String(match[2] || "").trim();
+  let displayYear = "";
+  if (rawYear) {
+    const year = Number(rawYear);
+    if (Number.isFinite(year)) {
+      displayYear = rawYear.length <= 2 ? String(2000 + year) : year >= 2400 ? String(year - 543) : String(year);
+    }
+  }
+  return { monthName: match[1], displayYear };
+}
+
+function isAnnualPlanMonthHeader(cells, headerCount) {
+  if (!parseAnnualPlanMonthTitle(cells?.[0])) return false;
+  for (let i = 1; i < headerCount; i++) {
+    if (String(cells?.[i] || "").trim()) return false;
+  }
+  return true;
+}
+
+function filterAnnualPlanRows(rows, headerCount, filter) {
+  if (!filter.year && !filter.month && !filter.q) return rows;
+
+  const output = [];
+  let activeMonthRow = null;
+  let activeMonthMatches = false;
+  let pendingRows = [];
+
+  function flushMonth() {
+    if (!activeMonthRow) return;
+    if (pendingRows.length) {
+      output.push(activeMonthRow);
+      pendingRows.forEach((row) => output.push(row));
+    }
+  }
+
+  rows.forEach((row) => {
+    const cells = row.cells || [];
+    if (isAnnualPlanMonthHeader(cells, headerCount)) {
+      flushMonth();
+      activeMonthRow = row;
+      pendingRows = [];
+      const parsed = parseAnnualPlanMonthTitle(cells[0]);
+      activeMonthMatches =
+        (!filter.month || parsed?.monthName === filter.month) &&
+        (!filter.year || parsed?.displayYear === filter.year);
+      return;
+    }
+
+    if (!activeMonthMatches) return;
+    if (filter.q && !cells.some((cell) => String(cell || "").toLowerCase().includes(filter.q))) return;
+    pendingRows.push(row);
+  });
+
+  flushMonth();
+  return output;
+}
+
+function readAnnualPlanSource(src, filter) {
   const sheetId = extractSheetId(src.url);
   const ss = SpreadsheetApp.openById(sheetId);
   const sheet = src.sheet ? (ss.getSheetByName(src.sheet) || ss.getSheets()[0]) : ss.getSheets()[0];
@@ -950,17 +1201,14 @@ function readAnnualPlanSource(src) {
     };
   }
 
-  const values = sheet.getRange(1, 1, lastRow, lastColumn).getDisplayValues();
-  const headers = values[0].map((header, index) =>
+  const headerValues = sheet.getRange(1, 1, Math.min(2, lastRow), lastColumn).getDisplayValues();
+
+  // ใช้ row 2 เป็น header เสมอ, row 3+ เป็นข้อมูล
+  const headers = (headerValues[1] || headerValues[0]).map((header, index) =>
     String(header || "").trim() || `Column ${index + 1}`,
   );
-  const rows = values
-    .slice(1)
-    .map((row, index) => ({
-      rowNumber: index + 2,
-      cells: row.map((cellValue) => String(cellValue || "")),
-    }))
-    .filter((row) => row.cells.some((cellValue) => String(cellValue || "").trim()));
+
+  const rows = readAnnualPlanRows(sheet, lastRow, lastColumn, headers.length, filter);
 
   return {
     sourceId: src.id,
@@ -972,6 +1220,53 @@ function readAnnualPlanSource(src) {
     rows,
     updatedAt: new Date().toISOString(),
   };
+}
+
+function mapAnnualPlanRows(values, startRowNumber) {
+  return values
+    .map((row, index) => ({
+      rowNumber: startRowNumber + index,
+      cells: row.map((cellValue) => String(cellValue || "")),
+    }))
+    .filter((row) => row.cells.some((cellValue) => String(cellValue || "").trim()));
+}
+
+function readAnnualPlanRows(sheet, lastRow, lastColumn, headerCount, filter) {
+  if (lastRow <= 2) return [];
+  if (!filter?.year && !filter?.month) {
+    const values = sheet.getRange(3, 1, lastRow - 2, lastColumn).getDisplayValues();
+    return filterAnnualPlanRows(mapAnnualPlanRows(values, 3), headerCount, filter || {});
+  }
+
+  const firstColumnValues = sheet.getRange(3, 1, lastRow - 2, 1).getDisplayValues();
+  const sections = [];
+  let currentSection = null;
+
+  firstColumnValues.forEach((row, index) => {
+    const rowNumber = index + 3;
+    const title = String(row[0] || "").trim();
+    const parsed = parseAnnualPlanMonthTitle(title);
+    if (!parsed) return;
+
+    if (currentSection) currentSection.endRow = rowNumber - 1;
+    currentSection = {
+      startRow: rowNumber,
+      endRow: lastRow,
+      matches: (!filter.month || parsed.monthName === filter.month) &&
+        (!filter.year || parsed.displayYear === filter.year),
+    };
+    sections.push(currentSection);
+  });
+
+  const rows = [];
+  sections.filter((section) => section.matches).forEach((section) => {
+    const rowCount = Math.max(0, section.endRow - section.startRow + 1);
+    if (!rowCount) return;
+    const values = sheet.getRange(section.startRow, 1, rowCount, lastColumn).getDisplayValues();
+    mapAnnualPlanRows(values, section.startRow).forEach((row) => rows.push(row));
+  });
+
+  return filterAnnualPlanRows(rows, headerCount, filter || {});
 }
 
 // ── EDIT SOURCE ───────────────────────────────────────────
@@ -1014,6 +1309,8 @@ function editSource({ id, name, url, sheet, color, sourceType }) {
         }
       }
 
+      invalidateSourceListCache();
+      invalidateSourceCache(id);
       return nextSource;
     }
   }
@@ -1040,11 +1337,12 @@ function disconnectSheet({ id }) {
   }
 
   if (src.sourceType === SOURCE_TYPE_PROMOTE) {
-    // ลบ tasks ของ source นี้จาก Firestore
     deleteFirestoreByPrefix(`tasks/${id}_`);
     deleteFirestoreActivitiesBySource(id);
   }
 
+  invalidateSourceListCache();
+  invalidateSourceCache(id);
   return { deleted: id };
 }
 
@@ -1099,6 +1397,7 @@ function writeFirestore(path, data, merge = false) {
 
 function batchWriteFirestore(tasks) {
   // แบ่งเป็น batch ละ 500 (Firestore limit)
+  const now = new Date().toISOString();
   const batches = [];
   for (let i = 0; i < tasks.length; i += 500) {
     batches.push(tasks.slice(i, i + 500));
@@ -1106,8 +1405,10 @@ function batchWriteFirestore(tasks) {
 
   batches.forEach((batch) => {
     const writes = batch.map((task) => {
+      // ถ้า task ไม่มี updatedAt (buildTask ไม่ใส่แล้ว) ให้ใช้เวลา sync
+      const taskWithTs = task.updatedAt ? task : { ...task, updatedAt: now };
       const fields = {};
-      Object.entries(task).forEach(([k, v]) => {
+      Object.entries(taskWithTs).forEach(([k, v]) => {
         fields[k] =
           typeof v === "number"
             ? { integerValue: v }
@@ -1115,7 +1416,7 @@ function batchWriteFirestore(tasks) {
       });
       return {
         update: {
-          name: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/tasks/${task.id}`,
+          name: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/tasks/${taskWithTs.id}`,
           fields,
         },
       };
@@ -1365,8 +1666,17 @@ function respondErr(msg, code = 400) {
 
 function isAllowedEmail(email) {
   return CONFIG.ALLOWED_EMAILS.includes(
-    String(email || "")
-      .trim()
-      .toLowerCase(),
+    String(email || "").trim().toLowerCase(),
   );
+}
+
+// Auto-generates and persists a signing secret on first use.
+function getTokenSecret() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty("TOKEN_SECRET");
+  if (!secret) {
+    secret = Utilities.getUuid() + "-" + Utilities.getUuid();
+    props.setProperty("TOKEN_SECRET", secret);
+  }
+  return secret;
 }

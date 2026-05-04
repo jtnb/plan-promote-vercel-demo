@@ -1,14 +1,16 @@
-const https = require('https');
+const { htmlToText, requestText } = require('../lib/gas-proxy');
 
 const GAS_URL = process.env.GAS_URL;
 
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const corsOrigin = resolveCorsOrigin(req);
+  if (corsOrigin) res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') {
-    res.status(204).end();
+    res.status(corsOrigin ? 204 : 403).end();
     return;
   }
 
@@ -66,63 +68,40 @@ module.exports = async function handler(req, res) {
   }
 };
 
-function requestText(url, method, body, redirects = 0) {
-  return new Promise((resolve, reject) => {
-    const options = {
-      method,
-      headers: {},
-    };
+function resolveCorsOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return '';
 
-    if (method === 'POST') {
-      options.headers['Content-Type'] = 'text/plain;charset=utf-8';
-      options.headers['Content-Length'] = Buffer.byteLength(body);
-    }
+  const requestOrigin = getRequestOrigin(req);
+  const allowedOrigins = new Set([
+    requestOrigin,
+    ...splitOrigins(process.env.ALLOWED_ORIGINS),
+    process.env.ALLOWED_ORIGIN,
+    process.env.FRONTEND_URL,
+    vercelOrigin(process.env.VERCEL_URL),
+    vercelOrigin(process.env.VERCEL_BRANCH_URL),
+    vercelOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+  ].filter(Boolean));
 
-    const request = https.request(url, options, response => {
-      const location = response.headers.location;
-      if (location && response.statusCode >= 300 && response.statusCode < 400) {
-        response.resume();
-        if (redirects >= 5) {
-          reject(new Error('Apps Script redirect limit exceeded'));
-          return;
-        }
-
-        const nextUrl = new URL(location, url);
-        const nextMethod = response.statusCode === 307 || response.statusCode === 308 ? method : 'GET';
-        const nextBody = nextMethod === 'POST' ? body : '';
-        resolve(requestText(nextUrl, nextMethod, nextBody, redirects + 1));
-        return;
-      }
-
-      let text = '';
-      response.setEncoding('utf8');
-      response.on('data', chunk => {
-        text += chunk;
-      });
-      response.on('end', () => {
-        resolve({
-          statusCode: response.statusCode,
-          contentType: response.headers['content-type'],
-          text,
-        });
-      });
-    });
-
-    request.on('error', reject);
-    request.setTimeout(25000, () => {
-      request.destroy(new Error('Apps Script request timed out'));
-    });
-
-    if (method === 'POST') request.write(body);
-    request.end();
-  });
+  return allowedOrigins.has(origin) ? origin : '';
 }
 
-function htmlToText(html) {
-  return String(html || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function getRequestOrigin(req) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (!host) return '';
+  const proto = req.headers['x-forwarded-proto'] || 'https';
+  return `${proto}://${host}`;
+}
+
+function splitOrigins(value) {
+  return String(value || '')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+}
+
+function vercelOrigin(value) {
+  const host = String(value || '').trim();
+  if (!host) return '';
+  return host.startsWith('http://') || host.startsWith('https://') ? host : `https://${host}`;
 }

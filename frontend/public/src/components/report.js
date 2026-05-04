@@ -1,8 +1,8 @@
 // ============================================================
 // File: frontend/src/components/report.js
 // ============================================================
-import { setText, statusBadge } from './ui.js';
-import { toast }                 from './ui.js';
+import { setText, toast } from './ui.js';
+import { escapeAttr, escapeHtml, safeHexColor } from '../lib/html.js';
 
 export function initReportFilter(state) {
   const dates = state.tasks.map(t => t.date).sort();
@@ -14,7 +14,7 @@ export function initReportFilter(state) {
   const sel = document.getElementById('rs');
   if (sel) {
     sel.innerHTML = '<option value="all">ทั้งหมด</option>' +
-      state.sources.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      state.sources.map(s => `<option value="${escapeAttr(s.id)}">${escapeHtml(s.name)}</option>`).join('');
   }
 }
 
@@ -45,17 +45,18 @@ function renderSummaryCards(tasks) {
 
 // ── OWNER STATS ───────────────────────────────────────────
 function buildOwnerStats(tasks) {
-  const owners = {};
+  const owners = Object.create(null);
   tasks.forEach(t => {
-    if (!owners[t.owner]) {
-      owners[t.owner] = { done:0, prog:0, pend:0, late:0, total:0, tasks:[] };
+    const owner = String(t.owner || 'ยังไม่ระบุ');
+    if (!owners[owner]) {
+      owners[owner] = { done:0, prog:0, pend:0, late:0, total:0, tasks:[] };
     }
-    owners[t.owner].total++;
-    owners[t.owner].tasks.push(t);
-    if      (t.status === 'เสร็จแล้ว')   owners[t.owner].done++;
-    else if (t.status === 'กำลังทำ' || t.status === 'กำลังดำเนินการ') owners[t.owner].prog++;
-    else if (t.status === 'รอดำเนินการ' || t.status === 'ยังไม่เริ่ม') owners[t.owner].pend++;
-    else if (t.status === 'เกินกำหนด')   owners[t.owner].late++;
+    owners[owner].total++;
+    owners[owner].tasks.push(t);
+    if      (t.status === 'เสร็จแล้ว')   owners[owner].done++;
+    else if (t.status === 'กำลังทำ' || t.status === 'กำลังดำเนินการ') owners[owner].prog++;
+    else if (t.status === 'รอดำเนินการ' || t.status === 'ยังไม่เริ่ม') owners[owner].pend++;
+    else if (t.status === 'เกินกำหนด')   owners[owner].late++;
   });
   return owners;
 }
@@ -87,7 +88,7 @@ function renderOverloadSection(owners, totalTasks) {
     chips.innerHTML = overloaded.map(nm => {
       const v = owners[nm];
       const r = Math.round(v.total / avg * 10) / 10;
-      return `<button class="olchip" data-owner="${nm}">${nm} · ${v.total} งาน (${r}x)</button>`;
+      return `<button class="olchip" data-owner="${escapeAttr(nm)}">${escapeHtml(nm)} · ${v.total} งาน (${r}x)</button>`;
     }).join('');
     chips.querySelectorAll('.olchip').forEach(btn =>
       btn.addEventListener('click', () => showPersonDetail(btn.dataset.owner, owners))
@@ -127,18 +128,18 @@ function buildOlCard(nm, v, avg, ci) {
   const taskItems = nd.map(t => `
     <div class="oltrow">
       <span class="oltdot" style="background:${STATUS_DOT[t.status] || 'var(--s-pend)'}"></span>
-      <span class="olttxt">${t.detail}</span>
-      <span class="oltdate">${t.date.slice(5)}</span>
+      <span class="olttxt">${escapeHtml(t.detail)}</span>
+      <span class="oltdate">${escapeHtml(String(t.date || '').slice(5))}</span>
     </div>`).join('');
 
   return `
-    <div class="olcard" style="animation-delay:${ci * .07}s" data-owner="${nm}">
+    <div class="olcard" style="animation-delay:${ci * .07}s" data-owner="${escapeAttr(nm)}">
       <div class="olhead">
         <div class="olav" style="background:var(--accent)">
-          ${nm.replace('น้อง','').replace('พี่','').slice(0,2)}
+          ${escapeHtml(nm.replace('น้อง','').replace('พี่','').slice(0,2))}
         </div>
         <div>
-          <div class="olname">${nm}</div>
+          <div class="olname">${escapeHtml(nm)}</div>
           <div class="olsub">เสร็จแล้ว ${Math.round(pD)}%</div>
         </div>
         <div class="olratio">
@@ -164,7 +165,7 @@ function buildOlCard(nm, v, avg, ci) {
         <div class="oltlist">${taskItems}</div>
         ${more > 0 ? `<div class="olmore">+ อีก ${more} งาน</div>` : ''}
       ` : ''}
-      <button class="olcta" data-owner="${nm}">ดูงานทั้งหมด →</button>
+      <button class="olcta" data-owner="${escapeAttr(nm)}">ดูงานทั้งหมด →</button>
     </div>`;
 }
 
@@ -178,11 +179,12 @@ function renderBarChart(owners, sources) {
 
   bchart.innerHTML = sorted.map(([nm, v]) => {
     const pct = v.total ? Math.round(v.done / v.total * 100) : 0;
+    const color = ownerColor(nm);
     return `
-      <div class="brow" data-owner="${nm}">
-        <div class="bname" style="color:${ownerColor(nm)}">
-          <span class="bname-av" style="background:${ownerColor(nm)}">${ownerInitials(nm)}</span>
-          ${nm}
+      <div class="brow" data-owner="${escapeAttr(nm)}">
+        <div class="bname" style="color:${color}">
+          <span class="bname-av" style="background:${color}">${escapeHtml(ownerInitials(nm))}</span>
+          ${escapeHtml(nm)}
         </div>
         <div class="btrack">
           <div class="binner" style="width:${v.total / maxTotal * 100}%">
@@ -231,18 +233,21 @@ export function showPersonDetail(nm, owners) {
   if (pdtk) {
     pdtk.innerHTML = v.tasks
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map(t => `
-        <div class="tkrow" style="border-left-color:${t.sourceColor}">
-          <span class="tkdate">${t.date.slice(5)}</span>
-          <span class="tksrc" style="background:${t.sourceColor}22;color:${t.sourceColor}">
-            ${t.sourceName.slice(0, 6)}
+      .map(t => {
+        const sourceColor = safeHexColor(t.sourceColor, '#888888');
+        return `
+        <div class="tkrow" style="border-left-color:${sourceColor}">
+          <span class="tkdate">${escapeHtml(String(t.date || '').slice(5))}</span>
+          <span class="tksrc" style="background:${sourceColor}22;color:${sourceColor}">
+            ${escapeHtml(String(t.sourceName || '').slice(0, 6))}
           </span>
-          <span class="tkdet">${t.detail}</span>
+          <span class="tkdet">${escapeHtml(t.detail)}</span>
           <span class="sbtn ${STATUS_CLS[t.status] || 'spend'}"
                 style="pointer-events:none;font-size:10px;padding:2px 7px">
-            ${t.status}
+            ${escapeHtml(t.status)}
           </span>
-        </div>`).join('')
+        </div>`;
+      }).join('')
       || '<div style="color:var(--muted)">ไม่มีงาน</div>';
   }
 

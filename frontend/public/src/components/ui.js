@@ -2,6 +2,21 @@
 // File: frontend/src/components/ui.js
 // Shared UI utilities
 // ============================================================
+import { escapeAttr, escapeHtml } from '../lib/html.js';
+import {
+  PUBLISH_STATUS_LIST,
+  STATUS_CFG,
+  STATUS_LIST,
+  normalizePublishStatusValue,
+  normalizeTaskStatusValue,
+} from '../lib/status.js';
+import {
+  addDaysYmd,
+  formatDateCell,
+  formatDateHeader,
+  formatWeekday,
+  todayYmd,
+} from '../lib/date.js';
 
 // ── TOAST ─────────────────────────────────────────────────
 export function toast(type, title, body) {
@@ -9,7 +24,13 @@ export function toast(type, title, body) {
   if (!wrap) return;
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = `<div class="tt">${title}</div><div class="tb">${body}</div>`;
+  const titleEl = document.createElement('div');
+  titleEl.className = 'tt';
+  titleEl.textContent = title || '';
+  const bodyEl = document.createElement('div');
+  bodyEl.className = 'tb';
+  bodyEl.textContent = body || '';
+  el.append(titleEl, bodyEl);
   wrap.appendChild(el);
   setTimeout(() => {
     el.style.transition = 'opacity .25s, transform .25s';
@@ -19,20 +40,17 @@ export function toast(type, title, body) {
   }, 3000);
 }
 
-// ── STATUS ────────────────────────────────────────────────
-export const STATUS_LIST = ['ยังไม่เริ่ม','กำลังดำเนินการ','ลงระบบแล้ว','เสร็จแล้ว'];
-export const PUBLISH_STATUS_LIST = ['ยังไม่ได้ลง','กำลังดำเนินการ','ลงระบบแล้ว','เรียบร้อย'];
-
-export const STATUS_CFG = {
-  'เสร็จแล้ว':      { cls: 'sdone', dot: 'var(--s-done)' },
-  'เรียบร้อย':      { cls: 'sdone', dot: 'var(--s-done)' },
-  'ลงระบบแล้ว':     { cls: 'sdone2', dot: 'var(--s-done2)' },
-  'กำลังดำเนินการ': { cls: 'sprog', dot: 'var(--s-prog)' },
-  'กำลังทำ':        { cls: 'sprog', dot: 'var(--s-prog)' },
-  'ยังไม่เริ่ม':    { cls: 'spend', dot: 'var(--s-pend)' },
-  'ยังไม่ได้ลง':    { cls: 'spend', dot: 'var(--s-pend)' },
-  'รอดำเนินการ':    { cls: 'spend', dot: 'var(--s-pend)' },
-  'เกินกำหนด':      { cls: 'slate', dot: 'var(--s-late)' },
+export {
+  addDaysYmd as addDays,
+  formatDateCell,
+  formatDateHeader,
+  formatWeekday,
+  PUBLISH_STATUS_LIST,
+  STATUS_CFG,
+  STATUS_LIST,
+  normalizePublishStatusValue,
+  normalizeTaskStatusValue,
+  todayYmd as todayStr,
 };
 
 const OPTIMISTIC_STATUS_TTL_MS = 45000;
@@ -79,14 +97,16 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
     ? normalizePublishStatusValue(optimisticStatus || currentStatus)
     : normalizeTaskStatusValue(optimisticStatus || currentStatus);
   const options = isPublishStatus ? PUBLISH_STATUS_LIST : STATUS_LIST;
+  const sourceAttr = escapeAttr(sourceId);
+  const rowAttr = escapeAttr(rowNumber);
+  const colTypeAttr = escapeAttr(colType);
   const opts = options.map(s => {
-    const c = STATUS_CFG[s];
     return `<div class="dopt"
-      data-src="${sourceId}"
-      data-row="${rowNumber}"
-      data-status="${s}"
-      data-col-type="${colType}">
-      ${s}
+      data-src="${sourceAttr}"
+      data-row="${rowAttr}"
+      data-status="${escapeAttr(s)}"
+      data-col-type="${colTypeAttr}">
+      ${escapeHtml(s)}
       ${normalizedCurrentStatus === s ? '<span class="dchk">✓</span>' : ''}
     </div>`;
   }).join('');
@@ -94,31 +114,11 @@ export function statusDropdown(sourceId, rowNumber, currentStatus, colType = 'st
   const c = STATUS_CFG[normalizedCurrentStatus] || STATUS_CFG['ยังไม่เริ่ม'];
   return `
     <div class="swrap">
-      <button class="sbtn ${c.cls}" data-src="${sourceId}" data-row="${rowNumber}" data-col-type="${colType}">
-        ${normalizedCurrentStatus}<span class="ca" aria-hidden="true"></span>
+      <button class="sbtn ${c.cls}" data-src="${sourceAttr}" data-row="${rowAttr}" data-col-type="${colTypeAttr}">
+        ${escapeHtml(normalizedCurrentStatus)}<span class="ca" aria-hidden="true"></span>
       </button>
       <div class="sdd">${opts}</div>
     </div>`;
-}
-
-export function normalizeTaskStatusValue(status) {
-  const value = String(status || '').trim();
-  if (!value || value === 'รอดำเนินการ') return 'ยังไม่เริ่ม';
-  if (value === 'กำลังทำ' || value === 'เกินกำหนด') return 'กำลังดำเนินการ';
-  if (value === 'ยังไม่เริ่ม' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เสร็จแล้ว') {
-    return value;
-  }
-  return 'ยังไม่เริ่ม';
-}
-
-export function normalizePublishStatusValue(status) {
-  const value = String(status || '').trim();
-  if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
-  if (value === 'เสร็จแล้ว') return 'เรียบร้อย';
-  if (value === 'ยังไม่ได้ลง' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เรียบร้อย') {
-    return value;
-  }
-  return 'ยังไม่ได้ลง';
 }
 
 function closeStatusDropdowns() {
@@ -143,21 +143,23 @@ function bindStatusDropdownAutoClose() {
 }
 
 // ── BIND STATUS DROPDOWNS ─────────────────────────────────
+// Use event delegation: one listener per container instead of per-element.
+const _delegatedHandlers = new WeakMap();
+
 export function bindStatusDropdowns(container, onStatusChange) {
   bindStatusDropdownAutoClose();
 
-  container.querySelectorAll('.sbtn[data-src]').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      const dd  = btn.nextElementSibling;
-      const was = dd?.classList.contains('open');
-      closeStatusDropdowns();
-      if (!was && dd) dd.classList.add('open');
-    });
-  });
+  if (_delegatedHandlers.has(container)) {
+    _delegatedHandlers.get(container).onStatusChange = onStatusChange;
+    return;
+  }
 
-  container.querySelectorAll('.dopt').forEach(opt => {
-    opt.addEventListener('click', e => {
+  const handler = { onStatusChange };
+  _delegatedHandlers.set(container, handler);
+
+  container.addEventListener('click', e => {
+    const opt = e.target.closest('.dopt');
+    if (opt && container.contains(opt)) {
       e.stopPropagation();
       closeStatusDropdowns();
       const sourceId  = opt.dataset.src;
@@ -166,9 +168,18 @@ export function bindStatusDropdowns(container, onStatusChange) {
       const colType   = opt.dataset.colType || 'status';
       rememberOptimisticStatus(sourceId, rowNumber, colType, status);
       paintDropdownSelection(opt, status);
-      const result = onStatusChange(sourceId, rowNumber, status, colType);
+      const result = handler.onStatusChange(sourceId, rowNumber, status, colType);
       if (result?.catch) result.catch(err => console.error('Status update failed:', err));
-    });
+      return;
+    }
+    const btn = e.target.closest('.sbtn[data-src]');
+    if (btn && container.contains(btn)) {
+      e.stopPropagation();
+      const dd  = btn.nextElementSibling;
+      const was = dd?.classList.contains('open');
+      closeStatusDropdowns();
+      if (!was && dd) dd.classList.add('open');
+    }
   });
 }
 
@@ -179,49 +190,10 @@ function paintDropdownSelection(opt, status) {
 
   const cfg = STATUS_CFG[status] || STATUS_CFG['ยังไม่เริ่ม'];
   button.className = `sbtn ${cfg.cls}`;
-  button.innerHTML = `${status}<span class="ca" aria-hidden="true"></span>`;
+  button.innerHTML = `${escapeHtml(status)}<span class="ca" aria-hidden="true"></span>`;
 
   wrap.querySelectorAll('.dchk').forEach(check => check.remove());
   opt.insertAdjacentHTML('beforeend', '<span class="dchk">✓</span>');
-}
-
-// ── DATE HELPERS ──────────────────────────────────────────
-const MONTH_TH = ['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const DAY_TH   = ['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
-
-export function formatDateHeader(dateStr) {
-  const d = new Date(dateStr + 'T00:00:00');
-  const [y, m, day] = dateStr.split('-').map(Number);
-  return `${DAY_TH[d.getDay()]} · ${day} ${MONTH_TH[m]} ${y}`;
-}
-
-export function formatDateCell(dateStr) {
-  const [y, m, day] = String(dateStr || '').split('-');
-  if (!y || !m || !day) return dateStr || '';
-  return `${day.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
-}
-
-export function formatWeekday(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr + 'T00:00:00');
-  return DAY_TH[d.getDay()] || '';
-}
-
-export function todayStr() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export function addDays(dateStr, n) {
-  const d = new Date(dateStr + 'T00:00:00');
-  d.setDate(d.getDate() + n);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
 }
 
 // ── DOM HELPERS ───────────────────────────────────────────

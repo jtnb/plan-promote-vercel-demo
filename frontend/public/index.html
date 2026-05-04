@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=settings-source-dropdown-1">
+<link rel="stylesheet" href="./style.css?v=annual-realtime-3">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -28,7 +28,7 @@
     <div class="topbar-meta">
       <span class="live">SYNC LIVE</span>
       <span>BKK · <span id="login-clock">--:--</span></span>
-      <span>v1.0.0</span>
+          <span>Production</span>
     </div>
   </div>
 
@@ -39,7 +39,7 @@
           <div>
             <div class="lp-brandline">TODAY'S PROMOTION</div>
             <h2 class="lp-title">ตารางโปรโมตงานเพลง</h2>
-            <div class="lp-sub">Promotion Schedule - Q2/2026</div>
+            <div class="lp-sub" id="loginQuarterLabel">Promotion Schedule</div>
           </div>
           <div class="lp-counter">
             <span class="pulse"></span>
@@ -66,7 +66,7 @@
           <div class="sched-head">
             <div>
               <div class="sched-title">ตารางงานวันนี้</div>
-              <div class="sched-sub">อังคาร — 27 เมษายน 2026</div>
+              <div class="sched-sub" id="loginScheduleDate">วันนี้</div>
             </div>
             <span class="live-pill">LIVE</span>
           </div>
@@ -113,7 +113,7 @@
             <span class="dot"></span>
             SONG DE' WORKSPACE
           </span>
-          <a href="https://mail.google.com/mail/?view=cm&fs=1&to=jantanath.pang@gmil.com" target="_blank" rel="noopener" class="help-link mail-link">ต้องการความช่วยเหลือ?</a>
+          <a href="https://mail.google.com/mail/?view=cm&fs=1&to=jantanath.pang@gmail.com" target="_blank" rel="noopener" class="help-link mail-link">ต้องการความช่วยเหลือ?</a>
         </div>
 
         <div class="rp-mid">
@@ -151,11 +151,11 @@
           </button>
 
           <div class="signin-hint">
-            สำหรับทีมงานและผู้ดูแลแอคเคาท์เท่านั้น · <a href="https://mail.google.com/mail/?view=cm&fs=1&to=jantanath.pang@gmil.com" target="_blank" rel="noopener" class="mail-link">ขอสิทธิ์เข้าใช้งาน</a>
+            สำหรับทีมงานและผู้ดูแลแอคเคาท์เท่านั้น · <a href="https://mail.google.com/mail/?view=cm&fs=1&to=jantanath.pang@gmail.com" target="_blank" rel="noopener" class="mail-link">ขอสิทธิ์เข้าใช้งาน</a>
           </div>
 
           <div class="rp-foot">
-            <span>© 2026 SONG DE' MUSIC</span>
+            <span>© <span id="copyrightYear">2026</span> SONG DE' MUSIC</span>
           </div>
         </div>
       </section>
@@ -178,13 +178,13 @@
     <nav class="nav">
       <button class="nav-btn active" data-page="dash">แดชบอร์ด</button>
       <div class="nav-dd" id="tableNavDropdown">
-        <button class="nav-btn nav-dd-btn" data-page="table" data-table-nav-toggle="1" id="tableNavBtn" type="button" aria-haspopup="menu" aria-expanded="false" onclick="window.__ppToggleTableNav?.(event)">
+        <button class="nav-btn nav-dd-btn" data-page="table" data-table-nav-toggle="1" id="tableNavBtn" type="button" aria-haspopup="menu" aria-expanded="false">
           <span>ตารางงาน</span>
           <span class="nav-caret" aria-hidden="true"></span>
         </button>
         <div class="nav-dd-menu" id="tableNavMenu" role="menu" hidden>
-          <button type="button" role="menuitemradio" data-table-mode="promote" aria-checked="true" onclick="window.__ppSelectTableMode?.(event, 'promote')">ตารางโปรโมตเพลง</button>
-          <button type="button" role="menuitemradio" data-table-mode="annual" aria-checked="false" onclick="window.__ppSelectTableMode?.(event, 'annual')">ตารางแผนประจำปี</button>
+          <button type="button" role="menuitemradio" data-table-mode="promote" aria-checked="true">ตารางโปรโมตเพลง</button>
+          <button type="button" role="menuitemradio" data-table-mode="annual" aria-checked="false">ตารางแผนประจำปี</button>
         </div>
       </div>
       <button class="nav-btn" data-page="report">รายงาน</button>
@@ -444,28 +444,50 @@
     </div>
 
     <div class="table-mode-view table-annual-view" id="tableAnnualView" hidden>
-      <div class="annual-shell">
-        <div class="annual-card">
-          <div class="annual-head">
-            <div>
-              <div class="annual-kicker">YEARLY PLAN</div>
-              <h2>ตารางแผนประจำปี</h2>
-              <p>ดึงข้อมูลจาก Google Sheet แผนประจำปี เพื่อดูภาพรวมโปรเจกต์และ milestone แยกจากตารางโปรโมตเพลง</p>
-            </div>
-            <button class="annual-refresh-btn" id="annualRefreshBtn" type="button">รีเฟรชแผน</button>
-          </div>
-          <div class="annual-meta" id="annualPlanMeta">กำลังเตรียมข้อมูล...</div>
-          <div class="annual-table-wrap">
-            <table class="annual-table">
-              <thead id="annualPlanHead"></thead>
-              <tbody id="annualPlanBody"></tbody>
-            </table>
-          </div>
-          <div class="annual-empty" id="annualPlanEmpty" hidden>
-            <strong>ยังไม่มีข้อมูลในตารางแผนประจำปี</strong>
-            <span>เมื่อเพิ่มข้อมูลใน Google Sheet แล้ว ระบบจะแสดงรายการที่นี่</span>
-          </div>
+      <div class="annual-head">
+        <div class="annual-head-left">
+          <h2 class="annual-head-title">ตารางแผนประจำปี</h2>
+          <span class="annual-meta" id="annualMeta"></span>
         </div>
+        <div class="annual-head-right">
+          <label class="annual-search-wrap" aria-label="ค้นหาในตารางแผนประจำปี">
+            <span class="annual-search-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20">
+                <circle cx="8.5" cy="8.5" r="4.75"></circle>
+                <path d="M12.2 12.2 16 16"></path>
+              </svg>
+            </span>
+            <input id="annualSearch" class="annual-search" type="search" placeholder="ค้นหา...">
+          </label>
+          <select id="annualMonthFilter" class="annual-month-filter" aria-label="กรองเดือน">
+            <option value="">ทุกเดือน</option>
+          </select>
+          <select id="annualYearFilter" class="annual-year-filter" aria-label="กรองปี ค.ศ.">
+            <option value="">ทุกปี</option>
+          </select>
+          <button id="annualClearFilter" class="annual-clear-filter" type="button" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+              <path d="M5 19 19 5"/>
+            </svg>
+            <span>ล้างตัวกรอง</span>
+          </button>
+          <button class="annual-refresh-btn" type="button" aria-label="รีเฟรชตารางแผนประจำปี">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 6v5h-5"/>
+              <path d="M4 18v-5h5"/>
+              <path d="M18.4 9A7 7 0 0 0 6.2 6.8L4 9"/>
+              <path d="M5.6 15a7 7 0 0 0 12.2 2.2L20 15"/>
+            </svg>
+            <span>รีเฟรช</span>
+          </button>
+        </div>
+      </div>
+      <div class="tscroll annual-scroll">
+        <table class="annual-table">
+          <thead id="annualPlanHead"></thead>
+          <tbody id="annualPlanBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -548,17 +570,17 @@
         <div class="source-library-head">
           <div>
             <div class="seclbl">GOOGLE SHEET SOURCES</div>
-            <div class="source-library-copy">เพิ่ม source ครั้งเดียว แล้วเลือกปลายทาง sync จาก dropdown</div>
+            <div class="source-library-copy">เพิ่ม Google Sheet ครั้งเดียว แล้วนำไปใช้ได้ทุกที่ในระบบ</div>
           </div>
           <div class="source-summary" id="sourceSummary"></div>
         </div>
         <div class="scards" id="scards"></div>
-        <button class="addbtn" id="addbtn" type="button">+ เพิ่ม Google Sheet Source</button>
+        <button class="addbtn" id="addbtn" type="button"><span class="addbtn-icon">+</span> เพิ่ม Google Sheet Source</button>
 
         <div class="addform" id="addform">
           <div class="fgrid">
             <div class="field">
-              <label>Source Type</label>
+              <label>ประเภทแหล่งข้อมูล</label>
               <select id="fsourceType" class="source-type-select">
                 <option value="promote">ตารางโปรโมตเพลง</option>
                 <option value="annual">ตารางแผนประจำปี</option>
@@ -566,21 +588,23 @@
               <span class="fhint" id="sourceTypeNote">Sync ข้อมูลไปตารางโปรโมตเพลง</span>
             </div>
             <div class="field">
-              <label id="fnameLabel">ชื่อเพลง / Project</label>
-              <input type="text" id="fn" placeholder="เช่น ฮักแท้แต่เก่า">
+              <label id="fnameLabel">ชื่อเพลง</label>
+              <input type="text" id="fn" placeholder="เช่น ฮักแท้แต่เก่า" aria-describedby="fn-error" aria-invalid="false">
+              <span class="fhint ferr" id="fn-error" hidden></span>
             </div>
           </div>
           <div class="fgrid">
             <div class="field">
-              <label>Sheet Tab Name</label>
-              <input type="text" id="fsh" value="Sheet1">
-              <span class="fhint">ชื่อ tab ใน Google Sheet</span>
+              <label>ชื่อแท็บ</label>
+              <input type="text" id="fsh" placeholder="เช่น ชีต1" aria-describedby="fsh-error" aria-invalid="false">
+              <span class="fhint ferr" id="fsh-error" hidden></span>
             </div>
           </div>
           <div class="fgrid full">
             <div class="field">
-              <label>Google Sheet URL</label>
-              <input type="text" id="fu" placeholder="https://docs.google.com/spreadsheets/d/...">
+              <label>ลิงก์ Google Sheet</label>
+              <input type="text" id="fu" placeholder="https://docs.google.com/spreadsheets/d/..." aria-describedby="fu-error" aria-invalid="false">
+              <span class="fhint ferr" id="fu-error" hidden></span>
             </div>
           </div>
           <div class="color-row">
@@ -642,7 +666,7 @@
     <input type="hidden" id="em-id">
     <div class="em-grid">
       <div class="field">
-        <label>Source Type</label>
+        <label>ประเภทแหล่งข้อมูล</label>
         <select id="em-source-type" class="source-type-select">
           <option value="promote">ตารางโปรโมตเพลง</option>
           <option value="annual">ตารางแผนประจำปี</option>
@@ -670,91 +694,8 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script>
-  window.__PP_DEV_BYPASS = (() => {
-    const params = new URLSearchParams(window.location.search);
-    const hashDev = window.location.hash === '#dev';
-    const localHost = ['', 'localhost', '127.0.0.1'].includes(window.location.hostname);
-    const localRuntime = window.location.protocol === 'file:' || localHost;
-    const requested = params.get('dev') === '1' || hashDev;
-    if (!localRuntime) {
-      localStorage.removeItem('pp_dev_bypass');
-      return false;
-    }
-    if (localRuntime && requested) localStorage.setItem('pp_dev_bypass', '1');
-    return localRuntime && (requested || localStorage.getItem('pp_dev_bypass') === '1');
-  })();
-
-  window.enablePlanPromoteDevBypass = () => {
-    const localHost = ['', 'localhost', '127.0.0.1'].includes(window.location.hostname);
-    const localRuntime = window.location.protocol === 'file:' || localHost;
-    if (!localRuntime) {
-      console.warn('Dev bypass ใช้ได้เฉพาะ file://, localhost หรือ 127.0.0.1');
-      return false;
-    }
-    localStorage.setItem('pp_dev_bypass', '1');
-    const params = new URLSearchParams(window.location.search);
-    params.set('dev', '1');
-    window.location.search = params.toString();
-    return true;
-  };
-
-  window.disablePlanPromoteDevBypass = () => {
-    localStorage.removeItem('pp_dev_bypass');
-    const url = new URL(window.location.href);
-    url.searchParams.delete('dev');
-    url.hash = '';
-    window.location.href = url.toString();
-    return true;
-  };
-</script>
-<script>
-  window.__ppToggleTableNav = window.__ppToggleTableNav || function(event){
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-    event?.stopImmediatePropagation?.();
-    const menu = document.getElementById('tableNavMenu');
-    const btn = document.getElementById('tableNavBtn');
-    if (!menu || !btn) return;
-    const shouldOpen = menu.hidden;
-    menu.hidden = !shouldOpen;
-    btn.setAttribute('aria-expanded', String(shouldOpen));
-  };
-  window.__ppSelectTableMode = window.__ppSelectTableMode || function(event, mode){
-    event?.preventDefault?.();
-    event?.stopPropagation?.();
-    event?.stopImmediatePropagation?.();
-    const safeMode = mode === 'annual' ? 'annual' : 'promote';
-    localStorage.setItem('pp_table_mode', safeMode);
-    localStorage.setItem('pp_page', 'table');
-    document.querySelectorAll('[data-table-mode]').forEach(btn => {
-      const active = btn.dataset.tableMode === safeMode;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', String(active));
-    });
-    const menu = document.getElementById('tableNavMenu');
-    const btn = document.getElementById('tableNavBtn');
-    if (menu) menu.hidden = true;
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-    document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
-    document.getElementById('page-table')?.classList.add('active');
-    document.querySelectorAll('[data-page]').forEach(navBtn => navBtn.classList.remove('active'));
-    btn?.classList.add('active');
-    const promoteView = document.getElementById('tablePromoteView');
-    const annualView = document.getElementById('tableAnnualView');
-    if (promoteView) promoteView.hidden = safeMode !== 'promote';
-    if (annualView) annualView.hidden = safeMode !== 'annual';
-  };
-  document.addEventListener('click', event => {
-    if (!event.target.closest?.('#tableNavDropdown')) {
-      const menu = document.getElementById('tableNavMenu');
-      const btn = document.getElementById('tableNavBtn');
-      if (menu) menu.hidden = true;
-      if (btn) btn.setAttribute('aria-expanded', 'false');
-    }
-  });
-</script>
-<script type="module" src="./src/app.js?v=settings-source-dropdown-1"></script>
+<script src="./src/bootstrap.js?v=prod-hardening-2"></script>
+<script type="module" src="./src/app.js?v=annual-realtime-3"></script>
 
 </body>
 </html>

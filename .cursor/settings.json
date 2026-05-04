@@ -1,0 +1,13 @@
+{
+  "plugins": {
+    "vercel": {
+      "enabled": true
+    },
+    "firebase": {
+      "enabled": true
+    },
+    "postman": {
+      "enabled": true
+    }
+  }
+}

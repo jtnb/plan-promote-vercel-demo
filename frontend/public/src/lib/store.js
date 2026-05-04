@@ -2,6 +2,11 @@
 // File: frontend/src/lib/store.js
 // Central state — ทุก component อ่าน/เขียนที่นี่
 // ============================================================
+import {
+  normalizePublishStatusValue,
+  normalizeTaskStatusValue,
+} from './status.js';
+import { formatWeekday } from './date.js';
 
 // ── STATE ─────────────────────────────────────────────────
 export const state = {
@@ -21,6 +26,9 @@ export const state = {
   lastSync: null,
   latestActivities: [],
   pendingActivities: [],
+  dashboard: {
+    renderSignatures: null,
+  },
 
   // Filters (table page)
   filters: {
@@ -65,7 +73,7 @@ export function getFilteredTasks() {
 const COLUMN_FILTERS = {
   no: t => [t.order, t.rowNumber, t.id],
   date: t => [t.date],
-  day: t => [t.day, computeWeekday(t.date)],
+  day: t => [t.day, formatWeekday(t.date)],
   time: t => [t.time],
   type: t => [t.type],
   title: t => [t.title],
@@ -119,11 +127,11 @@ function hasVisibleDetail(task) {
 }
 
 function withComputedWeekday(task) {
-  const day = computeWeekday(task.date);
+  const day = formatWeekday(task.date);
   return {
     ...task,
-    status: normalizeTaskStatus(task.status),
-    publishStatus: normalizePublishStatus(task.publishStatus),
+    status: normalizeTaskStatusValue(task.status),
+    publishStatus: normalizePublishStatusValue(task.publishStatus),
     day,
     _searchText: buildSearchText(task, day),
   };
@@ -144,32 +152,6 @@ function buildSearchText(task, day) {
     task.size,
     day,
   ].map(value => String(value || '').toLowerCase()).join(' ');
-}
-
-function normalizeTaskStatus(status) {
-  const value = String(status || '').trim();
-  if (!value || value === 'รอดำเนินการ') return 'ยังไม่เริ่ม';
-  if (value === 'กำลังทำ' || value === 'เกินกำหนด') return 'กำลังดำเนินการ';
-  if (value === 'ยังไม่เริ่ม' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เสร็จแล้ว') {
-    return value;
-  }
-  return 'ยังไม่เริ่ม';
-}
-
-function normalizePublishStatus(status) {
-  const value = String(status || '').trim();
-  if (!value || value === 'ยังไม่เริ่ม') return 'ยังไม่ได้ลง';
-  if (value === 'เสร็จแล้ว') return 'เรียบร้อย';
-  if (value === 'ยังไม่ได้ลง' || value === 'กำลังดำเนินการ' || value === 'ลงระบบแล้ว' || value === 'เรียบร้อย') {
-    return value;
-  }
-  return 'ยังไม่ได้ลง';
-}
-
-function computeWeekday(dateStr) {
-  if (!dateStr) return '';
-  const date = new Date(dateStr + 'T00:00:00');
-  return ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'][date.getDay()] || '';
 }
 
 // ── TASK UPDATER (Optimistic) ─────────────────────────────

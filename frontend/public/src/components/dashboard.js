@@ -1,22 +1,103 @@
 // ============================================================
 // File: frontend/src/components/dashboard.js
 // ============================================================
-import { setText, todayStr, addDays, formatDateHeader } from './ui.js?v=local-date-4';
+import { setText, todayStr, addDays } from './ui.js?v=local-date-4';
+import { escapeHtml, escapeHtmlWithBreaks, safeCssColor, safeHexColor } from '../lib/html.js';
 
 export function renderDash(state, stats) {
-  renderSetupMode(state);
-  renderKPIs(state, stats);
-  renderHeroMeta(state);
-  renderSourceProgress(state);
-  renderDeadlineAlerts(state);
-  renderActivityLog(state);
+  const derived = buildDashDerivedData(state);
+  const signatures = buildDashSignatures(derived, stats);
+  const prev = state.dashboard?.renderSignatures || {};
+
+  if (prev.setup !== signatures.setup) renderSetupMode(derived);
+  if (prev.kpis !== signatures.kpis) renderKPIs(derived, stats);
+  if (prev.hero !== signatures.hero) renderHeroMeta(derived);
+  if (prev.sourceProgress !== signatures.sourceProgress) renderSourceProgress(derived);
+  if (prev.deadlineAlerts !== signatures.deadlineAlerts) renderDeadlineAlerts(derived);
+  if (prev.activityLog !== signatures.activityLog) renderActivityLog(derived);
+
+  state.dashboard = state.dashboard || {};
+  state.dashboard.renderSignatures = signatures;
 }
 
-function getEffectiveSources(state) {
-  const sourceList = Array.isArray(state.sources) ? state.sources.filter(Boolean) : [];
+function buildDashDerivedData(state) {
+  const tasks = Array.isArray(state.tasks) ? state.tasks.filter(Boolean) : [];
+  const sources = getDerivedSources(state.sources, tasks);
+  const tasksBySource = tasks.reduce((map, task) => {
+    const key = String(task?.sourceId || '').trim();
+    if (!key) return map;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(task);
+    return map;
+  }, new Map());
+
+  const today = todayStr();
+  const deadline = addDays(today, 2);
+  const urgentTasks = tasks
+    .filter(t => t.status !== 'เสร็จแล้ว' && t.date && t.date <= deadline)
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  const recentActivities = Array.isArray(state.latestActivities)
+    ? state.latestActivities
+        .filter(Boolean)
+        .slice()
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+        .slice(0, 20)
+    : [];
+
+  const taskSummary = tasks.reduce((acc, task) => {
+    if (task.publishStatus === 'เรียบร้อย') acc.publishDone += 1;
+    if (task.status !== 'เสร็จแล้ว' && task.date && task.date <= deadline) acc.urgent48h += 1;
+    switch (task.publishStatus) {
+      case 'เรียบร้อย': acc.weightedProgress += 100; break;
+      case 'ลงระบบแล้ว': acc.weightedProgress += 60; break;
+      case 'กำลังดำเนินการ': acc.weightedProgress += 25; break;
+      default: break;
+    }
+    return acc;
+  }, { publishDone: 0, urgent48h: 0, weightedProgress: 0 });
+
+  const sourceProgress = sources.map(source => {
+    const rows = tasksBySource.get(String(source.id)) || [];
+    const counts = rows.reduce((acc, task) => {
+      switch (task.publishStatus) {
+        case 'เรียบร้อย': acc.done += 1; acc.weighted += 100; break;
+        case 'ลงระบบแล้ว': acc.live += 1; acc.weighted += 60; break;
+        case 'กำลังดำเนินการ': acc.prog += 1; acc.weighted += 25; break;
+        default: acc.pend += 1; break;
+      }
+      return acc;
+    }, { done: 0, live: 0, prog: 0, pend: 0, weighted: 0 });
+    const total = rows.length;
+    const pct = total ? Math.round(counts.weighted / total) : 0;
+    return {
+      ...source,
+      total,
+      pct,
+      col: pct >= 70 ? 'var(--sb-done)' : pct >= 40 ? 'var(--sb-prog)' : 'var(--sb-pend)',
+      ...counts,
+    };
+  });
+
+  return {
+    ...state,
+    tasks,
+    sources,
+    tasksBySource,
+    urgentTasks,
+    recentActivities,
+    taskSummary,
+    sourceProgress,
+    hasSources: sources.length > 0,
+    today,
+    tomorrow: addDays(today, 1),
+  };
+}
+
+function getDerivedSources(stateSources, taskList) {
+  const sourceList = Array.isArray(stateSources) ? stateSources.filter(Boolean) : [];
   if (sourceList.length) return sourceList;
 
-  const taskList = Array.isArray(state.tasks) ? state.tasks : [];
   const seen = new Map();
   taskList.forEach(task => {
     const sourceId = String(task?.sourceId || '').trim();
@@ -32,14 +113,23 @@ function getEffectiveSources(state) {
   return [...seen.values()];
 }
 
-function hasConnectedSources(state) {
-  return getEffectiveSources(state).length > 0;
+function buildDashSignatures(state, stats) {
+  const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
+  const pct = stats.total ? Math.round(totals.weightedProgress / stats.total) : 0;
+  return {
+    setup: `${state.loading ? 1 : 0}:${state.hasSources ? 1 : 0}`,
+    kpis: [stats.total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
+    hero: [state.user?.name || '', state.user?.role || '', state.lastSync?.toISOString?.() || ''].join('|'),
+    sourceProgress: (state.sourceProgress || []).map(s => [s.id, s.total, s.pct, s.done, s.live, s.prog, s.pend].join(':')).join(';'),
+    deadlineAlerts: [state.hasSources ? 1 : 0, state.today, state.tomorrow, (state.urgentTasks || []).map(t => [t.id, t.date, t.sourceId, t.type, t.detail, t.owner].join(':')).join(';')].join('|'),
+    activityLog: [state.hasSources ? 1 : 0, (state.recentActivities || []).map(a => [a.id, a.updatedAt, a.fromStatus, a.toStatus, a.detail, a.actor, a.scopeLabel].join(':')).join(';')].join('|'),
+  };
 }
 
 function renderSetupMode(state) {
   const page = document.getElementById('page-dash');
   const card = document.getElementById('dashSetupCard');
-  const isOnboarding = !state.loading && !hasConnectedSources(state);
+  const isOnboarding = !state.loading && !state.hasSources;
   page?.classList.toggle('dash-onboarding', isOnboarding);
   if (card) card.hidden = !isOnboarding;
 }
@@ -67,155 +157,289 @@ function renderHeroMeta(state) {
 
 // ── KPI CARDS ─────────────────────────────────────────────
 function renderKPIs(state, stats) {
-  const sources = getEffectiveSources(state);
-  const today = todayStr();
-  const deadline = addDays(today, 2);
-  const totals = state.tasks.reduce((acc, task) => {
-    if (task.publishStatus === 'เรียบร้อย') acc.publishDone += 1;
-    if (task.status !== 'เสร็จแล้ว' && task.date && task.date <= deadline) acc.urgent48h += 1;
-    switch (task.publishStatus) {
-      case 'เรียบร้อย': acc.weightedProgress += 100; break;
-      case 'ลงระบบแล้ว': acc.weightedProgress += 60; break;
-      case 'กำลังดำเนินการ': acc.weightedProgress += 25; break;
-      default: break;
-    }
-    return acc;
-  }, { publishDone: 0, urgent48h: 0, weightedProgress: 0 });
+  const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
   const pct = stats.total ? Math.round(totals.weightedProgress / stats.total) : 0;
 
   setText('k-total', stats.total);
-  setText('k-done',  totals.publishDone);
-  setText('k-pct',   pct + '%');
-  setText('k-urg',   totals.urgent48h);
-  setText('k-src',   sources.length);
+  setText('k-done', totals.publishDone);
+  setText('k-pct', pct + '%');
+  setText('k-urg', totals.urgent48h);
+  setText('k-src', state.sources.length);
   setText('k-done-t', `จาก ${stats.total} งาน`);
-  setText('k-urg-t',  'งานค้างและคิวเร่ง');
+  setText('k-urg-t', 'งานค้างและคิวเร่ง');
 }
 
 // ── SOURCE PROGRESS ───────────────────────────────────────
 function renderSourceProgress(state) {
   const grid = document.getElementById('spGrid');
   if (!grid) return;
-  const sources = getEffectiveSources(state);
 
-  if (!sources.length) {
-    grid.innerHTML = `
-      <div class="dash-empty sp-empty">
-        <div class="empty-title">ยังไม่มีข้อมูลความคืบหน้าของเพลง</div>
-        <div class="empty-copy empty-copy-inline">เพิ่ม Google Sheet ในหน้าตั้งค่าเพื่อเริ่มติดตามแต่ละเพลง</div>
-      </div>`;
+  if (!state.hasSources) {
+    replaceChildren(grid, makeDashEmpty('ยังไม่มีข้อมูลความคืบหน้าของเพลง', 'เพิ่ม Google Sheet ในหน้าตั้งค่าเพื่อเริ่มติดตามแต่ละเพลง', 'sp-empty'));
     return;
   }
 
-  const tasksBySource = state.tasks.reduce((map, task) => {
-    const key = String(task.sourceId || '');
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(task);
-    return map;
-  }, new Map());
+  const sourceProgress = state.sourceProgress || [];
+  const prevNodes = new Map(Array.from(grid.children).map(node => [node.dataset.sourceId, node]));
+  const nextNodes = [];
 
-  grid.innerHTML = sources.map(s => {
-    const rows = tasksBySource.get(String(s.id)) || [];
-    const done = rows.filter(t => t.publishStatus === 'เรียบร้อย').length;
-    const live = rows.filter(t => t.publishStatus === 'ลงระบบแล้ว').length;
-    const prog = rows.filter(t => t.publishStatus === 'กำลังดำเนินการ').length;
-    const pend = rows.filter(t => t.publishStatus === 'ยังไม่ได้ลง').length;
-    const total = rows.length;
-    const weighted = rows.reduce((sum, task) => {
-      switch (task.publishStatus) {
-        case 'เรียบร้อย': return sum + 100;
-        case 'ลงระบบแล้ว': return sum + 60;
-        case 'กำลังดำเนินการ': return sum + 25;
-        default: return sum;
-      }
-    }, 0);
-    const pct = total ? Math.round(weighted / total) : 0;
-    const col = pct >= 70 ? 'var(--sb-done)' : pct >= 40 ? 'var(--sb-prog)' : 'var(--sb-pend)';
+  sourceProgress.forEach(s => {
+    const existing = prevNodes.get(String(s.id));
+    if (existing) {
+      updateSourceProgressCard(existing, s);
+      nextNodes.push(existing);
+      prevNodes.delete(String(s.id));
+      return;
+    }
+    nextNodes.push(createSourceProgressCard(s));
+  });
 
-    return `
-      <div class="sp-card" style="--src-color:${s.color}">
-        <div class="sp-head">
-          <span class="sp-disc" style="--src-color:${s.color}"></span>
-          <span class="sp-name">${s.name}</span>
-          <span class="sp-pct" style="color:${col}">${pct}%</span>
-        </div>
-        <div class="sp-bar">
-          <div class="sp-seg" style="width:${total ? done/total*100 : 0}%;background:var(--sb-done)"></div>
-          <div class="sp-seg" style="width:${total ? live/total*100 : 0}%;background:var(--sb-live)"></div>
-          <div class="sp-seg" style="width:${total ? prog/total*100 : 0}%;background:var(--sb-prog)"></div>
-          <div class="sp-seg" style="width:${total ? pend/total*100 : 0}%;background:var(--sb-pend)"></div>
-        </div>
-        <div class="sp-stats">
-          <span class="sp-stat">เรียบร้อย <b>${done}</b></span>
-          <span class="sp-stat">ลงระบบแล้ว <b>${live}</b></span>
-          <span class="sp-stat">กำลังดำเนินการ <b>${prog}</b></span>
-          <span class="sp-stat">ยังไม่ได้ลง <b>${pend}</b></span>
-        </div>
-      </div>`;
-  }).join('');
+  replaceChildren(grid, nextNodes);
 }
 
 // ── DEADLINE ALERTS ───────────────────────────────────────
 function renderDeadlineAlerts(state) {
-  const tasks = state.tasks || [];
-  const hasSources = hasConnectedSources(state);
-  const today = todayStr();
-  const tomorrow = addDays(today, 1);
-  const urgent = tasks
-    .filter(t => t.status !== 'เสร็จแล้ว' && t.date && t.date <= addDays(today, 2))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const list = document.getElementById('dlList');
+  if (!list) return;
+  const urgent = state.urgentTasks || [];
 
   setText('dlBadge', urgent.length + ' งาน');
 
-  const list = document.getElementById('dlList');
-  if (!list) return;
-
-  if (!hasSources) {
-    list.innerHTML = `
-      <div class="dash-empty">
-        <div class="empty-title">ยังไม่มีรายการงานด่วน</div>
-        <div class="empty-copy empty-copy-inline">เพิ่ม Google Sheet ก่อน เพื่อให้ระบบติดตามงานที่ต้องส่งภายใน 48 ชั่วโมง</div>
-      </div>`;
+  if (!state.hasSources) {
+    replaceChildren(list, makeDashEmpty('ยังไม่มีรายการงานด่วน', 'เพิ่ม Google Sheet ก่อน เพื่อให้ระบบติดตามงานที่ต้องส่งภายใน 48 ชั่วโมง'));
     return;
   }
 
-  list.innerHTML = urgent.length
-    ? urgent.map(t => {
-        const isLate = t.date < today;
-        const isUrgentSoon = t.date === today || t.date === tomorrow;
-        const overdueDate = `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}`;
-        const shortDate = isLate
-          ? `เกินกำหนด<span class="dl-time-sub">${overdueDate}</span>`
-          : `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}`;
-        return `
-          <div class="dl-row${isLate ? '' : ' warn'}">
-            <span class="dl-time">${shortDate}</span>
-            <span class="dl-song-stack">
-              <span class="dl-src" style="background:${t.sourceColor}22;color:${t.sourceColor}">
-                ${escapeHtml(t.sourceName)}
-              </span>
-              <span class="dl-type">${escapeHtml(t.type || 'ไม่ระบุประเภทงาน')}</span>
-            </span>
-            <span class="dl-detail">${escapeHtml(t.detail || 'ไม่ระบุ')}${isUrgentSoon ? ' <span class="dl-urgent-badge">ด่วน!</span>' : ''}</span>
-            <span class="dl-owner-tag">${escapeHtml(t.owner || 'ยังไม่ระบุ')}</span>
-          </div>`;
-      }).join('')
-    : '<div class="dash-empty">ไม่มีงานด่วนใน 48 ชั่วโมงข้างหน้า</div>';
+  if (!urgent.length) {
+    replaceChildren(list, makeDashEmpty('ไม่มีงานด่วนใน 48 ชั่วโมงข้างหน้า'));
+    return;
+  }
+
+  const prevNodes = new Map(Array.from(list.children).map(node => [node.dataset.taskId, node]));
+  const nextNodes = [];
+
+  urgent.forEach(t => {
+    const existing = prevNodes.get(String(t.id));
+    if (existing) {
+      updateDeadlineAlertRow(existing, t, state);
+      nextNodes.push(existing);
+      prevNodes.delete(String(t.id));
+      return;
+    }
+    nextNodes.push(createDeadlineAlertRow(t, state));
+  });
+
+  replaceChildren(list, nextNodes);
 }
 
 // ── ACTIVITY LOG ──────────────────────────────────────────
 function renderActivityLog(state) {
   const list = document.getElementById('actList');
   if (!list) return;
-  const activities = state.latestActivities || [];
-  const hasSources = hasConnectedSources(state);
+  const recentUpdates = state.recentActivities || [];
 
-  const recentUpdates = activities
-    .slice()
-    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))
-    .slice(0, 20);
+  if (!recentUpdates.length) {
+    replaceChildren(list, makeDashEmpty('ยังไม่มีรายการอัปเดตล่าสุด', state.hasSources
+      ? 'รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุดจากทีม'
+      : 'เมื่อเชื่อม Google Sheet แล้ว รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุด', 'act-empty', 'act-empty-title', 'act-empty-copy'));
+    return;
+  }
 
-  const STATUS_COLOR = {
+  const prevNodes = new Map(Array.from(list.children).map(node => [node.dataset.activityId, node]));
+  const nextNodes = [];
+
+  recentUpdates.forEach(activity => {
+    const existing = prevNodes.get(String(activity.id));
+    if (existing) {
+      updateActivityRow(existing, activity);
+      nextNodes.push(existing);
+      prevNodes.delete(String(activity.id));
+      return;
+    }
+    nextNodes.push(createActivityRow(activity));
+  });
+
+  replaceChildren(list, nextNodes);
+}
+
+function createSourceProgressCard(s) {
+  const card = document.createElement('div');
+  card.className = 'sp-card';
+  card.dataset.sourceId = String(s.id);
+  const sourceColor = safeCssColor(s.color, '#d38a1f');
+  card.innerHTML = `
+    <div class="sp-head">
+      <span class="sp-disc" style="--src-color:${sourceColor}"></span>
+      <span class="sp-name"></span>
+      <span class="sp-pct"></span>
+    </div>
+    <div class="sp-bar">
+      <div class="sp-seg sp-seg-done"></div>
+      <div class="sp-seg sp-seg-live"></div>
+      <div class="sp-seg sp-seg-prog"></div>
+      <div class="sp-seg sp-seg-pend"></div>
+    </div>
+    <div class="sp-stats">
+      <span class="sp-stat">เรียบร้อย <b class="sp-done"></b></span>
+      <span class="sp-stat">ลงระบบแล้ว <b class="sp-live"></b></span>
+      <span class="sp-stat">กำลังดำเนินการ <b class="sp-prog"></b></span>
+      <span class="sp-stat">ยังไม่ได้ลง <b class="sp-pend"></b></span>
+    </div>`;
+  updateSourceProgressCard(card, s);
+  return card;
+}
+
+function updateSourceProgressCard(card, s) {
+  const sourceColor = safeCssColor(s.color, '#d38a1f');
+  card.style.setProperty('--src-color', sourceColor);
+  const nameEl = card.querySelector('.sp-name');
+  const pctEl = card.querySelector('.sp-pct');
+  const doneEl = card.querySelector('.sp-done');
+  const liveEl = card.querySelector('.sp-live');
+  const progEl = card.querySelector('.sp-prog');
+  const pendEl = card.querySelector('.sp-pend');
+  const doneBar = card.querySelector('.sp-seg-done');
+  const liveBar = card.querySelector('.sp-seg-live');
+  const progBar = card.querySelector('.sp-seg-prog');
+  const pendBar = card.querySelector('.sp-seg-pend');
+  const discEl = card.querySelector('.sp-disc');
+  if (discEl) discEl.style.setProperty('--src-color', sourceColor);
+  if (nameEl) nameEl.textContent = s.name;
+  if (pctEl) {
+    pctEl.textContent = `${s.pct}%`;
+    pctEl.style.color = s.col;
+  }
+  if (doneEl) doneEl.textContent = String(s.done);
+  if (liveEl) liveEl.textContent = String(s.live);
+  if (progEl) progEl.textContent = String(s.prog);
+  if (pendEl) pendEl.textContent = String(s.pend);
+  if (doneBar) doneBar.style.width = `${s.total ? s.done / s.total * 100 : 0}%`;
+  if (liveBar) liveBar.style.width = `${s.total ? s.live / s.total * 100 : 0}%`;
+  if (progBar) progBar.style.width = `${s.total ? s.prog / s.total * 100 : 0}%`;
+  if (pendBar) pendBar.style.width = `${s.total ? s.pend / s.total * 100 : 0}%`;
+}
+
+function createDeadlineAlertRow(t, state) {
+  const row = document.createElement('div');
+  row.dataset.taskId = String(t.id);
+  row.innerHTML = `
+    <span class="dl-time"></span>
+    <span class="dl-song-stack">
+      <span class="dl-src"></span>
+      <span class="dl-type"></span>
+    </span>
+    <span class="dl-detail"></span>
+    <span class="dl-owner-tag"></span>`;
+  updateDeadlineAlertRow(row, t, state);
+  return row;
+}
+
+function updateDeadlineAlertRow(row, t, state) {
+  const isLate = t.date < state.today;
+  const isUrgentSoon = t.date === state.today || t.date === state.tomorrow;
+  const overdueDate = `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}`;
+  const sourceColor = safeHexColor(t.sourceColor, '#d38a1f');
+  const shortDate = isLate
+    ? `เกินกำหนด<span class="dl-time-sub">${overdueDate}</span>`
+    : `${t.date.slice(8, 10)}/${t.date.slice(5, 7)}`;
+  row.className = `dl-row${isLate ? '' : ' warn'}`;
+  const timeEl = row.querySelector('.dl-time');
+  const srcEl = row.querySelector('.dl-src');
+  const typeEl = row.querySelector('.dl-type');
+  const detailEl = row.querySelector('.dl-detail');
+  const ownerEl = row.querySelector('.dl-owner-tag');
+  if (timeEl) timeEl.innerHTML = shortDate;
+  if (srcEl) {
+    srcEl.textContent = t.sourceName;
+    srcEl.style.background = `${sourceColor}22`;
+    srcEl.style.color = sourceColor;
+  }
+  if (typeEl) typeEl.textContent = t.type || 'ไม่ระบุประเภทงาน';
+  if (detailEl) detailEl.innerHTML = `${escapeHtml(t.detail || 'ไม่ระบุ')}${isUrgentSoon ? ' <span class="dl-urgent-badge">ด่วน!</span>' : ''}`;
+  if (ownerEl) ownerEl.textContent = t.owner || 'ยังไม่ระบุ';
+}
+
+function createActivityRow(activity) {
+  const row = document.createElement('div');
+  row.className = 'act-row';
+  row.dataset.activityId = String(activity.id);
+  row.innerHTML = `
+    <div class="act-marker" aria-hidden="true"></div>
+    <div class="act-body">
+      <div class="act-topline">
+        <span class="act-actor"></span>
+        <span class="act-kind"></span>
+      </div>
+      <div class="act-detail-card"></div>
+      <div class="act-change-row">
+        <span class="act-status-label">เปลี่ยนจาก</span>
+        <span class="act-status-flow">
+          <span class="act-badge act-from"></span>
+          <span class="act-arrow" aria-hidden="true">→</span>
+          <span class="act-badge act-to"></span>
+        </span>
+      </div>
+      <div class="act-time"></div>
+    </div>`;
+  updateActivityRow(row, activity);
+  return row;
+}
+
+function updateActivityRow(row, activity) {
+  const STATUS_COLOR = makeStatusColors();
+  const fromCfg = STATUS_COLOR[activity.fromStatus] || STATUS_COLOR['ยังไม่เริ่ม'];
+  const toCfg = STATUS_COLOR[activity.toStatus] || STATUS_COLOR['ยังไม่เริ่ม'];
+  const timeAgo = formatActivityTime(activity.updatedAt);
+  const detailText = String(activity.detail || '').trim();
+  const actorText = String(activity.actor || 'ระบบ').trim();
+  const kindText = activity.scopeLabel === 'ลงระบบ'
+    ? 'อัปเดตสถานะลงระบบ'
+    : 'อัปเดตสถานะชิ้นงาน';
+  const fromEl = row.querySelector('.act-from');
+  const toEl = row.querySelector('.act-to');
+  const actorEl = row.querySelector('.act-actor');
+  const kindEl = row.querySelector('.act-kind');
+  const detailEl = row.querySelector('.act-detail-card');
+  const timeEl = row.querySelector('.act-time');
+  if (actorEl) {
+    actorEl.textContent = actorText;
+    actorEl.title = actorText;
+  }
+  if (kindEl) kindEl.textContent = kindText;
+  if (detailEl) detailEl.innerHTML = escapeHtmlWithBreaks(detailText || 'ไม่ระบุรายละเอียดชิ้นงาน');
+  if (fromEl) {
+    fromEl.className = `act-badge act-from ${fromCfg.cls}`;
+    fromEl.textContent = activity.fromStatus;
+  }
+  if (toEl) {
+    toEl.className = `act-badge act-to ${toCfg.cls}`;
+    toEl.textContent = activity.toStatus;
+  }
+  if (timeEl) timeEl.textContent = timeAgo;
+}
+
+function makeDashEmpty(title, copy, className = '', titleClass = '', copyClass = '') {
+  const wrap = document.createElement('div');
+  wrap.className = ['dash-empty', className].filter(Boolean).join(' ');
+  const titleEl = document.createElement('div');
+  titleEl.className = ['empty-title', titleClass].filter(Boolean).join(' ');
+  titleEl.textContent = title;
+  wrap.appendChild(titleEl);
+  if (copy) {
+    const copyEl = document.createElement('div');
+    copyEl.className = ['empty-copy', copyClass].filter(Boolean).join(' ');
+    copyEl.textContent = copy;
+    wrap.appendChild(copyEl);
+  }
+  return wrap;
+}
+
+function replaceChildren(parent, children) {
+  parent.replaceChildren(...(Array.isArray(children) ? children : [children]));
+}
+
+function makeStatusColors() {
+  return {
     'เสร็จแล้ว': { cls: 'sdone' },
     'เรียบร้อย': { cls: 'sdone' },
     'ลงระบบแล้ว': { cls: 'sdone2' },
@@ -226,64 +450,6 @@ function renderActivityLog(state) {
     'ยังไม่ได้ลง': { cls: 'spend' },
     'เกินกำหนด': { cls: 'slate' },
   };
-
-  if (!recentUpdates.length) {
-    list.innerHTML = `
-      <div class="act-empty">
-        <div class="empty-title act-empty-title">ยังไม่มีรายการอัปเดตล่าสุด</div>
-        <div class="empty-copy act-empty-copy">${!hasSources
-          ? 'เมื่อเชื่อม Google Sheet แล้ว รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุด'
-          : 'รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุดจากทีม'}</div>
-      </div>`;
-    return;
-  }
-
-  list.innerHTML = recentUpdates.map(activity => {
-    const fromCfg = STATUS_COLOR[activity.fromStatus] || STATUS_COLOR['ยังไม่เริ่ม'];
-    const toCfg = STATUS_COLOR[activity.toStatus] || STATUS_COLOR['ยังไม่เริ่ม'];
-    const timeAgo = formatActivityTime(activity.updatedAt);
-    const detailText = String(activity.detail || '').trim();
-    const actorText = String(activity.actor || 'ระบบ').trim();
-    const kindText = activity.scopeLabel === 'ลงระบบ'
-      ? 'อัปเดตสถานะลงระบบ'
-      : 'อัปเดตสถานะชิ้นงาน';
-
-    return `
-      <div class="act-row">
-        <div class="act-marker" aria-hidden="true"></div>
-        <div class="act-body">
-          <div class="act-topline">
-            <span class="act-actor">${escapeHtml(actorText)}</span>
-            <span class="act-kind">${kindText}</span>
-          </div>
-          <div class="act-detail-card">
-            ${escapeHtmlWithBreaks(detailText || 'ไม่ระบุรายละเอียดชิ้นงาน')}
-          </div>
-          <div class="act-change-row">
-            <span class="act-status-label">เปลี่ยนจาก</span>
-            <span class="act-status-flow">
-              <span class="act-badge ${fromCfg.cls}">${activity.fromStatus}</span>
-              <span class="act-arrow" aria-hidden="true">→</span>
-              <span class="act-badge ${toCfg.cls}">${activity.toStatus}</span>
-            </span>
-          </div>
-          <div class="act-time">${timeAgo}</div>
-        </div>
-      </div>`;
-  }).join('');
-}
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function escapeHtmlWithBreaks(value) {
-  return escapeHtml(value).replace(/\n/g, '<br>');
 }
 
 function formatActivityTime(isoStr) {
@@ -291,8 +457,8 @@ function formatActivityTime(isoStr) {
   const now = new Date();
   const target = new Date(isoStr);
   const diff = now.getTime() - target.getTime();
-  const min  = Math.floor(diff / 60000);
-  if (min < 1)  return 'เมื่อกี้';
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return 'เมื่อกี้';
   if (min < 60) return `${min} นาทีที่แล้ว`;
 
   const isSameDay =
@@ -319,8 +485,4 @@ function formatHourMinute(date) {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function ownerInitials(owner) {
-  return owner ? owner.replace('น้อง','').replace('พี่','').slice(0, 2) : '?';
 }
