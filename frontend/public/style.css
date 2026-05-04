@@ -290,7 +290,9 @@ thead th:last-child{border-right:none;}
 th.th-plain{text-align:center;font-size:14px;}
 th.th-no{width:46px;font-size:11px;white-space:nowrap;text-align:center;}
 #page-table th.th-no{padding:12px 4px;text-align:center;}
-td.td-date{padding:8px 4px!important;white-space:nowrap;width:88px;min-width:88px;max-width:88px;}
+th.th-date{width:84px;min-width:84px;max-width:84px;white-space:nowrap;text-align:center;}
+#page-table th.th-date{padding:12px 4px;text-align:center;width:84px;min-width:84px;max-width:84px;}
+td.td-date{padding:8px 4px!important;white-space:nowrap;width:84px;min-width:84px;max-width:84px;}
 th.th-day{width:60px;white-space:nowrap;text-align:center;}
 #page-table th.th-day{padding:12px 4px;text-align:center;}
 td.tday{width:60px;min-width:60px;max-width:60px;white-space:nowrap!important;}
@@ -3394,12 +3396,27 @@ body[data-theme="dark"] #app .topbar .nav-dd-menu::before{
   line-height:1.52;
 }
 #page-table .urgent-badge{
-  display:inline-block;
-  margin-left:8px;padding:2px 8px;border-radius:999px;
-  background:#c9472b;color:#fff;font-size:11px;font-weight:800;
-  line-height:1;vertical-align:middle;white-space:nowrap;
-  box-shadow:0 6px 16px -10px rgba(201,71,43,.9);
-  animation:dashUrgentBlink 1.15s ease-in-out infinite;
+  display:inline-flex;
+  align-items:center;
+  min-height:18px;
+  margin-left:8px;
+  padding:2px 8px;
+  border:1px solid #c9472b;
+  border-radius:999px;
+  background:#c9472b;
+  color:#fff;
+  font-size:11px;
+  font-weight:800;
+  line-height:1;
+  vertical-align:baseline;
+  white-space:nowrap;
+  transform:translateY(-1px);
+  box-shadow:none;
+  animation:tableUrgentBadgeBlink 1.05s ease-in-out infinite;
+}
+@keyframes tableUrgentBadgeBlink{
+  0%,100%{opacity:1;}
+  50%{opacity:.42;}
 }
 #page-table .size-value{
   display:inline-block;
