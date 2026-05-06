@@ -1120,6 +1120,9 @@ body[data-theme="dark"] #page-dash{
 #page-dash .dash-scroll{background:transparent;}
 #page-dash .dash-hero{
   padding:26px 32px 24px;
+  position:relative;
+  overflow:visible;
+  z-index:2;
   background:
     linear-gradient(135deg,rgba(255,255,255,.96),rgba(255,250,244,.92)),
     linear-gradient(90deg,rgba(201,71,43,.055),rgba(184,137,58,.035));
@@ -1130,9 +1133,7 @@ body[data-theme="dark"] #page-dash .dash-hero{
   border-bottom-color:var(--border);
 }
 #page-dash .dash-hero::before{
-  right:32px;top:10px;width:170px;height:170px;
-  background:radial-gradient(circle,rgba(201,71,43,.09),transparent 64%);
-  opacity:.9;
+  display:none;
 }
 #page-dash .dash-hero-head{
   position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:28px;
@@ -1381,7 +1382,7 @@ body[data-theme="dark"] #page-dash .kpi-card:hover{background:var(--surface2);}
 #page-dash.dash-onboarding .kpi-card{
   background:rgba(255,255,255,.72);
 }
-#page-dash .dash-body{padding:24px 32px 42px;}
+#page-dash .dash-body{position:relative;z-index:1;padding:24px 32px 42px;}
 #page-dash .dash-grid{grid-template-columns:minmax(0,1.42fr) minmax(320px,.58fr);gap:22px;align-items:start;}
 #page-dash .dl-section,
 #page-dash .act-section,
