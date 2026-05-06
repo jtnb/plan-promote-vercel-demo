@@ -14,8 +14,20 @@ const CONFIG = {
   FIRESTORE_PROJECT_ID: "vercel-demo-aeced",
   CONFIG_SHEET_ID: "1MJprnskr0u6a_TMKtgwmOSmPEqDFkPL_w5wWWvGn6R0",
   ANNUAL_PLAN_SHEET_URL: "https://docs.google.com/spreadsheets/d/1ulG07x4swlX7tKmcTItIPSm7Anku6WvswFLbMpw1Cdw/edit?usp=sharing",
-  ALLOWED_EMAILS: ["jantanath.pang@gmail.com", "jantanathb@gmail.com"],
-  FRONTEND_URL: "https://plan-promote-vercel-demo.vercel.app",
+  ALLOWED_EMAILS: [
+    "jantanath.pang@gmail.com",
+    "jantanathb@gmail.com",
+    "praewa.workonly@gmail.com",
+    "susupakit@gmail.com",
+    "supakit.bori@gmail.com",
+    "nanthapak.nil@gmail.com",
+    "beethawat41@gmail.com",
+    "earthanawin.official@gmail.com",
+    "tiyadabell@gmail.com",
+    "songde.trainee@gmail.com",
+    "songdegraphic.trainee@gmail.com",
+  ],
+  FRONTEND_URL: "https://songde-label.vercel.app",
   FIREBASE_API_KEY: "AIzaSyA3i8POV_TVrD9UfRul8g5R5VJwHbZn0d0",
 };
 
@@ -77,6 +89,8 @@ const SOURCE_TAB_NAME = {
   annual: ["แผนประจำปี", "Annual", "annual"],
 };
 const APP_VERSION = "2026-05-02-annual-plan-v1";
+const SOURCE_SYNC_QUEUE_KEY = "sourceSyncQueue:v1";
+const SOURCE_SYNC_TRIGGER_HANDLER = "runQueuedSourceSync";
 
 // Run this once manually from Apps Script editor after adding Drive scopes.
 function authorizeServices() {
@@ -158,6 +172,8 @@ function doPost(e) {
         return respond(disconnectSheet(body));
       case "editSource":
         return respond(editSource(body));
+      case "syncSourceTasks":
+        return respond(syncSourceTasks(body));
       case "pingSource":
         return respond(pingSource(body));
       case "validateSheet":
@@ -291,9 +307,9 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
       normalizedSourceType,
     ]);
 
+    let tasks = [];
     if (normalizedSourceType === SOURCE_TYPE_PROMOTE) {
-      // sync ข้อมูลเข้า Firestore ครั้งแรก
-      const tasks = readSheetTasks({
+      const sourceTaskResult = readSheetTasksWithMeta({
         id: srcId,
         name,
         url: sourceUrl,
@@ -301,7 +317,9 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
         color: sourceColor,
         sourceType: normalizedSourceType,
       });
-      batchWriteFirestore(tasks);
+      tasks = sourceTaskResult.tasks;
+      cacheSourceResult(srcId, sourceTaskResult);
+      queueSourceSync(srcId, { replace: true });
     }
 
     invalidateSourceListCache();
@@ -316,6 +334,8 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
       ok: true,
       converted: sourceFile.converted,
       originalUrl: sourceFile.converted ? url : "",
+      tasks,
+      syncPending: normalizedSourceType === SOURCE_TYPE_PROMOTE,
     };
   } catch (ex) {
     throw new Error("เชื่อมต่อ Google Sheet ไม่ได้: " + ex.message);
@@ -685,6 +705,14 @@ function getCachedSourceResult(src) {
   return result;
 }
 
+function cacheSourceResult(srcId, result) {
+  const normalized = normalizeSourceResult(result);
+  const serialized = JSON.stringify(normalized);
+  if (serialized.length >= 90000) return normalized;
+  try { CacheService.getScriptCache().put("stasks:" + String(srcId), serialized, 300); } catch (_) {}
+  return normalized;
+}
+
 function normalizeSourceResult(result) {
   const safe = result && typeof result === "object" ? result : {};
   return {
@@ -708,6 +736,7 @@ function getCachedTaskByRow(src, rowNumber) {
 
 function invalidateSourceCache(srcId) {
   try { CacheService.getScriptCache().remove("stasks:" + String(srcId)); } catch (_) {}
+  try { CacheService.getScriptCache().remove("annualMeta:" + String(srcId)); } catch (_) {}
 }
 
 // ── GET ALL TASKS ─────────────────────────────────────────
@@ -771,11 +800,11 @@ function getEnrichedAnnualSources() {
 
   annualSources.forEach((src) => {
     try {
-      const result = readAnnualPlanSource(src);
+      const result = getCachedAnnualSourceMeta(src);
       enrichedAnnualSources.push({
         ...src,
         ok: true,
-        rows: result.rows.length,
+        rows: result.rows,
         headers: result.headers,
       });
     } catch (ex) {
@@ -790,6 +819,33 @@ function getEnrichedAnnualSources() {
   });
 
   return enrichedAnnualSources;
+}
+
+function getCachedAnnualSourceMeta(src) {
+  const cache = CacheService.getScriptCache();
+  const key = "annualMeta:" + src.id;
+  const cached = cache.get(key);
+  if (cached) {
+    try { return JSON.parse(cached); } catch (_) {}
+  }
+
+  const sheetId = extractSheetId(src.url);
+  const ss = SpreadsheetApp.openById(sheetId);
+  const sheet = src.sheet ? (ss.getSheetByName(src.sheet) || ss.getSheets()[0]) : ss.getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  const headerValues = lastRow && lastColumn
+    ? sheet.getRange(1, 1, Math.min(2, lastRow), lastColumn).getDisplayValues()
+    : [[]];
+  const headers = ((headerValues[1] || headerValues[0]) || []).map((header, index) =>
+    String(header || "").trim() || `Column ${index + 1}`,
+  );
+  const result = {
+    rows: Math.max(0, lastRow - 2),
+    headers,
+  };
+  try { cache.put(key, JSON.stringify(result), 300); } catch (_) {}
+  return result;
 }
 
 function getAllTasksForSources(sources) {
@@ -1305,15 +1361,10 @@ function editSource({ id, name, url, sheet, color, sourceType }) {
         url: rows[i][2],
         sheet: rows[i][3],
         color: rows[i][4],
+        triggerId: rows[i][5],
         sourceType: normalizeSourceType(rows[i][7]),
       };
       const nextSourceType = sourceType ? normalizeSourceType(sourceType) : previousSource.sourceType;
-      if (name) cfg.getRange(r, 2).setValue(name);
-      if (url) cfg.getRange(r, 3).setValue(url);
-      if (sheet) cfg.getRange(r, 4).setValue(sheet);
-      if (color) cfg.getRange(r, 5).setValue(color);
-      cfg.getRange(r, 8).setValue(nextSourceType);
-
       const nextSource = {
         ...previousSource,
         name: name || previousSource.name,
@@ -1322,15 +1373,55 @@ function editSource({ id, name, url, sheet, color, sourceType }) {
         color: color || previousSource.color,
         sourceType: nextSourceType,
       };
+      const previousSheetId = extractSheetId(previousSource.url);
+      const requestedSheetId = extractSheetId(nextSource.url);
+      const connectionChanged =
+        previousSheetId !== requestedSheetId ||
+        String(previousSource.sheet || "") !== String(nextSource.sheet || "") ||
+        previousSource.sourceType !== nextSourceType;
 
-      if (previousSource.sourceType !== nextSourceType) {
-        if (nextSourceType === SOURCE_TYPE_ANNUAL) {
-          deleteFirestoreByPrefix(`tasks/${id}_`);
-          deleteFirestoreActivitiesBySource(id);
-        } else {
-          batchWriteFirestore(readSheetTasks(nextSource));
+      let nextTasks;
+      if (connectionChanged) {
+        const sourceFile = ensureGoogleSpreadsheet(requestedSheetId);
+        const ss = SpreadsheetApp.openById(sourceFile.id);
+        const targetSheet = getValidatedSourceSheet(ss, nextSource.sheet, nextSourceType);
+        nextSource.url = sourceFile.url;
+        nextSource.sheet = targetSheet.getName();
+        nextSource.rows = Math.max(0, targetSheet.getLastRow() - 1);
+        nextSource.converted = sourceFile.converted;
+        nextSource.originalUrl = sourceFile.converted ? url : "";
+
+        if (previousSheetId !== sourceFile.id) {
+          if (previousSource.triggerId) removeTrigger(previousSource.triggerId);
+          nextSource.triggerId = installTrigger(sourceFile.id);
+        }
+
+        if (nextSourceType === SOURCE_TYPE_PROMOTE) {
+          const sourceTaskResult = readSheetTasksWithMeta(nextSource);
+          nextTasks = sourceTaskResult.tasks;
+          cacheSourceResult(id, sourceTaskResult);
+          queueSourceSync(id, { replace: true });
+        } else if (previousSource.sourceType === SOURCE_TYPE_PROMOTE) {
+          queueSourceSync(id, { deleteOnly: true });
         }
       }
+
+      cfg.getRange(r, 2, 1, 7).setValues([[
+        nextSource.name,
+        nextSource.url,
+        nextSource.sheet,
+        nextSource.color,
+        nextSource.triggerId || previousSource.triggerId || "",
+        rows[i][6] || new Date().toISOString(),
+        nextSourceType,
+      ]]);
+
+      if (nextTasks) nextSource.tasks = nextTasks;
+      if (previousSource.sourceType === SOURCE_TYPE_PROMOTE && nextSourceType === SOURCE_TYPE_ANNUAL) {
+        nextSource.tasks = [];
+        nextSource.syncPending = true;
+      }
+      if (nextTasks) nextSource.syncPending = true;
 
       invalidateSourceListCache();
       invalidateSourceCache(id);
@@ -1383,6 +1474,114 @@ function pingSource({ id }) {
   }
 }
 
+function syncSourceTasks({ id, replace = true, deleteOnly = false }) {
+  return syncSourceTasksById(id, { replace, deleteOnly, clearQueue: true });
+}
+
+function syncSourceTasksById(id, { replace = true, deleteOnly = false, clearQueue = false } = {}) {
+  const sourceId = String(id || "");
+  if (!sourceId) throw new Error("source id required");
+  const src = getAllSources().find((s) => s.id === sourceId);
+
+  if (deleteOnly || !src || src.sourceType !== SOURCE_TYPE_PROMOTE) {
+    deleteFirestoreByPrefix(`tasks/${sourceId}_`);
+    deleteFirestoreActivitiesBySource(sourceId);
+    invalidateSourceCache(sourceId);
+    if (clearQueue) removeSourceSyncQueueItem(sourceId);
+    return { id: sourceId, synced: true, deleted: true, tasks: 0 };
+  }
+
+  const result = getCachedSourceResult(src);
+  const tasks = result.tasks || [];
+  batchWriteFirestore(tasks);
+  if (replace) {
+    deleteFirestoreByPrefix(
+      `tasks/${sourceId}_`,
+      new Set(tasks.map((task) => String(task.id))),
+    );
+  }
+  cacheSourceResult(sourceId, result);
+  if (clearQueue) removeSourceSyncQueueItem(sourceId);
+  return {
+    id: sourceId,
+    synced: true,
+    deleted: false,
+    tasks: tasks.length,
+    rows: result.rows,
+  };
+}
+
+function queueSourceSync(sourceId, options) {
+  const id = String(sourceId || "");
+  if (!id) return;
+  const props = PropertiesService.getScriptProperties();
+  const queue = readSourceSyncQueue(props);
+  queue[id] = {
+    id,
+    replace: options?.replace !== false,
+    deleteOnly: !!options?.deleteOnly,
+    enqueuedAt: new Date().toISOString(),
+  };
+  props.setProperty(SOURCE_SYNC_QUEUE_KEY, JSON.stringify(queue));
+  ensureSourceSyncTrigger();
+}
+
+function readSourceSyncQueue(props = PropertiesService.getScriptProperties()) {
+  try {
+    return JSON.parse(props.getProperty(SOURCE_SYNC_QUEUE_KEY) || "{}") || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function removeSourceSyncQueueItem(sourceId) {
+  const props = PropertiesService.getScriptProperties();
+  const queue = readSourceSyncQueue(props);
+  delete queue[String(sourceId || "")];
+  props.setProperty(SOURCE_SYNC_QUEUE_KEY, JSON.stringify(queue));
+}
+
+function ensureSourceSyncTrigger() {
+  const exists = ScriptApp.getProjectTriggers().some((trigger) =>
+    trigger.getHandlerFunction && trigger.getHandlerFunction() === SOURCE_SYNC_TRIGGER_HANDLER
+  );
+  if (!exists) {
+    ScriptApp.newTrigger(SOURCE_SYNC_TRIGGER_HANDLER)
+      .timeBased()
+      .after(60 * 1000)
+      .create();
+  }
+}
+
+function runQueuedSourceSync() {
+  const props = PropertiesService.getScriptProperties();
+  const queue = readSourceSyncQueue(props);
+  const items = Object.values(queue);
+  const remaining = {};
+
+  items.forEach((item) => {
+    try {
+      syncSourceTasksById(item.id, {
+        replace: item.replace !== false,
+        deleteOnly: !!item.deleteOnly,
+        clearQueue: false,
+      });
+    } catch (ex) {
+      console.error("Queued source sync failed:", item.id, ex.message);
+      remaining[item.id] = item;
+    }
+  });
+
+  props.setProperty(SOURCE_SYNC_QUEUE_KEY, JSON.stringify(remaining));
+  if (!Object.keys(remaining).length) {
+    ScriptApp.getProjectTriggers()
+      .filter((trigger) => trigger.getHandlerFunction && trigger.getHandlerFunction() === SOURCE_SYNC_TRIGGER_HANDLER)
+      .forEach((trigger) => ScriptApp.deleteTrigger(trigger));
+  } else {
+    ensureSourceSyncTrigger();
+  }
+}
+
 // ── FIRESTORE HELPERS ─────────────────────────────────────
 function getFirestoreToken() {
   return ScriptApp.getOAuthToken();
@@ -1419,72 +1618,121 @@ function writeFirestore(path, data, merge = false) {
 }
 
 function batchWriteFirestore(tasks) {
+  if (!Array.isArray(tasks) || !tasks.length) return;
   // แบ่งเป็น batch ละ 500 (Firestore limit)
   const now = new Date().toISOString();
-  const batches = [];
-  for (let i = 0; i < tasks.length; i += 500) {
-    batches.push(tasks.slice(i, i + 500));
-  }
-
-  batches.forEach((batch) => {
-    const writes = batch.map((task) => {
+  const writes = tasks.map((task) => {
       // ถ้า task ไม่มี updatedAt (buildTask ไม่ใส่แล้ว) ให้ใช้เวลา sync
-      const taskWithTs = task.updatedAt ? task : { ...task, updatedAt: now };
-      const fields = {};
-      Object.entries(taskWithTs).forEach(([k, v]) => {
-        fields[k] =
-          typeof v === "number"
-            ? { integerValue: v }
-            : { stringValue: String(v) };
-      });
-      return {
-        update: {
-          name: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/tasks/${taskWithTs.id}`,
-          fields,
-        },
-      };
+    const taskWithTs = task.updatedAt ? task : { ...task, updatedAt: now };
+    const fields = {};
+    Object.entries(taskWithTs).forEach(([k, v]) => {
+      fields[k] =
+        typeof v === "number"
+          ? { integerValue: v }
+          : { stringValue: String(v) };
     });
-
-    UrlFetchApp.fetch(
-      `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents:commit`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + getFirestoreToken(),
-          "Content-Type": "application/json",
-        },
-        payload: JSON.stringify({ writes }),
-        muteHttpExceptions: true,
+    return {
+      update: {
+        name: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/tasks/${taskWithTs.id}`,
+        fields,
       },
-    );
+    };
   });
+
+  commitFirestoreWrites(writes);
 }
 
-function deleteFirestoreByPrefix(prefix) {
-  // list แล้วลบทีละตัว (Firestore ไม่มี bulk delete)
-  const url = firestoreUrl("tasks") + `?pageSize=300`;
-  const res = JSON.parse(
-    UrlFetchApp.fetch(url, {
-      headers: { Authorization: "Bearer " + getFirestoreToken() },
+function commitFirestoreWrites(writes) {
+  if (!Array.isArray(writes) || !writes.length) return;
+  const requests = [];
+  for (let i = 0; i < writes.length; i += 500) {
+    requests.push({
+      url: `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents:commit`,
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + getFirestoreToken(),
+        "Content-Type": "application/json",
+      },
+      payload: JSON.stringify({ writes: writes.slice(i, i + 500) }),
       muteHttpExceptions: true,
-    }).getContentText(),
-  );
+    });
+  }
+  UrlFetchApp.fetchAll(requests);
+}
 
-  (res.documents || [])
-    .filter((doc) => doc.name.includes(prefix))
-    .forEach((doc) => {
-      UrlFetchApp.fetch(`https://firestore.googleapis.com/v1/${doc.name}`, {
-        method: "DELETE",
+function deleteFirestoreByPrefix(prefix, keepIds) {
+  const keep = keepIds instanceof Set ? keepIds : new Set(Array.from(keepIds || []).map(String));
+  const deletes = listFirestoreTaskDocumentNamesByPrefix(prefix)
+    .filter((name) => {
+      const docId = name.split("/").pop();
+      return !keep.has(docId);
+    })
+    .map((name) => ({ delete: name }));
+  commitFirestoreWrites(deletes);
+}
+
+function listFirestoreTaskDocumentNamesByPrefix(prefix) {
+  const sourceId = getSourceIdFromTaskPrefix(prefix);
+  if (sourceId) return listFirestoreTaskDocumentNamesBySource(sourceId);
+
+  const names = [];
+  let pageToken = "";
+  do {
+    const url = firestoreUrl("tasks") + `?pageSize=500${pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""}`;
+    const res = JSON.parse(
+      UrlFetchApp.fetch(url, {
         headers: { Authorization: "Bearer " + getFirestoreToken() },
         muteHttpExceptions: true,
-      });
+      }).getContentText(),
+    );
+    (res.documents || []).forEach((doc) => {
+      if (doc.name && doc.name.includes(prefix)) names.push(doc.name);
     });
+    pageToken = res.nextPageToken || "";
+  } while (pageToken);
+  return names;
+}
+
+function getSourceIdFromTaskPrefix(prefix) {
+  const match = String(prefix || "").match(/^tasks\/(.+)_$/);
+  return match ? match[1] : "";
+}
+
+function listFirestoreTaskDocumentNamesBySource(sourceId) {
+  const url = `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const payload = {
+    structuredQuery: {
+      from: [{ collectionId: "tasks" }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: "sourceId" },
+          op: "EQUAL",
+          value: { stringValue: String(sourceId || "") },
+        },
+      },
+    },
+  };
+  const raw = UrlFetchApp.fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + getFirestoreToken(),
+      "Content-Type": "application/json",
+    },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  }).getContentText();
+  return JSON.parse(raw)
+    .map((row) => row.document?.name)
+    .filter(Boolean);
 }
 
 function deleteFirestoreActivitiesBySource(sourceId) {
-  queryActivitiesBySource(sourceId, 500).forEach((activity) => {
-    if (activity.id) deleteFirestoreDoc(`activities/${activity.id}`);
-  });
+  const deletes = queryActivitiesBySource(sourceId, 500)
+    .filter((activity) => activity.id)
+    .map((activity) => ({
+      delete: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/activities/${activity.id}`,
+    }));
+  commitFirestoreWrites(deletes);
 }
 
 function deleteFirestoreDoc(path) {
@@ -1523,7 +1771,7 @@ function formatActivityDetail(task) {
   const type = String(task.type || "").trim();
   const mv = String(task.title || task.song || "").trim();
   const date = formatActivityDate(task.date || task.deadline || "");
-  const detail = [type, mv, date ? "OA: " + date : ""]
+  const detail = [type, mv, date ? "O/A: " + date : ""]
     .filter(Boolean)
     .join("\n")
     .trim();

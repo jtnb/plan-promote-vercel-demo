@@ -24,8 +24,10 @@ function buildDashDerivedData(state) {
   const connectedSources = Array.isArray(state.sources) ? state.sources.filter(Boolean) : [];
   const connectedSourceIds = new Set(connectedSources.map(source => String(source.id)));
   const hasConnectedSources = connectedSources.length > 0;
+  const rawTasks = Array.isArray(state.tasks) ? state.tasks : [];
+  const isInitialLoading = Boolean(state.loading && !hasConnectedSources && !rawTasks.length);
   const tasks = hasConnectedSources
-    ? (Array.isArray(state.tasks) ? state.tasks.filter(task => task && connectedSourceIds.has(String(task.sourceId))) : [])
+    ? rawTasks.filter(task => task && connectedSourceIds.has(String(task.sourceId)))
     : [];
   const sources = hasConnectedSources ? getDerivedSources(connectedSources, tasks) : [];
   const tasksBySource = tasks.reduce((map, task) => {
@@ -95,6 +97,7 @@ function buildDashDerivedData(state) {
     taskSummary,
     sourceProgress,
     hasSources: hasConnectedSources,
+    isInitialLoading,
     today,
     tomorrow: addDays(today, 1),
   };
@@ -123,21 +126,23 @@ function buildDashSignatures(state, stats) {
   const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
   const total = state.tasks.length;
   const pct = total ? Math.round(totals.weightedProgress / total) : 0;
+  const loadingKey = state.isInitialLoading ? 'loading' : 'ready';
   return {
-    setup: state.hasSources ? 'has-promote-source' : 'no-promote-source',
-    kpis: [total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
+    setup: state.isInitialLoading ? 'loading-promote-source' : state.hasSources ? 'has-promote-source' : 'no-promote-source',
+    kpis: [loadingKey, total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
     hero: [state.user?.name || '', state.user?.role || '', state.lastSync?.toISOString?.() || ''].join('|'),
-    sourceProgress: (state.sourceProgress || []).map(s => [s.id, s.total, s.pct, s.done, s.live, s.prog, s.pend].join(':')).join(';'),
-    deadlineAlerts: [state.hasSources ? 1 : 0, state.today, state.tomorrow, (state.urgentTasks || []).map(t => [t.id, t.date, t.sourceId, t.type, t.detail, t.owner].join(':')).join(';')].join('|'),
-    activityLog: [state.hasSources ? 1 : 0, (state.recentActivities || []).map(a => [a.id, a.updatedAt, a.fromStatus, a.toStatus, a.detail, a.actor, a.scopeLabel].join(':')).join(';')].join('|'),
+    sourceProgress: [loadingKey, (state.sourceProgress || []).map(s => [s.id, s.total, s.pct, s.done, s.live, s.prog, s.pend].join(':')).join(';')].join('|'),
+    deadlineAlerts: [loadingKey, state.hasSources ? 1 : 0, state.today, state.tomorrow, (state.urgentTasks || []).map(t => [t.id, t.date, t.sourceId, t.type, t.detail, t.owner].join(':')).join(';')].join('|'),
+    activityLog: [loadingKey, state.hasSources ? 1 : 0, (state.recentActivities || []).map(a => [a.id, a.updatedAt, a.fromStatus, a.toStatus, a.detail, a.actor, a.scopeLabel].join(':')).join(';')].join('|'),
   };
 }
 
 function renderSetupMode(state) {
   const page = document.getElementById('page-dash');
   const card = document.getElementById('dashSetupCard');
-  const isOnboarding = !state.hasSources;
+  const isOnboarding = !state.hasSources && !state.isInitialLoading;
   page?.classList.toggle('dash-onboarding', isOnboarding);
+  page?.classList.toggle('dash-loading', state.isInitialLoading);
   if (card) card.hidden = !isOnboarding;
 }
 
@@ -164,6 +169,17 @@ function renderHeroMeta(state) {
 
 // ── KPI CARDS ─────────────────────────────────────────────
 function renderKPIs(state, stats) {
+  if (state.isInitialLoading) {
+    setText('k-total', '...');
+    setText('k-done', '...');
+    setText('k-pct', '...');
+    setText('k-urg', '...');
+    setText('k-src', '...');
+    setText('k-done-t', 'กำลังดึงข้อมูล');
+    setText('k-urg-t', 'กำลังตรวจคิวงาน');
+    return;
+  }
+
   const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
   const total = state.tasks.length;
   const pct = total ? Math.round(totals.weightedProgress / total) : 0;
@@ -181,6 +197,18 @@ function renderKPIs(state, stats) {
 function renderSourceProgress(state) {
   const grid = document.getElementById('spGrid');
   if (!grid) return;
+
+  if (state.isInitialLoading) {
+    replaceChildren(grid, makeDashEmpty(
+      'กำลังโหลดข้อมูลโปรโมตเพลง',
+      'ยืนยันสิทธิ์เรียบร้อย กำลังดึงข้อมูลล่าสุดจาก Google Sheet',
+      'sp-empty is-loading',
+      '',
+      '',
+      { kicker: 'กำลังซิงค์', icon: 'progress' }
+    ));
+    return;
+  }
 
   if (!state.hasSources) {
     replaceChildren(grid, makeDashEmpty(
@@ -217,6 +245,19 @@ function renderDeadlineAlerts(state) {
   const list = document.getElementById('dlList');
   if (!list) return;
   const urgent = state.urgentTasks || [];
+
+  if (state.isInitialLoading) {
+    setText('dlBadge', 'กำลังโหลด');
+    replaceChildren(list, makeDashEmpty(
+      'กำลังตรวจงานที่ต้องส่งเร็วๆ นี้',
+      'ระบบกำลังจัดเรียงคิวงานและกำหนดส่งจากข้อมูลล่าสุด',
+      'dl-empty is-loading',
+      '',
+      '',
+      { kicker: 'กำลังโหลด', icon: 'deadline' }
+    ));
+    return;
+  }
 
   setText('dlBadge', urgent.length + ' งาน');
 
@@ -259,6 +300,18 @@ function renderActivityLog(state) {
   const list = document.getElementById('actList');
   if (!list) return;
   const recentUpdates = state.recentActivities || [];
+
+  if (state.isInitialLoading) {
+    replaceChildren(list, makeDashEmpty(
+      'กำลังโหลดอัปเดตล่าสุด',
+      'ระบบกำลังดึงประวัติการเปลี่ยนสถานะจากทีม',
+      'act-empty is-loading',
+      'act-empty-title',
+      'act-empty-copy',
+      { kicker: 'กำลังซิงค์', icon: 'activity' }
+    ));
+    return;
+  }
 
   if (!recentUpdates.length) {
     replaceChildren(list, makeDashEmpty('ยังไม่มีรายการอัปเดตล่าสุด', state.hasSources
@@ -306,10 +359,10 @@ function createSourceProgressCard(s) {
       <div class="sp-seg sp-seg-pend"></div>
     </div>
     <div class="sp-stats">
-      <span class="sp-stat">เรียบร้อย <b class="sp-done"></b></span>
-      <span class="sp-stat">ลงระบบแล้ว <b class="sp-live"></b></span>
-      <span class="sp-stat">กำลังดำเนินการ <b class="sp-prog"></b></span>
-      <span class="sp-stat">ยังไม่ได้ลง <b class="sp-pend"></b></span>
+      <span class="sp-stat"><span class="sp-stat-label">เรียบร้อย</span><b class="sp-done"></b></span>
+      <span class="sp-stat"><span class="sp-stat-label">ลงระบบแล้ว</span><b class="sp-live"></b></span>
+      <span class="sp-stat"><span class="sp-stat-label">กำลังดำเนินการ</span><b class="sp-prog"></b></span>
+      <span class="sp-stat"><span class="sp-stat-label">ยังไม่ได้ลง</span><b class="sp-pend"></b></span>
     </div>`;
   updateSourceProgressCard(card, s);
   return card;
@@ -339,10 +392,19 @@ function updateSourceProgressCard(card, s) {
   if (liveEl) liveEl.textContent = String(s.live);
   if (progEl) progEl.textContent = String(s.prog);
   if (pendEl) pendEl.textContent = String(s.pend);
-  if (doneBar) doneBar.style.width = `${s.total ? s.done / s.total * 100 : 0}%`;
-  if (liveBar) liveBar.style.width = `${s.total ? s.live / s.total * 100 : 0}%`;
-  if (progBar) progBar.style.width = `${s.total ? s.prog / s.total * 100 : 0}%`;
-  if (pendBar) pendBar.style.width = `${s.total ? s.pend / s.total * 100 : 0}%`;
+  setSourceProgressSegment(doneBar, s.done, s.total, 'var(--sb-done)');
+  setSourceProgressSegment(liveBar, s.live, s.total, 'var(--sb-live)');
+  setSourceProgressSegment(progBar, s.prog, s.total, 'var(--sb-prog)');
+  setSourceProgressSegment(pendBar, s.pend, s.total, 'var(--sb-pend)');
+}
+
+function setSourceProgressSegment(el, count, total, color) {
+  if (!el) return;
+  const pct = total ? Math.max(0, Number(count) || 0) / total * 100 : 0;
+  el.style.width = `${pct}%`;
+  el.style.flexBasis = `${pct}%`;
+  el.style.background = color;
+  el.hidden = pct <= 0;
 }
 
 function createDeadlineAlertRow(t, state) {

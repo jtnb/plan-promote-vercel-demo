@@ -1,4 +1,9 @@
 const https = require('https');
+const DEFAULT_UPSTREAM_TIMEOUT_MS = 55000;
+const configuredUpstreamTimeoutMs = Number(process.env.GAS_PROXY_TIMEOUT_MS || DEFAULT_UPSTREAM_TIMEOUT_MS);
+const UPSTREAM_TIMEOUT_MS = Number.isFinite(configuredUpstreamTimeoutMs) && configuredUpstreamTimeoutMs > 0
+  ? configuredUpstreamTimeoutMs
+  : DEFAULT_UPSTREAM_TIMEOUT_MS;
 
 function requestText(url, method, body = '', redirects = 0) {
   return new Promise((resolve, reject) => {
@@ -36,7 +41,7 @@ function requestText(url, method, body = '', redirects = 0) {
     });
 
     request.on('error', reject);
-    request.setTimeout(25000, () => {
+    request.setTimeout(UPSTREAM_TIMEOUT_MS, () => {
       request.destroy(new Error('Apps Script request timed out'));
     });
 

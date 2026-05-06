@@ -4,6 +4,7 @@
 
 import { assertConfig, config } from './config.js';
 const GAS_URL = config.GAS_URL;
+const DEFAULT_REQUEST_TIMEOUT_MS = 75000;
 
 // ── TOKEN MANAGEMENT ──────────────────────────────────────
 let _token = localStorage.getItem('gas_token') || '';
@@ -46,16 +47,33 @@ async function gasPost(action, body = {}) {
   return json.data;
 }
 
-async function fetchJson(url, options) {
+async function fetchJson(url, options = {}, { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = {}) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const fetchOptions = { ...(options || {}) };
+  let timeoutId = null;
+  if (controller) {
+    fetchOptions.signal = controller.signal;
+    const setTimer = typeof window !== 'undefined' ? window.setTimeout.bind(window) : setTimeout;
+    timeoutId = setTimer(() => controller.abort(), timeoutMs);
+  }
+
   let res;
   try {
-    res = await fetch(url, options);
+    res = await fetch(url, fetchOptions);
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('คำขอใช้เวลานานเกินไป กรุณาตรวจสอบอินเทอร์เน็ตหรือทดลองใหม่อีกครั้ง');
+    }
     throw new Error(
       err instanceof TypeError
         ? 'เชื่อมต่อ Apps Script ไม่ได้ กรุณาเช็ค URL deploy, สิทธิ์ Web App หรือ browser block/CORS'
         : err.message
     );
+  } finally {
+    if (timeoutId) {
+      const clearTimer = typeof window !== 'undefined' ? window.clearTimeout.bind(window) : clearTimeout;
+      clearTimer(timeoutId);
+    }
   }
   const text = await res.text();
   try {
@@ -102,6 +120,7 @@ export const api = {
   connectSheet:     (name, url, sheet, color, sourceType = 'promote') => gasPost('connectSheet', { name, url, sheet, color, sourceType }),
   disconnectSheet:  (id)                        => gasPost('disconnectSheet', { id }),
   editSource:       (id, name, url, sheet, color, sourceType) => gasPost('editSource', { id, name, url, sheet, color, sourceType }),
+  syncSourceTasks:  (id, options = {})          => gasPost('syncSourceTasks', { id, ...options }),
   pingSource:       (id)                        => gasPost('pingSource',      { id }),
   validateSheet:    (url, sheet, sourceType)    => gasGet('validateSheet',     { url, sheet, sourceType }),
   updateStatus:        (sourceId, rowNumber, status, prevStatus) => gasPost('updateStatus',        { sourceId, rowNumber, status, ...(prevStatus !== undefined ? { prevStatus } : {}) }),

@@ -9,6 +9,10 @@ import { escapeAttr, escapeHtml, escapeHtmlWithBreaks, safeCssColor } from '../l
 
 const PLACEHOLDER_BADGE = { color: '#6E726B', bg: '#F2F1EE' };
 const TABLE_COLUMN_COUNT = 15;
+const CLEAR_FILTER_ICON = `<svg class="clear-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+  <path d="M5 19 19 5"/>
+</svg>`;
 
 const TYPE_OPTIONS = [
   { label: 'KV', color: '#355E8A', bg: '#EAF1F8' },
@@ -127,7 +131,7 @@ let filterOptionSignature = '';
 
 function getChannelStyle(label) {
   if (label === 'ยังไม่ระบุ') return PLACEHOLDER_BADGE;
-  return CHANNEL_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
+  return CHANNEL_STYLE[label] || PLACEHOLDER_BADGE;
 }
 
 function channelBadge(channel) {
@@ -194,6 +198,7 @@ export function initFilterOptions(tasks) {
   const dtEl = document.getElementById('fp-dt');
   if (dfEl && !dfEl.value && options.dates.length) dfEl.value = options.dates[0];
   if (dtEl && !dtEl.value && options.dates.length) dtEl.value = options.dates[options.dates.length - 1];
+  window.ppSyncPromoteDateDisplays?.();
 }
 
 // ── RENDER TABLE ──────────────────────────────────────────
@@ -367,6 +372,7 @@ function renderEmptyTableRow(sources = [], options = {}) {
       : 'ตรวจสอบข้อมูลใน Sheet แล้วอัปเดตตารางอีกครั้ง';
   const buttonId = isNoSource ? 'promoteEmptyGoSettings' : isFilterEmpty ? 'promoteEmptyClearFilter' : 'promoteEmptyRefresh';
   const buttonLabel = isNoSource ? 'เพิ่มแหล่งข้อมูล' : isFilterEmpty ? 'ล้างตัวกรอง' : 'อัปเดตตาราง';
+  const buttonIcon = isFilterEmpty ? CLEAR_FILTER_ICON : '';
   const filterHtml = isFilterEmpty && activeFilters.length
     ? `<div class="promote-empty-filters" aria-label="ตัวกรองที่ใช้อยู่">
         ${activeFilters.map(label => `<span>${escapeHtml(label)}</span>`).join('')}
@@ -387,7 +393,7 @@ function renderEmptyTableRow(sources = [], options = {}) {
               <div class="promote-empty-sub">${escapeHtml(subtitle)}</div>
               ${filterHtml}
               <button type="button" class="promote-empty-action" id="${buttonId}">
-                ${escapeHtml(buttonLabel)}
+                ${buttonIcon}<span>${escapeHtml(buttonLabel)}</span>
               </button>
             </div>
           </div>
@@ -469,8 +475,7 @@ export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusCh
 
 function ownerBadge(owner) {
   const label = String(owner || '').trim() || 'ยังไม่ระบุ';
-  const style = OWNER_STYLE[label];
-  if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
+  const style = OWNER_STYLE[label] || PLACEHOLDER_BADGE;
   const textColor = style.text ? `;--owner-text:${style.text}` : '';
   const borderColor = style.border ? `;--owner-border:${style.border}` : '';
   return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
@@ -478,8 +483,7 @@ function ownerBadge(owner) {
 
 function publishOwnerBadge(owner) {
   const label = String(owner || '').trim() || 'ยังไม่ระบุ';
-  const style = PUBLISH_OWNER_STYLE[label];
-  if (!style) return `<span class="owner-name">${escapeHtml(label)}</span>`;
+  const style = PUBLISH_OWNER_STYLE[label] || PLACEHOLDER_BADGE;
   const textColor = style.text ? `;--owner-text:${style.text}` : '';
   const borderColor = style.border ? `;--owner-border:${style.border}` : '';
   return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
@@ -500,12 +504,12 @@ function artistBadge(artist) {
 function getTypeStyle(label) {
   if (TYPE_STYLE[label]) return TYPE_STYLE[label];
   if (label === 'ยังไม่เลือก') return PLACEHOLDER_BADGE;
-  return { color: 'var(--muted)', bg: 'var(--surface2)' };
+  return PLACEHOLDER_BADGE;
 }
 
 function getArtistStyle(label) {
   if (label === 'ยังไม่ระบุ') return PLACEHOLDER_BADGE;
-  return ARTIST_STYLE[label] || { color: 'var(--muted)', bg: 'var(--surface2)' };
+  return ARTIST_STYLE[label] || PLACEHOLDER_BADGE;
 }
 
 // ── TABLE STATS ───────────────────────────────────────────

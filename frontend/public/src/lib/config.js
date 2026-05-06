@@ -6,11 +6,47 @@ const RAW_USER_PROFILES = runtimeConfig.USER_PROFILES || {
   },
   'jantanath.pang@gmail.com': {
     name: 'Pang',
-    role: 'Admin',
+    role: 'ADMIN',
   },
   'jantanathb@gmail.com': {
-    name: 'Gnap',
-    role: 'Graphic',
+    name: 'Pang',
+    role: 'DEV',
+  },
+  'praewa.workonly@gmail.com': {
+    name: 'แพรวา',
+    role: 'CEO',
+  },
+  'susupakit@gmail.com': {
+    name: 'ซอฟท์',
+    role: 'CEO',
+  },
+  'supakit.bori@gmail.com': {
+    name: 'ซอฟท์',
+    role: 'PHOTOGRAPHY',
+  },
+  'nanthapak.nil@gmail.com': {
+    name: 'ดิว',
+    role: 'PRODUCER',
+  },
+  'beethawat41@gmail.com': {
+    name: 'บี',
+    role: 'COORDINATOR',
+  },
+  'earthanawin.official@gmail.com': {
+    name: 'เอิร์ธ',
+    role: 'GRAPHIC DESIGNER (SENIOR)',
+  },
+  'tiyadabell@gmail.com': {
+    name: 'เบลล์',
+    role: 'GRAPHIC DESIGNER',
+  },
+  'songde.trainee@gmail.com': {
+    name: 'ฝึกงานซองเดอ',
+    role: 'TRAINEE',
+  },
+  'songdegraphic.trainee@gmail.com': {
+    name: 'ฝึกงานกราฟฟิกซองเดอ',
+    role: 'GRAPHIC TRAINEE',
   },
 };
 

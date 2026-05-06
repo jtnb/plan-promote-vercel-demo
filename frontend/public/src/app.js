@@ -10,8 +10,13 @@ import {
 import {
   api, exchangeToken, clearToken,
   hasToken
-} from './lib/api.js?v=perf-promote-1';
-import { resolveUserProfile } from './lib/config.js?v=user-profile-static-color-1';
+} from './lib/api.js?v=prod-background-sync-1';
+import { resolveUserProfile } from './lib/config.js?v=role-access-2';
+import {
+  getAnnualPlanErrorMessage,
+  getLoginErrorMessage,
+  getProductionErrorMessage,
+} from './lib/errors.js?v=prod-toast-errors-2';
 import {
   state, getFilteredTasks,
   getStats, getReportTasks as selectReportTasks,
@@ -20,14 +25,14 @@ import {
 } from './lib/store.js?v=settings-source-dropdown-1';
 import { addDaysToDate, getMonthDateRange, toLocalYmd } from './lib/date.js';
 import { escapeAttr, escapeHtml } from './lib/html.js';
-import { renderDash } from './components/dashboard.js?v=prod-status-sync-31';
+import { renderDash } from './components/dashboard.js?v=prod-dashboard-stats-wrap-1';
 import {
   renderTable, buildSourceChips,
   initFilterOptions, patchStatusCell,
   updateTableStats
-} from './components/table.js?v=perf-promote-1';
-import { renderReport, initReportFilter } from './components/report.js?v=prod-status-sync-28';
-import { configureSettingsActions, renderSettings } from './components/settings.js?v=prod-toast-sync-1';
+} from './components/table.js?v=clear-filter-icons-1';
+import { renderReport, initReportFilter } from './components/report.js?v=prod-report-export-30';
+import { configureSettingsActions, renderSettings, setSettingsRefreshBusy } from './components/settings.js?v=prod-no-save-status-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
 import { initLoginScreen, setLoginBusy } from './components/login.js?v=prod-hardening-1';
 
@@ -44,6 +49,7 @@ const SHEET_POLL_ACTIVE_MS = 15000;
 const SHEET_POLL_BURST_MS = 900;
 const SHEET_POLL_HIDDEN_MS = 60000;
 const PROMOTE_DATA_FRESH_MS = 45000;
+const REPORT_ACCESS_ROLES = new Set(['admin', 'ceo']);
 const ANNUAL_REALTIME_DEBOUNCE_MS = 800;
 const ANNUAL_VERSION_POLL_MS = 30000;
 const ANNUAL_VERSION_POLL_SLOW_MS = 60000;
@@ -52,6 +58,10 @@ const ANNUAL_VERSION_SLOW_AFTER = 8;
 const ANNUAL_VERSION_IDLE_AFTER = 20;
 const ANNUAL_PLAN_MIN_REFRESH_MS = 30000;
 const ANNUAL_PLAN_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
+const CLEAR_FILTER_ICON = `<svg class="clear-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
+  <path d="M5 19 19 5"/>
+</svg>`;
 const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
 const VALID_TABLE_MODES = new Set(['promote', 'annual']);
 let _navRefreshPromise = null;
@@ -86,6 +96,8 @@ const pendingStatusUpdates = new Map();
 const remoteStatusUpdates = new Map();
 let _statusMutationSeq = 0;
 let _manualSyncInFlight = false;
+let _sourceMutationSeq = 0;
+let _sourceMutationInFlight = 0;
 
 configureSettingsActions({
   connectSheet,
@@ -93,21 +105,6 @@ configureSettingsActions({
   editSource,
   pingSource,
 });
-
-function getProductionErrorMessage(err, fallback = 'กรุณาลองใหม่อีกครั้ง หากยังพบปัญหาให้ติดต่อผู้ดูแลระบบ') {
-  const message = String(err?.message || err || '').trim();
-  if (!message) return fallback;
-  if (/Email not allowed/i.test(message)) return 'บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าใช้งาน';
-  if (/Unauthorized|Invalid Firebase token|Login API rejected token|token/i.test(message)) {
-    return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
-  }
-  if (/เชื่อมต่อ Apps Script|Failed to fetch|NetworkError|Load failed|CORS|API request failed|API response|ไม่ใช่ JSON|JSON|fetch/i.test(message)) {
-    return 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่อีกครั้ง';
-  }
-  if (/API error|Internal error|Exception|ScriptError|ReferenceError|TypeError|Cannot read|undefined|null/i.test(message)) return fallback;
-  if (message.length > 120) return fallback;
-  return message;
-}
 
 function getStatusToastFieldLabel(colType) {
   return colType === 'publishStatus' ? 'สถานะลงระบบ' : 'สถานะชิ้นงาน';
@@ -195,19 +192,53 @@ function startDevBypass() {
   state.user = resolveUserProfile({
     email: 'dev@songde.local',
     name: 'ทีมซองเดอ',
-    picture: './assets/song-de-logo.png',
+    picture: './assets/song-de-logo.svg',
   });
   state.authed = true;
 
   if (!restoreCachedAppState()) {
     applyDevMockData();
   }
+  hydrateDevMockSourceUrls();
+  hydrateDevMockAnnualSources();
+  persistAppCache(state.sources, state.tasks, state.annualSources);
 
   buildSourceChips(state.sources);
   showApp();
   renderCurrentPage();
   updateSyncBadge();
   toast('ok', 'Dev bypass', 'กำลังแสดง UI โดยไม่ต้อง Login');
+}
+
+const DEV_MOCK_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit';
+const DEV_MOCK_ANNUAL_SOURCE = {
+  id: 'dev_annual_1',
+  name: 'แผนประจำปี Dev',
+  url: DEV_MOCK_SHEET_URL,
+  sheet: 'แผนประจำปี',
+  color: '#D4A050',
+  sourceType: 'annual',
+  ok: true,
+  rows: 8,
+};
+
+function hydrateDevMockSourceUrls() {
+  state.sources = (state.sources || []).map(source => {
+    if (!String(source.id || '').startsWith('dev_')) return source;
+    if (String(source.url || '').startsWith('https://docs.google.com/spreadsheets/')) return source;
+    return { ...source, url: DEV_MOCK_SHEET_URL };
+  });
+}
+
+function hydrateDevMockAnnualSources() {
+  const hasDevAnnualSource = (state.annualSources || []).some(source =>
+    String(source.id || '') === DEV_MOCK_ANNUAL_SOURCE.id
+  );
+  if (hasDevAnnualSource) return;
+  state.annualSources = [
+    DEV_MOCK_ANNUAL_SOURCE,
+    ...(state.annualSources || []),
+  ];
 }
 
 function applyDevMockData() {
@@ -217,22 +248,76 @@ function applyDevMockData() {
   const nextDay = toLocalYmd(addDaysToDate(today, 2));
 
   state.sources = [
-    { id: 'dev_1', name: 'ฮักพอเป็นพิธี', url: '#', sheet: 'main', color: '#E05555', ok: true, rows: 4 },
-    { id: 'dev_2', name: 'รุ่นพี่ที่เคารพ', url: '#', sheet: 'Sheet1', color: '#7AC943', ok: true, rows: 3 },
-    { id: 'dev_3', name: 'อยากสิฮักได้ด้', url: '#', sheet: 'Sheet1', color: '#7B2CFF', ok: true, rows: 3 },
+    { id: 'dev_1', name: 'ฮักพอเป็นพิธี', url: DEV_MOCK_SHEET_URL, sheet: 'main', color: '#E05555', ok: true, rows: 4 },
+    { id: 'dev_2', name: 'รุ่นพี่ที่เคารพ', url: DEV_MOCK_SHEET_URL, sheet: 'Sheet1', color: '#7AC943', ok: true, rows: 3 },
+    { id: 'dev_3', name: 'อยากสิฮักได้ด้', url: DEV_MOCK_SHEET_URL, sheet: 'Sheet1', color: '#7B2CFF', ok: true, rows: 3 },
   ];
+  state.annualSources = [DEV_MOCK_ANNUAL_SOURCE];
   state.tasks = normalizeTasks([
-    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 2, ymd, '10:00', 'ปล่อย Teaser ซิงเกิลใหม่', 'TikTok / Reels', 'ทีมคอนเทนต์', nextDay, 'กำลังดำเนินการ', 'KV'),
-    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 3, tomorrow, '14:30', 'ส่ง Pitch เพลย์ลิสต์', 'Spotify / JOOX', 'พี่แป้ง', nextDay, 'ยังไม่เริ่ม', 'AD'),
-    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 4, nextDay, '19:00', 'โพสต์ Live Session Cut', 'YouTube Shorts', 'น้องมายด์', nextDay, 'เสร็จแล้ว', 'MV MASTER 4K'),
-    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 2, ymd, '11:00', 'เตรียม Caption โปรโมต', 'Facebook', 'ทีมคอนเทนต์', tomorrow, 'เสร็จแล้ว', 'MV ANOTHER VER.'),
-    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'พี่แป้ง', nextDay, 'กำลังดำเนินการ', 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'),
-    buildDevTask('dev_3', 'อยากสิฮักได้ด้', '#7B2CFF', 2, ymd, '18:00', 'ตรวจ Artwork ก่อนโพสต์', 'Instagram', 'น้องมายด์', tomorrow, 'ยังไม่เริ่ม', 'ส่งลงระบบ/ลิขสิทธิ์'),
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 2, ymd, '10:00', 'ปล่อย Teaser ซิงเกิลใหม่', 'TikTok / Reels', 'เบลล์', nextDay, 'กำลังดำเนินการ', 'KV', 'ดิว'),
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 3, tomorrow, '14:30', 'ส่ง Pitch เพลย์ลิสต์', 'Spotify / JOOX', 'เอิร์ธ', nextDay, 'ยังไม่เริ่ม', 'AD', 'บี'),
+    buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 4, nextDay, '19:00', 'โพสต์ Live Session Cut', 'YouTube Shorts', 'เบลล์', nextDay, 'เสร็จแล้ว', 'MV MASTER 4K', 'ดิว'),
+    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 2, ymd, '11:00', 'เตรียม Caption โปรโมต', 'Facebook', 'เอิร์ธ', tomorrow, 'เสร็จแล้ว', 'MV ANOTHER VER.', 'บี'),
+    buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'เบลล์', nextDay, 'กำลังดำเนินการ', 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ', 'ดิว'),
+    buildDevTask('dev_3', 'อยากสิฮักได้ด้', '#7B2CFF', 2, ymd, '18:00', 'ตรวจ Artwork ก่อนโพสต์', 'Instagram', 'เอิร์ธ', tomorrow, 'ยังไม่เริ่ม', 'ส่งลงระบบ/ลิขสิทธิ์', 'บี'),
   ]);
   state.lastSync = new Date();
 }
 
-function buildDevTask(sourceId, sourceName, sourceColor, rowNumber, date, time, detail, channel, owner, deadline, status, type) {
+function buildDevAnnualPlanData() {
+  const headers = [
+    'ศิลปิน',
+    'เพลง',
+    'Project',
+    'กำหนดปล่อย',
+    'กำหนดถ่ายทำที่ช้าสุดที่เป็นไปได้',
+    'Status',
+    'Production',
+    'เงื่อนไข',
+    'ครีเอทีฟ',
+    'Artwork',
+  ];
+  const rows = [
+    buildDevAnnualMonthRow(3, 'พฤษภาคม 2026', headers.length),
+    buildDevAnnualRow(4, ['Song De', 'ฮักพอเป็นพิธี', 'MV', '15/05/2026', '09/05/2026', 'กำลังผลิต', 'ถ่าย MV', 'ต้องมี teaser ก่อนปล่อยเพลง', 'ทำ storyboard', 'รอ key visual']),
+    buildDevAnnualRow(5, ['Bell Warisara', 'อยากสิฮักได้ด้', 'PR', '21/05/2026', '12/05/2026', 'รออนุมัติ', 'Content short', 'ใช้ caption bilingual', 'เขียน caption 3 platform', 'approved']),
+    buildDevAnnualRow(6, ['Earth Anawin', 'รุ่นพี่ที่เคารพ', 'LIVE', '29/05/2026', '18/05/2026', 'เสร็จแล้ว', 'Live session', 'ลง YouTube Shorts ก่อน', 'ตัด highlight', 'done']),
+    buildDevAnnualMonthRow(7, 'มิถุนายน 2026', headers.length),
+    buildDevAnnualRow(8, ['Song De', 'ซ้อมใหญ่หน้าฝน', 'Campaign', '07/06/2026', '30/05/2026', 'กำลังดำเนินการ', 'Artwork + Motion', 'ใช้รูปศิลปินแนวนอน', 'เตรียม motion loop', 'in progress']),
+    buildDevAnnualRow(9, ['Nan Naphat', 'จังหวะเมือง', 'Single', '19/06/2026', '08/06/2026', 'เลื่อน', 'Photo set', 'รอ confirm location', 'ปรับ moodboard', 'delay']),
+  ];
+
+  return {
+    url: DEV_MOCK_ANNUAL_SOURCE.url,
+    sheet: DEV_MOCK_ANNUAL_SOURCE.sheet,
+    sourceName: DEV_MOCK_ANNUAL_SOURCE.name,
+    sourceCount: 1,
+    headers,
+    rows,
+    filter: {
+      year: _annualYearFilter,
+      month: _annualMonthFilter,
+      q: _annualSearchQuery,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function buildDevAnnualMonthRow(rowNumber, title, columnCount) {
+  return {
+    rowNumber,
+    cells: [title, ...Array.from({ length: Math.max(0, columnCount - 1) }, () => '')],
+  };
+}
+
+function buildDevAnnualRow(rowNumber, cells) {
+  return {
+    rowNumber,
+    cells,
+  };
+}
+
+function buildDevTask(sourceId, sourceName, sourceColor, rowNumber, date, time, detail, channel, owner, deadline, status, type, publishOwner = 'ทีมโปรโมต') {
   return {
     id: `${sourceId}_${rowNumber}`,
     sourceId,
@@ -251,7 +336,7 @@ function buildDevTask(sourceId, sourceName, sourceColor, rowNumber, date, time, 
     detail,
     channel,
     owner,
-    publishOwner: 'ทีมโปรโมต',
+    publishOwner,
     publishStatus: status === 'เสร็จแล้ว' ? 'เรียบร้อย' : 'ยังไม่ได้ลง',
     deadline,
     status,
@@ -272,7 +357,24 @@ function syncTableDateInputs() {
   const dtEl = document.getElementById('fp-dt');
   if (dfEl) dfEl.value = state.filters.dateFrom || '';
   if (dtEl) dtEl.value = state.filters.dateTo || '';
+  syncPromoteDateDisplays();
 }
+
+function formatCompactDisplayDate(value) {
+  const [year, month, day] = String(value || '').split('-');
+  if (!year || !month || !day) return '';
+  return `${day}/${month}/${year}`;
+}
+
+function syncPromoteDateDisplays() {
+  ['fp-df', 'fp-dt'].forEach(id => {
+    const input = document.getElementById(id);
+    const display = input?.closest('.date-input-shell')?.querySelector('.date-display');
+    if (display) display.textContent = formatCompactDisplayDate(input.value);
+  });
+}
+
+window.ppSyncPromoteDateDisplays = syncPromoteDateDisplays;
 
 function isDefaultTableDateRange() {
   const range = getMonthDateRange();
@@ -298,12 +400,10 @@ async function handleAuthChange(firebaseUser) {
       sessionStorage.removeItem('pp_login_intent');
 
       const renderedCache = restoreCachedAppState();
-      if (renderedCache) {
-        showApp();
-        renderCurrentPage();
-      }
+      if (!renderedCache && !hasPromoteWorkspaceData()) setLoading(true);
+      showApp();
+      renderCurrentPage();
       await initialLoad({ skipCacheRender: renderedCache });
-      if (!renderedCache) showApp();
       startRealtimeListener();
       startSheetPolling();
       startAnnualVersionPolling();
@@ -311,7 +411,7 @@ async function handleAuthChange(firebaseUser) {
     } catch (err) {
       const message = String(err?.message || '');
       const isAuthError = /Email not allowed|Unauthorized|Login API rejected token|Invalid Firebase token/i.test(message);
-      const title = isAuthError ? 'ไม่มีสิทธิ์เข้าใช้งาน' : 'โหลดข้อมูลหลัง Login ไม่สำเร็จ';
+      const title = isAuthError ? 'ไม่มีสิทธิ์เข้าใช้งาน' : 'โหลดข้อมูลหลังเข้าสู่ระบบไม่สำเร็จ';
       toast('err', title, getProductionErrorMessage(err));
       await signOutUser();
     }
@@ -395,6 +495,7 @@ function startRealtimeListener() {
     let patchedTableOnly = state.page === 'table';
 
     changes.forEach(({ type, id, data }) => {
+      if (!firestoreTaskBelongsToConnectedSource(id, data)) return;
       const isWebappChange = data.updatedVia === 'webapp';
       const previousTask = state.tasks.find(task => task.id === id);
       applyFirestoreChange(type, id, data);
@@ -542,6 +643,28 @@ function scheduleSheetPolling(delay = getSheetPollDelay()) {
   _sheetPollTimer = window.setTimeout(runSheetPolling, delay);
 }
 
+function beginSourceMutation() {
+  _sourceMutationSeq += 1;
+  _sourceMutationInFlight += 1;
+  _promoteSnapshotPromise = null;
+  return _sourceMutationSeq;
+}
+
+function endSourceMutation() {
+  _sourceMutationInFlight = Math.max(0, _sourceMutationInFlight - 1);
+}
+
+function getSourceRefreshGuard() {
+  return {
+    seq: _sourceMutationSeq,
+    inFlight: _sourceMutationInFlight,
+  };
+}
+
+function shouldIgnoreSourceRefresh(guard) {
+  return !guard || guard.seq !== _sourceMutationSeq || guard.inFlight > 0;
+}
+
 async function runSheetPolling() {
   if (isDevBypass() || !state.authed || !hasToken()) return;
   if (document.hidden || _sheetPollInFlight) {
@@ -550,8 +673,10 @@ async function runSheetPolling() {
   }
 
   _sheetPollInFlight = true;
+  const sourceRefreshGuard = getSourceRefreshGuard();
   try {
     const { sources, annualSources, tasks } = await loadPromoteData();
+    if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return;
     markPromoteRefreshComplete();
     const applied = applyFreshSheetData(sources, tasks, { annualSources, reason: 'poll' });
     if (applied) boostSheetPolling(10000);
@@ -666,8 +791,10 @@ function applySheetStatusVersion(version) {
 function refreshAfterSheetVersion() {
   if (_sheetVersionRefreshPromise || isDevBypass() || !state.authed || !hasToken()) return;
 
+  const sourceRefreshGuard = getSourceRefreshGuard();
   _sheetVersionRefreshPromise = loadPromoteData()
     .then(({ sources, annualSources, tasks }) => {
+      if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return;
       markPromoteRefreshComplete();
       applyFreshSheetData(sources, tasks, { annualSources, forceRender: true, reason: 'version' });
     })
@@ -802,17 +929,24 @@ export async function syncAll() {
       await loadAnnualPlan({ force: true, preserveExisting: true });
       state.lastSync = new Date();
       updateSyncBadge();
-      toast('ok', 'อัปเดตข้อมูลแล้ว', 'ตารางแผนประจำปีเป็นข้อมูลล่าสุด');
+      toast('ok', 'อัปเดตตารางแล้ว', 'ตารางแผนประจำปีเป็นข้อมูลล่าสุด');
       return;
     }
 
     await refreshPromoteData();
     toast('ok', 'อัปเดตตารางโปรโมตเพลงแล้ว', getPromoteSyncToastBody(state.sources.length));
   } catch (err) {
-    const message = state.page === 'table' && state.tableMode === 'promote'
+    const isPromoteTable = state.page === 'table' && state.tableMode === 'promote';
+    const isAnnualTable = state.page === 'table' && state.tableMode === 'annual';
+    const message = isPromoteTable
       ? 'ไม่สามารถดึงข้อมูลตารางโปรโมตเพลงได้ กรุณาลองใหม่อีกครั้ง'
-      : 'ไม่สามารถดึงข้อมูลล่าสุดได้ กรุณาลองใหม่อีกครั้ง';
-    toast('err', 'อัปเดตข้อมูลไม่สำเร็จ', getProductionErrorMessage(err, message));
+      : isAnnualTable
+        ? 'ไม่สามารถดึงข้อมูลตารางแผนประจำปีได้ กรุณาลองใหม่อีกครั้ง'
+        : 'ไม่สามารถดึงข้อมูลล่าสุดได้ กรุณาลองใหม่อีกครั้ง';
+    const title = isPromoteTable || isAnnualTable
+      ? 'อัปเดตตารางไม่สำเร็จ'
+      : 'อัปเดตข้อมูลไม่สำเร็จ';
+    toast('err', title, getProductionErrorMessage(err, message));
   } finally {
     setLoading(false);
     _manualSyncInFlight = false;
@@ -869,7 +1003,9 @@ function fetchDashboardActivities() {
 }
 
 async function refreshPromoteData({ render = true } = {}) {
+  const sourceRefreshGuard = getSourceRefreshGuard();
   const snapshot = await getPromoteSnapshot();
+  if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return snapshot;
   applyPromoteSnapshot(snapshot, { render });
   return snapshot;
 }
@@ -934,6 +1070,36 @@ function markPromoteRefreshComplete() {
 }
 
 // ── NAVIGATION ────────────────────────────────────────────
+function normalizeAccessRole(role) {
+  return String(role || '').trim().toLowerCase();
+}
+
+function canAccessPage(page) {
+  if (page !== 'report') return true;
+  return REPORT_ACCESS_ROLES.has(normalizeAccessRole(state.user?.role));
+}
+
+function getFallbackPage() {
+  return 'dash';
+}
+
+function enforceCurrentPageAccess() {
+  if (canAccessPage(state.page)) return false;
+  state.page = getFallbackPage();
+  localStorage.setItem(PAGE_STORAGE_KEY, state.page);
+  return true;
+}
+
+function syncPageAccessUi() {
+  const canViewReport = canAccessPage('report');
+  document.querySelectorAll('[data-page="report"]').forEach(el => {
+    el.hidden = !canViewReport;
+    el.style.display = canViewReport ? '' : 'none';
+    el.setAttribute('aria-hidden', String(!canViewReport));
+    if ('disabled' in el) el.disabled = !canViewReport;
+  });
+}
+
 function bindNav() {
   document.querySelectorAll('[data-page]').forEach(btn => {
     if (btn.dataset.tableNavToggle === '1') {
@@ -969,6 +1135,14 @@ function bindNav() {
 
 export function navigateTo(page, btn) {
   if (!VALID_PAGES.has(page)) return;
+  if (!canAccessPage(page)) {
+    closeTableNavMenu();
+    state.page = getFallbackPage();
+    localStorage.setItem(PAGE_STORAGE_KEY, state.page);
+    syncActivePageUi();
+    renderCurrentPage();
+    return;
+  }
   state.page = page;
   localStorage.setItem(PAGE_STORAGE_KEY, page);
   syncActivePageUi(btn);
@@ -1088,8 +1262,10 @@ function refreshAfterTopbarNavigation() {
 
   if (state.page === 'settings') {
     setLoading(true);
+    const sourceRefreshGuard = getSourceRefreshGuard();
     _navRefreshPromise = loadFreshData()
       .then(({ sources, annualSources, tasks }) => {
+        if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return;
         applyPromoteSnapshot({ sources, annualSources, tasks }, { render: true });
       })
       .catch(err => {
@@ -1126,9 +1302,12 @@ function refreshAfterTopbarNavigation() {
 }
 
 function syncActivePageUi(activeBtn) {
+  enforceCurrentPageAccess();
+  syncPageAccessUi();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('[data-page]').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + state.page)?.classList.add('active');
+  setSettingsRefreshBusy(state.loading && state.page === 'settings');
   if (activeBtn) {
     activeBtn.classList.add('active');
     return;
@@ -1146,6 +1325,7 @@ function requestDashRender() {
 }
 
 function renderCurrentPage() {
+  if (enforceCurrentPageAccess()) syncActivePageUi();
   switch (state.page) {
     case 'dash': renderDash(state, getStats()); break;
     case 'table':
@@ -1361,13 +1541,29 @@ function getAnnualCellClass(kind, value) {
   const classes = ['annual-cell-content'];
   if (!text) classes.push('is-empty');
   if (kind === 'project') classes.push('is-project');
+  if (kind === 'date' || kind === 'latest-shoot') classes.push('is-date');
+  if (kind === 'status') classes.push('is-status');
+  if (kind === 'production') classes.push('is-production');
   return classes.join(' ');
+}
+
+function getAnnualStatusTone(value) {
+  const text = String(value || '').trim().toLowerCase();
+  if (!text) return 'neutral';
+  if (/เสร็จ|เรียบร้อย|completed?|done|approved|ปล่อยแล้ว/.test(text)) return 'done';
+  if (/เลื่อน|ล่าช้า|delay|late|ปัญหา|ไม่ผ่าน|ยกเลิก/.test(text)) return 'late';
+  if (/กำลัง|progress|ผลิต|ถ่าย|ทำ|edit|working|in\s*prod/.test(text)) return 'progress';
+  if (/รอ|ยัง|pending|wait|hold|queue/.test(text)) return 'pending';
+  return 'neutral';
 }
 
 function renderAnnualCell(value, kind) {
   const text = String(value || '').trim();
   if (!text) return '<span class="annual-cell-content is-empty">-</span>';
-  return `<span class="${getAnnualCellClass(kind, text)}">${escapeHtml(text)}</span>`;
+  const toneAttr = kind === 'status'
+    ? ` data-status-tone="${escapeAttr(getAnnualStatusTone(text))}"`
+    : '';
+  return `<span class="${getAnnualCellClass(kind, text)}"${toneAttr}>${escapeHtml(text)}</span>`;
 }
 
 function renderAnnualLoadingState(message = 'กำลังโหลดข้อมูลแผนประจำปี...') {
@@ -1433,7 +1629,7 @@ function renderAnnualErrorState(message) {
             <span class="annual-error-icon" aria-hidden="true">!</span>
             <div>
               <div class="annual-loading-title">โหลดตารางแผนประจำปีไม่สำเร็จ</div>
-              <div class="annual-loading-sub">${escapeHtml(message || 'กรุณาลองรีเฟรชอีกครั้ง')}</div>
+              <div class="annual-loading-sub">${escapeHtml(message || getAnnualPlanErrorMessage())}</div>
             </div>
           </div>
         </div>
@@ -1474,34 +1670,31 @@ function renderAnnualEmptyState(colspan, options = {}) {
         ${filterLabels.map(label => `<span>${escapeHtml(label)}</span>`).join('')}
       </div>`
     : '';
+  const kicker = isNoSource ? 'แหล่งข้อมูล' : 'ผลลัพธ์ว่าง';
   const title = isNoSource
-    ? 'ยังไม่มีข้อมูลตารางแผนประจำปี'
-    : 'ไม่พบรายการที่ตรงกับเงื่อนไข';
+    ? 'ยังไม่ได้เชื่อมตารางแผนประจำปี'
+    : 'ไม่พบรายการในผลลัพธ์นี้';
   const subtitle = isNoSource
-    ? 'เชื่อมต่อ Google Sheet ประเภทตารางแผนประจำปีในหน้าตั้งค่า แล้วกดรีเฟรชอีกครั้ง'
-    : 'ยังไม่มีงานในชุดตัวกรองนี้';
+    ? 'เพิ่ม Google Sheet ในหน้าตั้งค่า แล้วอัปเดตตารางเพื่อดึงงานล่าสุด'
+    : 'ล้างตัวกรองหรือปรับคำค้นหาเพื่อกลับไปดูรายการที่เกี่ยวข้อง';
   const buttonId = isNoSource ? 'annualEmptyGoSettings' : 'annualEmptyClearFilter';
-  const buttonLabel = isNoSource ? 'ไปที่ตั้งค่า' : 'ล้างตัวกรอง';
+  const buttonLabel = isNoSource ? 'เพิ่มแหล่งข้อมูล' : 'ล้างตัวกรอง';
+  const buttonIcon = isNoSource ? '' : CLEAR_FILTER_ICON;
   return `
     <tr class="annual-state-row">
       <td colspan="${colspan}" class="annual-empty-cell">
         <div class="annual-empty-state ${stateClass}" role="status" aria-live="polite">
           <div class="annual-empty-stack">
             <div class="annual-empty-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M4 6h16"/>
-                <path d="M4 12h10"/>
-                <path d="M4 18h7"/>
-                <path d="m16 16 4 4"/>
-                <circle cx="15" cy="15" r="3"/>
-              </svg>
+              ${renderAnnualEmptyStateIcon(isNoSource)}
             </div>
             <div class="annual-empty-content">
+              <div class="annual-empty-kicker">${escapeHtml(kicker)}</div>
               <div class="annual-empty-title">${escapeHtml(title)}</div>
               <div class="annual-empty-sub">${escapeHtml(subtitle)}</div>
               ${filterHtml}
               <button type="button" class="annual-empty-clear" id="${buttonId}">
-                ${escapeHtml(buttonLabel)}
+                ${buttonIcon}<span>${escapeHtml(buttonLabel)}</span>
               </button>
             </div>
           </div>
@@ -1509,6 +1702,25 @@ function renderAnnualEmptyState(colspan, options = {}) {
       </td>
     </tr>
   `;
+}
+
+function renderAnnualEmptyStateIcon(isNoSource) {
+  if (isNoSource) {
+    return `<svg viewBox="0 0 24 24">
+      <path d="M6 4h9l3 3v13H6z"/>
+      <path d="M14 4v4h4"/>
+      <path d="M9 12h6"/>
+      <path d="M9 16h4"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 24 24">
+    <path d="M5 6.5h8.5"/>
+    <path d="M5 10.5h5.2"/>
+    <path d="M5 14.5h3.4"/>
+    <circle cx="14.3" cy="14.3" r="4.2"/>
+    <path d="M12.6 14.3H16"/>
+    <path d="m17.3 17.3 2.7 2.7"/>
+  </svg>`;
 }
 
 function renderAnnualPlan(status = '') {
@@ -1590,7 +1802,7 @@ function setAnnualRefreshState(isRefreshing) {
       <path d="M18.4 9A7 7 0 0 0 6.2 6.8L4 9"/>
       <path d="M5.6 15a7 7 0 0 0 12.2 2.2L20 15"/>
     </svg>
-    <span>${isRefreshing ? 'กำลังรีเฟรช...' : 'รีเฟรช'}</span>
+    <span>${isRefreshing ? 'กำลังอัปเดต...' : 'อัปเดตตาราง'}</span>
   `;
 }
 
@@ -1600,15 +1812,15 @@ async function refreshAnnualPlan() {
     if (!hasAnnualPlanSources()) {
       _annualPlanData = buildAnnualNoSourceData();
       renderAnnualPlan();
-      toast('ok', 'ยังไม่มีข้อมูล', 'เชื่อมต่อ Sheet ประเภทตารางแผนประจำปีในหน้าตั้งค่าก่อน');
+      toast('ok', 'ยังไม่มีแหล่งข้อมูล', 'เชื่อมต่อ Google Sheet ประเภทตารางแผนประจำปีในหน้าตั้งค่าก่อน');
       return;
     }
     await loadAnnualPlan({ force: true, preserveExisting: true });
     state.lastSync = new Date();
     updateSyncBadge();
-    toast('ok', 'รีเฟรชสำเร็จ', 'ดึงข้อมูลตารางแผนประจำปีล่าสุดแล้ว');
+    toast('ok', 'อัปเดตตารางแล้ว', 'ตารางแผนประจำปีเป็นข้อมูลล่าสุด');
   } catch (err) {
-    toast('err', 'รีเฟรชไม่สำเร็จ', err.message || 'โหลดข้อมูลตารางแผนประจำปีไม่ได้');
+    toast('err', 'อัปเดตตารางไม่สำเร็จ', getAnnualPlanErrorMessage(err));
   } finally {
     setAnnualRefreshState(false);
   }
@@ -1704,6 +1916,11 @@ function warmAnnualPlanData() {
 }
 
 function loadAnnualPlan({ force = false, preserveExisting = false, showOverlay = false } = {}) {
+  if (isDevBypass()) {
+    _annualPlanData = buildDevAnnualPlanData();
+    if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
+    return Promise.resolve(_annualPlanData);
+  }
   if (!hasAnnualPlanSources()) {
     _annualPlanData = buildAnnualNoSourceData();
     if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
@@ -1740,7 +1957,7 @@ function loadAnnualPlan({ force = false, preserveExisting = false, showOverlay =
       console.error('Annual plan load failed:', err);
       const body = document.getElementById('annualPlanBody');
       if (body && (!preserveExisting || !hasExistingAnnualData)) {
-        body.innerHTML = renderAnnualErrorState(err.message);
+        body.innerHTML = renderAnnualErrorState(getAnnualPlanErrorMessage(err));
       }
       throw err;
     })
@@ -1890,6 +2107,12 @@ function connectedSourceIds() {
   return new Set((state.sources || []).map(source => String(source.id)));
 }
 
+function firestoreTaskBelongsToConnectedSource(id, data = {}) {
+  const sourceId = String(data?.sourceId || String(id || '').split('_')[0] || '');
+  if (!sourceId) return false;
+  return connectedSourceIds().has(sourceId);
+}
+
 function activityBelongsToConnectedSource(activity) {
   const sourceIds = connectedSourceIds();
   if (!sourceIds.size) return false;
@@ -1918,7 +2141,7 @@ function formatActivityDetail(task = {}) {
   const type = String(task.type || '').trim();
   const mv = String(task.title || task.song || '').trim();
   const date = formatActivityDate(task.date || task.deadline || '');
-  return [type, mv, date ? `OA: ${date}` : '']
+  return [type, mv, date ? `O/A: ${date}` : '']
     .filter(Boolean)
     .join('\n')
     .trim() || String(task.detail || task.title || '').trim();
@@ -2175,59 +2398,135 @@ function shouldRerenderTableForStatusChange(colType) {
 }
 
 // ── SETTINGS ACTIONS ──────────────────────────────────────
+function withoutReturnedTasks(source = {}) {
+  const { tasks, ...sourceFields } = source || {};
+  return sourceFields;
+}
+
+function removeSourceFromList(sources = [], sourceId) {
+  return sources.filter(source => String(source.id) !== String(sourceId));
+}
+
+function upsertSource(sources = [], source) {
+  const sourceId = String(source?.id || '');
+  let found = false;
+  const nextSources = sources.map(item => {
+    if (String(item.id) !== sourceId) return item;
+    found = true;
+    return { ...item, ...source };
+  });
+  return found ? nextSources : [...nextSources, source];
+}
+
+function replaceTasksForSource(sourceId, sourceTasks = []) {
+  return normalizeTasks([
+    ...state.tasks.filter(task => String(task.sourceId) !== String(sourceId)),
+    ...sourceTasks,
+  ]);
+}
+
+function updateTaskSourceMeta(source) {
+  state.tasks = state.tasks.map(task => {
+    if (String(task.sourceId) !== String(source.id)) return task;
+    return {
+      ...task,
+      sourceName: source.name || task.sourceName,
+      sourceColor: source.color || task.sourceColor,
+    };
+  });
+}
+
+function syncSourceTasksInBackground(sourceId, options = {}) {
+  if (!sourceId || isDevBypass()) return;
+  api.syncSourceTasks(sourceId, options)
+    .catch(err => {
+      console.warn('Background source sync failed:', err);
+    });
+}
+
 export async function connectSheet(name, url, sheet, color, sourceType = 'promote') {
-  const result = await api.connectSheet(name, url, sheet, color, sourceType);
-  const { sources, annualSources, tasks } = await loadFreshData().catch(async () => ({
-    sources: sourceType === 'annual' ? state.sources : [...state.sources, result],
-    annualSources: sourceType === 'annual' ? [...state.annualSources, result] : state.annualSources,
-    tasks: await api.getAllTasks(),
-  }));
-  state.sources = sources;
-  state.annualSources = annualSources || [];
-  state.tasks = normalizeTasks(tasks);
-  if (sourceType === 'annual') _annualPlanData = null;
-  buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks, state.annualSources);
-  renderCurrentPage();
-  return result;
+  beginSourceMutation();
+  try {
+    const result = await api.connectSheet(name, url, sheet, color, sourceType);
+    const nextSource = withoutReturnedTasks(result);
+    if (sourceType === 'annual') {
+      state.annualSources = upsertSource(state.annualSources, nextSource);
+      _annualPlanData = null;
+    } else {
+      state.sources = upsertSource(state.sources, nextSource);
+      state.tasks = Array.isArray(result?.tasks)
+        ? replaceTasksForSource(result.id, result.tasks)
+        : normalizeTasks(await api.getAllTasks());
+    }
+    buildSourceChips(state.sources);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
+    renderCurrentPage();
+    if (result?.syncPending) syncSourceTasksInBackground(result.id, { replace: true });
+    return result;
+  } finally {
+    endSourceMutation();
+  }
 }
 
 export async function disconnectSheet(id) {
-  await api.disconnectSheet(id);
-  state.sources = state.sources.filter(s => String(s.id) !== String(id));
-  state.annualSources = state.annualSources.filter(s => String(s.id) !== String(id));
-  state.tasks = state.tasks.filter(t => String(t.sourceId) !== String(id));
-  _annualPlanData = null;
-  pruneActivitiesForConnectedSources();
-  buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks, state.annualSources);
-  renderCurrentPage();
+  beginSourceMutation();
+  try {
+    await api.disconnectSheet(id);
+    state.sources = state.sources.filter(s => String(s.id) !== String(id));
+    state.annualSources = state.annualSources.filter(s => String(s.id) !== String(id));
+    state.tasks = state.tasks.filter(t => String(t.sourceId) !== String(id));
+    _annualPlanData = null;
+    pruneActivitiesForConnectedSources();
+    buildSourceChips(state.sources);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
+    renderCurrentPage();
+  } finally {
+    endSourceMutation();
+  }
 }
 
 export async function editSource(id, name, url, sheet, color, sourceType) {
-  const previousType = state.annualSources.some(s => String(s.id) === String(id)) ? 'annual' : 'promote';
-  const nextType = sourceType === 'annual' ? 'annual' : 'promote';
-  const result = await api.editSource(id, name, url, sheet, color, nextType);
-  const src = [...state.sources, ...state.annualSources].find(s => s.id === id);
-  if (src) Object.assign(src, { name, url, sheet, color, sourceType: nextType });
-  if (previousType !== nextType) {
-    const fresh = await loadFreshData();
-    state.sources = fresh.sources || [];
-    state.annualSources = fresh.annualSources || [];
-    state.tasks = normalizeTasks(fresh.tasks || []);
-  }
-  if (previousType === nextType && src) {
+  beginSourceMutation();
+  try {
+    const previousType = state.annualSources.some(s => String(s.id) === String(id)) ? 'annual' : 'promote';
+    const nextType = sourceType === 'annual' ? 'annual' : 'promote';
+    const result = await api.editSource(id, name, url, sheet, color, nextType);
+    const previousSource = [...state.sources, ...state.annualSources].find(s => String(s.id) === String(id)) || {};
+    const nextSource = {
+      ...previousSource,
+      ...withoutReturnedTasks(result),
+      sourceType: nextType,
+    };
+
     if (nextType === 'annual') {
-      state.annualSources = state.annualSources.map(s => String(s.id) === String(id) ? src : s);
+      state.sources = removeSourceFromList(state.sources, id);
+      state.annualSources = upsertSource(state.annualSources, nextSource);
     } else {
-      state.sources = state.sources.map(s => String(s.id) === String(id) ? src : s);
+      state.annualSources = removeSourceFromList(state.annualSources, id);
+      state.sources = upsertSource(state.sources, nextSource);
     }
+
+    if (Array.isArray(result?.tasks)) {
+      state.tasks = replaceTasksForSource(id, result.tasks);
+    } else if (previousType === 'promote' && nextType === 'annual') {
+      state.tasks = replaceTasksForSource(id, []);
+    } else {
+      updateTaskSourceMeta(nextSource);
+    }
+    if (previousType === 'annual' || nextType === 'annual') _annualPlanData = null;
+    buildSourceChips(state.sources);
+    persistAppCache(state.sources, state.tasks, state.annualSources);
+    renderCurrentPage();
+    if (result?.syncPending) {
+      syncSourceTasksInBackground(id, {
+        replace: true,
+        deleteOnly: previousType === 'promote' && nextType === 'annual',
+      });
+    }
+    return result;
+  } finally {
+    endSourceMutation();
   }
-  if (previousType === 'annual' || nextType === 'annual') _annualPlanData = null;
-  buildSourceChips(state.sources);
-  persistAppCache(state.sources, state.tasks, state.annualSources);
-  renderCurrentPage();
-  return result;
 }
 
 export async function pingSource(id) {
@@ -2242,6 +2541,7 @@ export async function pingSource(id) {
 // ── UI HELPERS ────────────────────────────────────────────
 function setLoading(on) {
   state.loading = on;
+  setSettingsRefreshBusy(on && state.page === 'settings');
   const bar = document.getElementById('bar');
   if (bar) {
     bar.style.transition = on ? 'none' : 'width .35s ease';
@@ -2307,6 +2607,7 @@ function bindGlobalEvents() {
   });
 
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
+  document.getElementById('login-theme-toggle')?.addEventListener('click', toggleTheme);
 
   // Sign out
   document.getElementById('signout-btn')?.addEventListener('click', async () => {
@@ -2318,37 +2619,82 @@ function bindGlobalEvents() {
     await signOutUser();
   });
 
-  document.getElementById('reset-all-btn')?.addEventListener('click', async () => {
-    const allSources = [...state.sources, ...state.annualSources];
-    if (!allSources.length) return;
-    const ok = window.confirm('ยกเลิกการเชื่อมต่อ Google Sheet ทั้งหมด? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
-    if (!ok) return;
-    setLoading(true);
-    try {
-      for (const source of allSources) {
-        await api.disconnectSheet(source.id);
-      }
-      state.sources = [];
-      state.annualSources = [];
-      state.tasks = [];
-      _annualPlanData = null;
-      state.latestActivities = [];
-      state.pendingActivities = [];
-      localStorage.removeItem(CACHE_STORAGE_KEY);
-      buildSourceChips(state.sources);
-      renderCurrentPage();
-      toast('ok', 'ยกเลิกทั้งหมดแล้ว', 'ข้อมูลใน Google Sheets ยังคงอยู่');
-    } catch (err) {
-      toast('err', 'ยกเลิกทั้งหมดไม่สำเร็จ', err.message);
-    } finally {
-      setLoading(false);
-    }
-  });
+  document.getElementById('reset-all-btn')?.addEventListener('click', openResetAllModal);
 
   // Close dropdowns on outside click
   document.addEventListener('click', () => {
     document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
   });
+}
+
+function openResetAllModal() {
+  const allSources = getAllSourcesForReset();
+  if (!allSources.length) {
+    toast('ok', 'ยังไม่มีแหล่งข้อมูลให้รีเซ็ต', 'เพิ่ม Google Sheet ก่อนจึงจะใช้คำสั่งนี้ได้');
+    return;
+  }
+  const count = document.getElementById('resetSourceCount');
+  if (count) count.textContent = `${allSources.length} แหล่งข้อมูล`;
+  document.getElementById('resetModal')?.classList.add('open');
+}
+
+function getAllSourcesForReset() {
+  return [...state.sources, ...state.annualSources].filter(Boolean);
+}
+
+async function resetAllConnections() {
+  const allSources = getAllSourcesForReset();
+  if (!allSources.length) {
+    closeModal('resetModal');
+    return;
+  }
+
+  const confirmBtn = document.getElementById('confirm-reset');
+  const cancelBtn = document.getElementById('cancel-reset');
+  let resetSlowTimer = null;
+  beginSourceMutation();
+  if (confirmBtn) {
+    if (!confirmBtn.dataset.idleLabel) confirmBtn.dataset.idleLabel = confirmBtn.textContent.trim();
+    confirmBtn.disabled = true;
+    confirmBtn.setAttribute('aria-busy', 'true');
+    confirmBtn.textContent = 'กำลังรีเซ็ต...';
+    resetSlowTimer = window.setTimeout(() => {
+      confirmBtn.textContent = 'ยังรีเซ็ตอยู่...';
+    }, 8000);
+  }
+  if (cancelBtn) cancelBtn.disabled = true;
+
+  setLoading(true);
+  try {
+    for (let index = 0; index < allSources.length; index += 1) {
+      if (confirmBtn) confirmBtn.textContent = `กำลังรีเซ็ต ${index + 1}/${allSources.length}...`;
+      await api.disconnectSheet(allSources[index].id);
+    }
+    state.sources = [];
+    state.annualSources = [];
+    state.tasks = [];
+    _annualPlanData = null;
+    state.latestActivities = [];
+    state.pendingActivities = [];
+    localStorage.removeItem(CACHE_STORAGE_KEY);
+    localStorage.removeItem(ANNUAL_PLAN_CACHE_KEY);
+    buildSourceChips(state.sources);
+    closeModal('resetModal');
+    renderCurrentPage();
+    toast('ok', 'รีเซ็ตแหล่งข้อมูลแล้ว', 'ข้อมูลในไฟล์ต้นทางยังคงอยู่');
+  } catch (err) {
+    toast('err', 'รีเซ็ตแหล่งข้อมูลไม่สำเร็จ', getProductionErrorMessage(err, 'รีเซ็ตแหล่งข้อมูลไม่ได้ กรุณาลองใหม่อีกครั้ง'));
+  } finally {
+    if (resetSlowTimer) window.clearTimeout(resetSlowTimer);
+    endSourceMutation();
+    setLoading(false);
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.setAttribute('aria-busy', 'false');
+      confirmBtn.textContent = confirmBtn.dataset.idleLabel || 'รีเซ็ตแหล่งข้อมูล';
+    }
+    if (cancelBtn) cancelBtn.disabled = false;
+  }
 }
 
 async function handleSignInClick() {
@@ -2362,15 +2708,13 @@ async function handleSignInClick() {
   catch (err) {
     sessionStorage.removeItem('pp_login_intent');
     setLoginBusy(false);
-    toast('err', 'Login ไม่สำเร็จ', err.message);
+    toast('err', 'เข้าสู่ระบบไม่สำเร็จ', getLoginErrorMessage(err));
   }
 }
 
 function restoreTheme() {
   const saved = localStorage.getItem('pp_theme') || 'light';
-  document.body.dataset.theme = saved;
-  const icon = document.getElementById('themeIcon');
-  if (icon) icon.textContent = saved === 'dark' ? '☀' : '☾';
+  applyTheme(saved);
 }
 
 function clearSessionData() {
@@ -2405,12 +2749,35 @@ function clearSessionData() {
   }
 }
 
+let _themeSwitchTimer = null;
+
+function applyTheme(theme, options = {}) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  if (options.switching) {
+    document.body.classList.add('theme-switching');
+    window.clearTimeout(_themeSwitchTimer);
+  }
+  document.documentElement.dataset.theme = next;
+  document.body.dataset.theme = next;
+  updateThemeIcons(next);
+  if (options.switching) {
+    _themeSwitchTimer = window.setTimeout(() => {
+      document.body.classList.remove('theme-switching');
+      _themeSwitchTimer = null;
+    }, 140);
+  }
+}
+
 function toggleTheme() {
   const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.body.dataset.theme = next;
+  applyTheme(next, { switching: true });
   localStorage.setItem('pp_theme', next);
-  const icon = document.getElementById('themeIcon');
-  if (icon) icon.textContent = next === 'dark' ? '☀' : '☾';
+}
+
+function updateThemeIcons(theme) {
+  const icon = theme === 'dark' ? '☀' : '☾';
+  document.getElementById('themeIcon')?.replaceChildren(document.createTextNode(icon));
+  document.getElementById('loginThemeIcon')?.replaceChildren(document.createTextNode(icon));
 }
 
 function restoreSavedPage() {
@@ -2601,10 +2968,15 @@ function bindPageEvents() {
   Object.entries(filterMap).forEach(([elId, key]) => {
     document.getElementById(elId)?.addEventListener('change', e => {
       state.filters[key] = e.target.value;
+      if (elId === 'fp-df' || elId === 'fp-dt') syncPromoteDateDisplays();
       updateFilterCount();
       renderCurrentPage();
     });
   });
+  ['fp-df', 'fp-dt'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', syncPromoteDateDisplays);
+  });
+  syncPromoteDateDisplays();
   document.getElementById('q')?.addEventListener('input', e => {
     state.filters.q = e.target.value;
     updateFilterCount();
@@ -2651,42 +3023,57 @@ function bindPageEvents() {
   // Report filters
   ['rf', 'rt', 'rs'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', () => {
-      import('./components/report.js?v=prod-status-sync-28').then(m => {
+      import('./components/report.js?v=prod-report-export-30').then(m => {
         const tasks = getReportTasksFromDom(); m.renderReport(tasks, state.sources);
       });
     });
   });
   document.getElementById('reset-rf-btn')?.addEventListener('click', () => {
-    const dates = state.tasks.map(t => t.date).sort();
-    if (dates.length) { document.getElementById('rf').value = dates[0]; document.getElementById('rt').value = dates[dates.length - 1]; }
-    document.getElementById('rs').value = 'all';
-    import('./components/report.js?v=prod-status-sync-28').then(m => m.renderReport(getReportTasksFromDom(), state.sources));
+    const range = getMonthDateRange();
+    const rfEl = document.getElementById('rf');
+    const rtEl = document.getElementById('rt');
+    if (rfEl) rfEl.value = range.from;
+    if (rtEl) rtEl.value = range.to;
+    const rsEl = document.getElementById('rs');
+    if (rsEl) {
+      rsEl.value = 'all';
+      rsEl.title = 'ทั้งหมด';
+      rsEl.setAttribute('aria-label', 'เพลง: ทั้งหมด');
+    }
+    import('./components/report.js?v=prod-report-export-30').then(m => m.renderReport(getReportTasksFromDom(), state.sources));
   });
   document.getElementById('export-csv-btn')?.addEventListener('click', () => {
-    import('./components/report.js?v=prod-status-sync-28').then(m => m.exportCSV(getReportTasksFromDom()));
+    import('./components/report.js?v=prod-report-export-30').then(m => m.exportCSV(getReportTasksFromDom()));
   });
   document.getElementById('export-pdf-btn')?.addEventListener('click', () => {
-    toast('ok', 'Export PDF', 'ฟีเจอร์ PDF export จะพร้อมใช้งานในขั้นถัดไป');
+    import('./components/report.js?v=prod-report-export-30').then(m => m.exportPDF(getReportTasksFromDom()));
   });
-
   document.getElementById('dash-setup-btn')?.addEventListener('click', () => {
     navigateTo('settings');
   });
 
   // Person detail close
   document.getElementById('close-person-btn')?.addEventListener('click', () => {
-    document.getElementById('pdet')?.classList.remove('open');
+    const detailPanel = document.getElementById('pdet');
+    detailPanel?.classList.remove('open');
+    if (detailPanel) delete detailPanel.dataset.owner;
+    document.querySelectorAll('#bchart .brow.is-active').forEach(row => {
+      row.classList.remove('is-active');
+      row.setAttribute('aria-pressed', 'false');
+    });
   });
 
   // Modal cancel/close buttons
   document.getElementById('cancel-del')?.addEventListener('click', () => closeModal('delModal'));
   document.getElementById('cancel-edit')?.addEventListener('click', () => closeModal('editModal'));
+  document.getElementById('cancel-reset')?.addEventListener('click', () => closeModal('resetModal'));
+  document.getElementById('confirm-reset')?.addEventListener('click', resetAllConnections);
 
   // Settings bind
-  import('./components/settings.js?v=prod-toast-sync-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
+  import('./components/settings.js?v=prod-no-save-status-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
 
   // Modal overlay click close
-  ['delModal', 'editModal'].forEach(id => {
+  ['delModal', 'editModal', 'resetModal'].forEach(id => {
     document.getElementById(id)?.addEventListener('click', e => { if (e.target.id === id) closeModal(id); });
   });
 }
