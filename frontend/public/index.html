@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=annual-realtime-3">
+<link rel="stylesheet" href="./style.css?v=prod-hardening-1">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -28,7 +28,6 @@
     <div class="topbar-meta">
       <span class="live">SYNC LIVE</span>
       <span>BKK · <span id="login-clock">--:--</span></span>
-          <span>Production</span>
     </div>
   </div>
 
@@ -37,73 +36,72 @@
       <aside class="left-panel">
         <div class="lp-header">
           <div>
-            <div class="lp-brandline">TODAY'S PROMOTION</div>
-            <h2 class="lp-title">ตารางโปรโมตงานเพลง</h2>
+            <div class="lp-brandline">PROMOTION WORKFLOW</div>
+            <h2 class="lp-title">ระบบจัดการโปรโมตเพลง</h2>
             <div class="lp-sub" id="loginQuarterLabel">Promotion Schedule</div>
           </div>
           <div class="lp-counter">
             <span class="pulse"></span>
-            REC · 14 ARTISTS
+            SECURE · TEAM ACCESS
           </div>
         </div>
 
         <div class="stat-strip">
           <div class="stat">
-            <div class="k">งานวันนี้</div>
-            <div class="v">8<small>/12</small></div>
+            <div class="k">Google Sheet</div>
+            <div class="v">SYNC</div>
           </div>
           <div class="stat">
-            <div class="k">รอรีวิว</div>
-            <div class="v">3</div>
+            <div class="k">Task Status</div>
+            <div class="v">TRACK</div>
           </div>
           <div class="stat">
-            <div class="k">การมีส่วนร่วม</div>
-            <div class="v">+24<small>%</small></div>
+            <div class="k">Team Report</div>
+            <div class="v">REVIEW</div>
           </div>
         </div>
 
         <div class="sched">
           <div class="sched-head">
             <div>
-              <div class="sched-title">ตารางงานวันนี้</div>
-              <div class="sched-sub" id="loginScheduleDate">วันนี้</div>
+              <div class="sched-title">Workflow หลังเข้าสู่ระบบ</div>
+              <div class="sched-sub" id="loginScheduleDate">ข้อมูลจริงจะแสดงหลังยืนยันสิทธิ์</div>
             </div>
-            <span class="live-pill">LIVE</span>
+            <span class="live-pill">PRIVATE</span>
           </div>
           <div class="sched-list">
             <div class="sched-item">
-              <div class="time">10:00</div>
+              <div class="time">01</div>
               <div>
-                <div class="info-title">ปล่อย Teaser ซิงเกิลใหม่ "ฮักเจ้าคนเดียว"</div>
-                <div class="info-meta">TikTok · Reels · ลงคำบรรยาย</div>
+                <div class="info-title">เข้าสู่ระบบด้วย Google</div>
+                <div class="info-meta">ยืนยันตัวตนและสิทธิ์ทีมก่อนเห็นข้อมูล</div>
               </div>
-              <div class="status today">TODAY</div>
+              <div class="status today">SECURE</div>
             </div>
             <div class="sched-item">
-              <div class="time">14:30</div>
+              <div class="time">02</div>
               <div>
-                <div class="info-title">ส่ง Pitch เพลย์ลิสต์</div>
-                <div class="info-meta">Spotify · YouTube Music · JOOX</div>
+                <div class="info-title">เลือก Google Sheet Source</div>
+                <div class="info-meta">เชื่อมตารางโปรโมตและแผนประจำปีของทีม</div>
               </div>
-              <div class="status review">REVIEW</div>
+              <div class="status review">SYNC</div>
             </div>
             <div class="sched-item">
-              <div class="time">19:00</div>
+              <div class="time">03</div>
               <div>
-                <div class="info-title">โพสต์ Live Session Cut</div>
-                <div class="info-meta">Facebook · YouTube Shorts · พร้อมโพสต์</div>
+                <div class="info-title">ติดตามสถานะงานและรายงาน</div>
+                <div class="info-meta">ดูภาพรวมงาน เจ้าของงาน กำหนดส่ง และสถานะลงระบบ</div>
               </div>
-              <div class="status ready">READY</div>
+              <div class="status ready">REPORT</div>
             </div>
           </div>
         </div>
 
         <div class="lp-footer">
-          <span class="chip active">คิวโปรโมต</span>
-          <span class="chip">ช่องทางโพสต์</span>
-          <span class="chip">สถานะงาน</span>
-          <span class="chip">รายงาน</span>
-          <span class="chip">+ ทีมงาน 6</span>
+          <span class="chip active">Private Workspace</span>
+          <span class="chip">Google Sheet Sync</span>
+          <span class="chip">Task Tracking</span>
+          <span class="chip">Team Report</span>
         </div>
       </aside>
 
@@ -138,7 +136,7 @@
         </div>
 
         <div class="rp-bottom">
-          <button class="btn-google" id="signin-btn">
+          <button class="btn-google" id="signin-btn" type="button" aria-busy="false">
             <span class="g-icon">
               <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
                 <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.71v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.61z"/>
@@ -694,8 +692,8 @@
 </div>
 
 <!-- ── SCRIPTS ── -->
-<script src="./src/bootstrap.js?v=prod-hardening-2"></script>
-<script type="module" src="./src/app.js?v=annual-realtime-3"></script>
+<script src="./src/bootstrap.js?v=prod-hardening-3"></script>
+<script type="module" src="./src/app.js?v=prod-hardening-1"></script>
 
 </body>
 </html>

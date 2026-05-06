@@ -29,6 +29,7 @@ import {
 import { renderReport, initReportFilter } from './components/report.js?v=prod-status-sync-28';
 import { renderSettings } from './components/settings.js?v=settings-source-dropdown-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
+import { initLoginScreen, setLoginBusy } from './components/login.js?v=prod-hardening-1';
 
 const PAGE_STORAGE_KEY = 'pp_page';
 const TABLE_MODE_STORAGE_KEY = 'pp_table_mode';
@@ -87,7 +88,7 @@ document.addEventListener('DOMContentLoaded', () => {
   restoreTheme();
   restoreSavedPage();
   restoreSavedTableMode();
-  startLoginClock();
+  initLoginScreen({ onSignIn: handleSignInClick });
   exposeTableNavHelpers();
   bindNav();
   syncTableModeUi();
@@ -101,29 +102,11 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  if (hasToken() && restoreCachedAppState()) {
-    restoreCachedUserProfile();
-    showApp();
-    renderCurrentPage();
-  }
   onAuthChange(handleAuthChange);
 });
 
 function removeDeprecatedWorkspaceSwitcher() {
   document.getElementById('workspace-btn')?.remove();
-}
-
-function startLoginClock() {
-  const clock = document.getElementById('login-clock');
-  if (!clock) return;
-  const render = () => {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    clock.textContent = `${hh}:${mm}`;
-  };
-  render();
-  setInterval(render, 1000);
 }
 
 function isDevBypass() {
@@ -263,21 +246,7 @@ function isDefaultTableDateRange() {
 async function handleAuthChange(firebaseUser) {
   if (firebaseUser) {
     try {
-      state.user = resolveUserProfile({
-        email: firebaseUser.email,
-        name: firebaseUser.displayName,
-        fullName: firebaseUser.displayName,
-        picture: firebaseUser.photoURL,
-      });
-      persistUserProfile(state.user);
-      let renderedCache = hasToken() && restoreCachedAppState();
-      if (renderedCache) {
-        state.authed = true;
-        showApp();
-        renderCurrentPage();
-      }
-
-      // แลก Firebase ID Token เป็น GAS session token
+      // Verify allowlist on the backend before rendering cached workspace data.
       const idToken = await firebaseUser.getIdToken();
       const info = await exchangeToken(idToken);
 
@@ -291,12 +260,10 @@ async function handleAuthChange(firebaseUser) {
       state.authed = true;
       sessionStorage.removeItem('pp_login_intent');
 
-      if (!renderedCache) {
-        renderedCache = restoreCachedAppState();
-        if (renderedCache) {
-          showApp();
-          renderCurrentPage();
-        }
+      const renderedCache = restoreCachedAppState();
+      if (renderedCache) {
+        showApp();
+        renderCurrentPage();
       }
       await initialLoad({ skipCacheRender: renderedCache });
       if (!renderedCache) showApp();
@@ -320,12 +287,14 @@ async function handleAuthChange(firebaseUser) {
 }
 
 function showLoginScreen() {
+  setLoginBusy(false);
   document.body.dataset.auth = 'login';
   document.getElementById('login-screen').style.display = 'block';
   document.getElementById('app').style.display = 'none';
 }
 
 function showApp() {
+  setLoginBusy(false);
   document.body.dataset.auth = 'app';
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
@@ -2196,31 +2165,6 @@ function bindGlobalEvents() {
 
   document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
 
-  // Sign in button
-  document.getElementById('signin-btn')?.addEventListener('click', async () => {
-    const btn = document.getElementById('signin-btn');
-    if (btn?.dataset.loading === '1') return;
-    try {
-      if (btn) {
-        btn.dataset.loading = '1';
-        btn.disabled = true;
-      }
-      localStorage.removeItem('pp_dev_bypass');
-      clearToken();
-      sessionStorage.setItem('pp_login_intent', '1');
-      await signInWithGoogle();
-    }
-    catch (err) {
-      sessionStorage.removeItem('pp_login_intent');
-      toast('err', 'Login ไม่สำเร็จ', err.message);
-    } finally {
-      if (btn) {
-        btn.dataset.loading = '0';
-        btn.disabled = false;
-      }
-    }
-  });
-
   // Sign out
   document.getElementById('signout-btn')?.addEventListener('click', async () => {
     if (isDevBypass()) {
@@ -2264,6 +2208,21 @@ function bindGlobalEvents() {
   });
 }
 
+async function handleSignInClick() {
+  try {
+    setLoginBusy(true);
+    localStorage.removeItem('pp_dev_bypass');
+    clearToken();
+    sessionStorage.setItem('pp_login_intent', '1');
+    await signInWithGoogle();
+  }
+  catch (err) {
+    sessionStorage.removeItem('pp_login_intent');
+    setLoginBusy(false);
+    toast('err', 'Login ไม่สำเร็จ', err.message);
+  }
+}
+
 function restoreTheme() {
   const saved = localStorage.getItem('pp_theme') || 'light';
   document.body.dataset.theme = saved;
@@ -2277,6 +2236,7 @@ function clearSessionData() {
   clearToken();
   sessionStorage.removeItem('pp_login_intent');
   localStorage.removeItem(USER_STORAGE_KEY);
+  localStorage.removeItem(CACHE_STORAGE_KEY);
   state.authed = false;
   state.user = null;
   state.sources = [];

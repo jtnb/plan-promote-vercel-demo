@@ -80,24 +80,6 @@
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 
-  function renderStaticDateLabels() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const quarter = Math.floor(now.getMonth() / 3) + 1;
-    const dateLabel = now.toLocaleDateString('th-TH', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-    const quarterEl = document.getElementById('loginQuarterLabel');
-    const dateEl = document.getElementById('loginScheduleDate');
-    const yearEl = document.getElementById('copyrightYear');
-    if (quarterEl) quarterEl.textContent = `Promotion Schedule - Q${quarter}/${year}`;
-    if (dateEl) dateEl.textContent = dateLabel;
-    if (yearEl) yearEl.textContent = String(year);
-  }
-
   window.__PP_DEV_BYPASS = resolveDevBypass();
   window.enablePlanPromoteDevBypass = enableDevBypass;
   window.disablePlanPromoteDevBypass = disableDevBypass;
@@ -105,7 +87,6 @@
   window.__ppSelectTableMode = window.__ppSelectTableMode || selectTableMode;
 
   document.addEventListener('DOMContentLoaded', () => {
-    renderStaticDateLabels();
     document.getElementById('tableNavBtn')?.addEventListener('click', event => {
       event.stopImmediatePropagation();
       window.__ppToggleTableNav?.(event);
