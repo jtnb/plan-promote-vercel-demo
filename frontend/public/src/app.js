@@ -10,7 +10,7 @@ import {
 import {
   api, exchangeToken, clearToken,
   hasToken
-} from './lib/api.js?v=annual-realtime-3';
+} from './lib/api.js?v=perf-promote-1';
 import { resolveUserProfile } from './lib/config.js?v=user-profile-static-color-1';
 import {
   state, getFilteredTasks,
@@ -25,9 +25,9 @@ import {
   renderTable, buildSourceChips,
   initFilterOptions, patchStatusCell,
   updateTableStats
-} from './components/table.js?v=prod-status-sync-42';
+} from './components/table.js?v=perf-promote-1';
 import { renderReport, initReportFilter } from './components/report.js?v=prod-status-sync-28';
-import { renderSettings } from './components/settings.js?v=settings-source-dropdown-1';
+import { configureSettingsActions, renderSettings } from './components/settings.js?v=prod-toast-sync-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
 import { initLoginScreen, setLoginBusy } from './components/login.js?v=prod-hardening-1';
 
@@ -40,9 +40,10 @@ const CACHE_SCHEMA_VERSION = 'pp-cache-v3';
 const ANNUAL_PLAN_CACHE_SCHEMA_VERSION = 'pp-annual-cache-v2';
 const DASH_ACTIVITY_LIMIT = 20;
 const SHEET_POLL_IDLE_MS = 30000;
-const SHEET_POLL_ACTIVE_MS = 5000;
+const SHEET_POLL_ACTIVE_MS = 15000;
 const SHEET_POLL_BURST_MS = 900;
 const SHEET_POLL_HIDDEN_MS = 60000;
+const PROMOTE_DATA_FRESH_MS = 45000;
 const ANNUAL_REALTIME_DEBOUNCE_MS = 800;
 const ANNUAL_VERSION_POLL_MS = 30000;
 const ANNUAL_VERSION_POLL_SLOW_MS = 60000;
@@ -55,6 +56,9 @@ const VALID_PAGES = new Set(['dash', 'table', 'report', 'settings']);
 const VALID_TABLE_MODES = new Set(['promote', 'annual']);
 let _navRefreshPromise = null;
 let _navRefreshQueued = false;
+let _promoteSnapshotPromise = null;
+let _lastPromoteRefreshAt = 0;
+let _supportsPromoteBootstrap = true;
 let _sheetVersionRefreshPromise = null;
 let _sheetPollTimer = null;
 let _sheetPollInFlight = false;
@@ -81,6 +85,39 @@ const activityOriginLocks = new Map();
 const pendingStatusUpdates = new Map();
 const remoteStatusUpdates = new Map();
 let _statusMutationSeq = 0;
+let _manualSyncInFlight = false;
+
+configureSettingsActions({
+  connectSheet,
+  disconnectSheet,
+  editSource,
+  pingSource,
+});
+
+function getProductionErrorMessage(err, fallback = 'กรุณาลองใหม่อีกครั้ง หากยังพบปัญหาให้ติดต่อผู้ดูแลระบบ') {
+  const message = String(err?.message || err || '').trim();
+  if (!message) return fallback;
+  if (/Email not allowed/i.test(message)) return 'บัญชีนี้ยังไม่ได้รับสิทธิ์เข้าใช้งาน';
+  if (/Unauthorized|Invalid Firebase token|Login API rejected token|token/i.test(message)) {
+    return 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
+  }
+  if (/เชื่อมต่อ Apps Script|Failed to fetch|NetworkError|Load failed|CORS|API request failed|API response|ไม่ใช่ JSON|JSON|fetch/i.test(message)) {
+    return 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่อีกครั้ง';
+  }
+  if (/API error|Internal error|Exception|ScriptError|ReferenceError|TypeError|Cannot read|undefined|null/i.test(message)) return fallback;
+  if (message.length > 120) return fallback;
+  return message;
+}
+
+function getStatusToastFieldLabel(colType) {
+  return colType === 'publishStatus' ? 'สถานะลงระบบ' : 'สถานะชิ้นงาน';
+}
+
+function getPromoteSyncToastBody(sourceCount) {
+  const count = Number(sourceCount) || 0;
+  if (count <= 0) return 'ยังไม่มีแหล่งข้อมูลที่เชื่อมต่อสำหรับตารางโปรโมตเพลง';
+  return `ดึงข้อมูลจาก ${count} แหล่งข้อมูลเรียบร้อย`;
+}
 
 // ── BOOTSTRAP ─────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
@@ -184,14 +221,14 @@ function applyDevMockData() {
     { id: 'dev_2', name: 'รุ่นพี่ที่เคารพ', url: '#', sheet: 'Sheet1', color: '#7AC943', ok: true, rows: 3 },
     { id: 'dev_3', name: 'อยากสิฮักได้ด้', url: '#', sheet: 'Sheet1', color: '#7B2CFF', ok: true, rows: 3 },
   ];
-  state.tasks = [
+  state.tasks = normalizeTasks([
     buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 2, ymd, '10:00', 'ปล่อย Teaser ซิงเกิลใหม่', 'TikTok / Reels', 'ทีมคอนเทนต์', nextDay, 'กำลังดำเนินการ', 'KV'),
     buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 3, tomorrow, '14:30', 'ส่ง Pitch เพลย์ลิสต์', 'Spotify / JOOX', 'พี่แป้ง', nextDay, 'ยังไม่เริ่ม', 'AD'),
     buildDevTask('dev_1', 'ฮักพอเป็นพิธี', '#E05555', 4, nextDay, '19:00', 'โพสต์ Live Session Cut', 'YouTube Shorts', 'น้องมายด์', nextDay, 'เสร็จแล้ว', 'MV MASTER 4K'),
     buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 2, ymd, '11:00', 'เตรียม Caption โปรโมต', 'Facebook', 'ทีมคอนเทนต์', tomorrow, 'เสร็จแล้ว', 'MV ANOTHER VER.'),
     buildDevTask('dev_2', 'รุ่นพี่ที่เคารพ', '#7AC943', 3, tomorrow, '16:00', 'ยิงโพสต์ Reminder', 'Facebook / TikTok', 'พี่แป้ง', nextDay, 'กำลังดำเนินการ', 'ถ่ายMV / CONTENT / JPEG PR : ศิลปิน อื่นๆ'),
     buildDevTask('dev_3', 'อยากสิฮักได้ด้', '#7B2CFF', 2, ymd, '18:00', 'ตรวจ Artwork ก่อนโพสต์', 'Instagram', 'น้องมายด์', tomorrow, 'ยังไม่เริ่ม', 'ส่งลงระบบ/ลิขสิทธิ์'),
-  ];
+  ]);
   state.lastSync = new Date();
 }
 
@@ -275,7 +312,7 @@ async function handleAuthChange(firebaseUser) {
       const message = String(err?.message || '');
       const isAuthError = /Email not allowed|Unauthorized|Login API rejected token|Invalid Firebase token/i.test(message);
       const title = isAuthError ? 'ไม่มีสิทธิ์เข้าใช้งาน' : 'โหลดข้อมูลหลัง Login ไม่สำเร็จ';
-      toast('err', title, err.message);
+      toast('err', title, getProductionErrorMessage(err));
       await signOutUser();
     }
   } else {
@@ -304,13 +341,14 @@ function showApp() {
 
 // ── INITIAL LOAD ──────────────────────────────────────────
 async function initialLoad({ skipCacheRender = false } = {}) {
-  setLoading(true);
   if (state.page === 'dash') renderCurrentPage();
   let renderedCache = false;
   if (!skipCacheRender && restoreCachedAppState()) {
     renderCurrentPage();
     renderedCache = true;
   }
+  const shouldBlockForFreshData = !renderedCache && !hasPromoteWorkspaceData();
+  if (shouldBlockForFreshData) setLoading(true);
 
   try {
     await refreshPromoteData();
@@ -319,18 +357,18 @@ async function initialLoad({ skipCacheRender = false } = {}) {
   } catch (err) {
     // ถ้า fresh load ล้มเหลว ลอง load จาก cache
     if (renderedCache) {
-      toast('err', 'โหลดข้อมูลสดไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
+      toast('err', 'โหลดข้อมูลล่าสุดไม่สำเร็จ', 'แสดงข้อมูลที่บันทึกไว้ล่าสุดแทน');
       return true;
     } else if (restoreCachedAppState()) {
       renderCurrentPage();
-      toast('err', 'โหลดข้อมูลไม่สำเร็จ', 'แสดงข้อมูลล่าสุดที่มี');
+      toast('err', 'โหลดข้อมูลไม่สำเร็จ', 'แสดงข้อมูลที่บันทึกไว้ล่าสุดแทน');
       return true;
     } else {
-      toast('err', 'โหลดข้อมูลไม่ได้', err.message);
+      toast('err', 'โหลดข้อมูลไม่สำเร็จ', getProductionErrorMessage(err));
       return false;
     }
   } finally {
-    setLoading(false);
+    if (shouldBlockForFreshData) setLoading(false);
   }
 }
 
@@ -381,7 +419,7 @@ function startRealtimeListener() {
         renderCurrentPage();
       }
       updateSyncBadge();
-      if (hasExternalChange) toast('ok', 'ข้อมูลอัปเดตแล้ว', 'มีการแก้ไขสถานะล่าสุด');
+      if (hasExternalChange) toast('ok', 'ข้อมูลตารางอัปเดตแล้ว', 'มีการปรับสถานะจากแหล่งข้อมูลล่าสุด');
     }
   });
 
@@ -513,7 +551,8 @@ async function runSheetPolling() {
 
   _sheetPollInFlight = true;
   try {
-    const { sources, annualSources, tasks } = await loadFreshData();
+    const { sources, annualSources, tasks } = await loadPromoteData();
+    markPromoteRefreshComplete();
     const applied = applyFreshSheetData(sources, tasks, { annualSources, reason: 'poll' });
     if (applied) boostSheetPolling(10000);
   } catch (err) {
@@ -627,8 +666,9 @@ function applySheetStatusVersion(version) {
 function refreshAfterSheetVersion() {
   if (_sheetVersionRefreshPromise || isDevBypass() || !state.authed || !hasToken()) return;
 
-  _sheetVersionRefreshPromise = loadFreshData()
+  _sheetVersionRefreshPromise = loadPromoteData()
     .then(({ sources, annualSources, tasks }) => {
+      markPromoteRefreshComplete();
       applyFreshSheetData(sources, tasks, { annualSources, forceRender: true, reason: 'version' });
     })
     .catch(err => {
@@ -643,14 +683,15 @@ function applyFreshSheetData(sources, rawTasks, { annualSources = state.annualSo
   const previousTasks = state.tasks.slice();
   const protectedPreviousTasks = applyPendingStatusOverrides(previousTasks);
   const nextTasks = applyPendingStatusOverrides(normalizeTasks(rawTasks));
+  const nextAnnualSources = mergeSourceLists(state.annualSources, annualSources);
   const diff = diffTaskLists(protectedPreviousTasks, nextTasks);
   const sourcesChanged = haveSourcesChanged(state.sources, sources);
-  const annualSourcesChanged = haveSourcesChanged(state.annualSources, annualSources);
+  const annualSourcesChanged = haveSourcesChanged(state.annualSources, nextAnnualSources);
 
   if (!forceRender && !sourcesChanged && !annualSourcesChanged && !diff.hasChanges) return false;
 
   state.sources = sources;
-  state.annualSources = annualSources || [];
+  state.annualSources = nextAnnualSources;
   pushActivitiesFromTaskLists(protectedPreviousTasks, nextTasks);
   state.tasks = nextTasks;
   state.lastSync = new Date();
@@ -752,22 +793,30 @@ function hasOnlyStatusDiff(previousTask, nextTask) {
 
 // ── SYNC (manual) ─────────────────────────────────────────
 export async function syncAll() {
+  if (_manualSyncInFlight) return;
+  _manualSyncInFlight = true;
+  setSyncButtonBusy(true);
   setLoading(true);
   try {
     if (state.page === 'table' && state.tableMode === 'annual') {
       await loadAnnualPlan({ force: true, preserveExisting: true });
       state.lastSync = new Date();
       updateSyncBadge();
-      toast('ok', 'Sync สำเร็จ', 'ดึงข้อมูลตารางแผนประจำปีแล้ว');
+      toast('ok', 'อัปเดตข้อมูลแล้ว', 'ตารางแผนประจำปีเป็นข้อมูลล่าสุด');
       return;
     }
 
     await refreshPromoteData();
-    toast('ok', 'Sync สำเร็จ', `ดึงข้อมูลจาก ${state.sources.length} sheets`);
+    toast('ok', 'อัปเดตตารางโปรโมตเพลงแล้ว', getPromoteSyncToastBody(state.sources.length));
   } catch (err) {
-    toast('err', 'Sync ล้มเหลว', err.message);
+    const message = state.page === 'table' && state.tableMode === 'promote'
+      ? 'ไม่สามารถดึงข้อมูลตารางโปรโมตเพลงได้ กรุณาลองใหม่อีกครั้ง'
+      : 'ไม่สามารถดึงข้อมูลล่าสุดได้ กรุณาลองใหม่อีกครั้ง';
+    toast('err', 'อัปเดตข้อมูลไม่สำเร็จ', getProductionErrorMessage(err, message));
   } finally {
     setLoading(false);
+    _manualSyncInFlight = false;
+    setSyncButtonBusy(false);
   }
 }
 
@@ -775,7 +824,7 @@ async function loadFreshData() {
   try {
     return await api.bootstrap();
   } catch (err) {
-    if (!String(err.message || '').includes('Unknown action: bootstrap')) {
+    if (!isUnknownActionError(err, 'bootstrap')) {
       throw err;
     }
     const [sources, annualSources, tasks] = await Promise.all([
@@ -790,19 +839,54 @@ async function loadFreshData() {
   }
 }
 
+async function loadPromoteData() {
+  if (_supportsPromoteBootstrap) {
+    try {
+      return await api.getPromoteBootstrap();
+    } catch (err) {
+      if (!isUnknownActionError(err, 'getPromoteBootstrap')) throw err;
+      _supportsPromoteBootstrap = false;
+    }
+  }
+
+  const [sources, tasks, annualSources] = await Promise.all([
+    api.getSources(),
+    api.getAllTasks(),
+    api.getAnnualSources().catch(sourceErr => {
+      if (String(sourceErr.message || '').includes('Unknown action: getAnnualSources')) return undefined;
+      throw sourceErr;
+    }),
+  ]);
+  return { sources, annualSources, tasks };
+}
+
+function isUnknownActionError(err, action) {
+  return String(err?.message || '').includes(`Unknown action: ${action}`);
+}
+
 function fetchDashboardActivities() {
   return api.getActivities(DASH_ACTIVITY_LIMIT);
 }
 
 async function refreshPromoteData({ render = true } = {}) {
-  const snapshot = await loadPromoteSnapshot();
+  const snapshot = await getPromoteSnapshot();
   applyPromoteSnapshot(snapshot, { render });
   return snapshot;
 }
 
+function getPromoteSnapshot() {
+  if (!_promoteSnapshotPromise) {
+    _promoteSnapshotPromise = loadPromoteSnapshot()
+      .finally(() => {
+        _promoteSnapshotPromise = null;
+      });
+  }
+  return _promoteSnapshotPromise;
+}
+
 async function loadPromoteSnapshot() {
   const [{ sources, annualSources, tasks }, activityItems] = await Promise.all([
-    loadFreshData(),
+    loadPromoteData(),
     fetchDashboardActivities().catch(err => {
       console.warn('Activity preload failed:', err);
       return [];
@@ -815,15 +899,38 @@ function applyPromoteSnapshot({ sources = [], annualSources = [], tasks = [], ac
   const previousTasks = applyPendingStatusOverrides(state.tasks.slice());
   const nextTasks = applyPendingStatusOverrides(normalizeTasks(tasks));
   state.sources = sources || [];
-  state.annualSources = annualSources || [];
+  state.annualSources = mergeSourceLists(state.annualSources, annualSources);
   pushActivitiesFromTaskLists(previousTasks, nextTasks);
   state.tasks = nextTasks;
   state.lastSync = new Date();
+  markPromoteRefreshComplete();
   applyActivitiesFromBackend(activityItems, { render: false });
   persistAppCache(state.sources, state.tasks, state.annualSources);
   buildSourceChips(state.sources);
   if (render) renderCurrentPage();
   updateSyncBadge();
+}
+
+function mergeSourceLists(previousSources = [], incomingSources = []) {
+  if (!Array.isArray(incomingSources)) return previousSources || [];
+  if (!incomingSources.length) return [];
+  const previousById = new Map((previousSources || []).map(source => [String(source.id), source]));
+  return incomingSources.map(source => ({
+    ...(previousById.get(String(source.id)) || {}),
+    ...source,
+  }));
+}
+
+function hasPromoteWorkspaceData() {
+  return Boolean(state.sources.length || state.tasks.length);
+}
+
+function isPromoteDataFresh() {
+  return _lastPromoteRefreshAt && Date.now() - _lastPromoteRefreshAt < PROMOTE_DATA_FRESH_MS;
+}
+
+function markPromoteRefreshComplete() {
+  _lastPromoteRefreshAt = Date.now();
 }
 
 // ── NAVIGATION ────────────────────────────────────────────
@@ -958,8 +1065,8 @@ function refreshAfterTopbarNavigation() {
     return;
   }
 
-  setLoading(true);
   if (state.page === 'table' && state.tableMode === 'annual') {
+    setLoading(true);
     _navRefreshPromise = loadAnnualPlan({ force: true, preserveExisting: true })
       .then(() => {
         state.lastSync = new Date();
@@ -979,12 +1086,36 @@ function refreshAfterTopbarNavigation() {
     return;
   }
 
+  if (state.page === 'settings') {
+    setLoading(true);
+    _navRefreshPromise = loadFreshData()
+      .then(({ sources, annualSources, tasks }) => {
+        applyPromoteSnapshot({ sources, annualSources, tasks }, { render: true });
+      })
+      .catch(err => {
+        console.error('Settings refresh failed:', err);
+      })
+      .finally(() => {
+        setLoading(false);
+        _navRefreshPromise = null;
+        if (_navRefreshQueued) {
+          _navRefreshQueued = false;
+          refreshAfterTopbarNavigation();
+        }
+      });
+    return;
+  }
+
+  if (isPromoteDataFresh()) return;
+
+  const shouldShowLoader = !hasPromoteWorkspaceData();
+  if (shouldShowLoader) setLoading(true);
   _navRefreshPromise = refreshPromoteData()
     .catch(err => {
       console.error('Topbar refresh failed:', err);
     })
     .finally(() => {
-      setLoading(false);
+      if (shouldShowLoader) setLoading(false);
       _navRefreshPromise = null;
       if (state.page === 'table') scheduleSheetPolling(getSheetPollDelay());
       if (_navRefreshQueued) {
@@ -1034,7 +1165,10 @@ function renderCurrentPage() {
       initFilterOptions(state.tasks);
       syncTableDateInputs();
       updateFilterCount();
-      renderTable(getFilteredTasks(), state.sources, updateStatus);
+      renderTable(getFilteredTasks(), state.sources, updateStatus, {
+        totalTasks: state.tasks.length,
+        activeFilters: getPromoteActiveFilterLabels(),
+      });
       break;
     case 'report':
       initReportFilter(state);
@@ -2014,7 +2148,7 @@ export function updateStatus(sourceId, rowNumber, newStatus, colType = 'status')
   sheetWrite
     .then(() => {
       confirmPendingStatus(sourceId, rowNumber, colType, mutationId);
-      toast('ok', 'บันทึกแล้ว', `→ ${newStatus}`);
+      toast('ok', 'บันทึกสถานะแล้ว', `${getStatusToastFieldLabel(colType)}: ${newStatus}`);
     })
     .catch(err => {
       if (!isLatestPendingStatus(sourceId, rowNumber, colType, mutationId)) return;
@@ -2029,7 +2163,7 @@ export function updateStatus(sourceId, rowNumber, newStatus, colType = 'status')
       } else {
         renderCurrentPage();
       }
-      toast('err', 'บันทึกไม่สำเร็จ', err.message);
+      toast('err', 'บันทึกสถานะไม่สำเร็จ', getProductionErrorMessage(err, 'ไม่สามารถบันทึกสถานะได้ กรุณาลองใหม่อีกครั้ง'));
     });
 }
 
@@ -2109,10 +2243,19 @@ export async function pingSource(id) {
 function setLoading(on) {
   state.loading = on;
   const bar = document.getElementById('bar');
-  if (!bar) return;
-  bar.style.transition = on ? 'none' : 'width .35s ease';
-  bar.style.width = on ? '70%' : '100%';
-  if (!on) setTimeout(() => (bar.style.width = '0%'), 350);
+  if (bar) {
+    bar.style.transition = on ? 'none' : 'width .35s ease';
+    bar.style.width = on ? '70%' : '100%';
+    if (!on) setTimeout(() => (bar.style.width = '0%'), 350);
+  }
+  if (!on && state.page === 'dash') renderCurrentPage();
+}
+
+function setSyncButtonBusy(isBusy) {
+  const btn = document.getElementById('promote-sync-btn');
+  if (!btn) return;
+  btn.disabled = isBusy;
+  btn.setAttribute('aria-busy', String(isBusy));
 }
 
 function updateSyncBadge() {
@@ -2137,7 +2280,7 @@ function bindGlobalEvents() {
   });
 
   // Sync button
-  document.getElementById('sync-btn')?.addEventListener('click', syncAll);
+  document.getElementById('promote-sync-btn')?.addEventListener('click', syncAll);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
@@ -2178,7 +2321,7 @@ function bindGlobalEvents() {
   document.getElementById('reset-all-btn')?.addEventListener('click', async () => {
     const allSources = [...state.sources, ...state.annualSources];
     if (!allSources.length) return;
-    const ok = window.confirm('ยกเลิกการเชื่อมต่อทุก Google Sheet source? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
+    const ok = window.confirm('ยกเลิกการเชื่อมต่อ Google Sheet ทั้งหมด? ข้อมูลใน Sheet ต้นทางจะไม่ถูกลบ');
     if (!ok) return;
     setLoading(true);
     try {
@@ -2405,6 +2548,25 @@ window.pp = {
   signOutUser,
 };
 
+function resetPromoteTableFilters() {
+  const range = getMonthDateRange();
+  state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: range.from, dateTo: range.to, q: '', columnSets: {} };
+  ['fp-stat', 'fp-type', 'fp-ch', 'fp-own'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  syncTableDateInputs();
+  const q = document.getElementById('q'); if (q) q.value = '';
+  document.querySelectorAll('#schips [data-src]').forEach(el => {
+    const isActive = el.dataset.src === 'all';
+    el.classList.toggle('on', isActive);
+    el.setAttribute('aria-pressed', String(isActive));
+  });
+  closeHeaderFilterMenu();
+  syncHeaderFilterButtons();
+  updateFilterCount();
+  renderCurrentPage();
+}
+
 // ── ADDITIONAL EVENT BINDINGS ──────────────────────────────
 // These run after DOMContentLoaded in the main bindGlobalEvents()
 // Added here to handle elements defined in index.html
@@ -2417,20 +2579,21 @@ function bindPageEvents() {
 
   // Filter clear
   document.getElementById('fp-clear-btn')?.addEventListener('click', () => {
-    const range = getMonthDateRange();
-    state.filters = { src: 'all', status: '', type: '', channel: '', owner: '', dateFrom: range.from, dateTo: range.to, q: '', columnSets: {} };
-    ['fp-stat', 'fp-type', 'fp-ch', 'fp-own'].forEach(id => {
-      const el = document.getElementById(id); if (el) el.value = '';
-    });
-    syncTableDateInputs();
-    const q = document.getElementById('q'); if (q) q.value = '';
-    document.querySelectorAll('#schips [data-src]').forEach(el => {
-      el.classList.toggle('on', el.dataset.src === 'all');
-    });
-    closeHeaderFilterMenu();
-    syncHeaderFilterButtons();
-    updateFilterCount();
-    renderCurrentPage();
+    resetPromoteTableFilters();
+  });
+
+  document.addEventListener('click', event => {
+    if (event.target.closest('#promoteEmptyGoSettings')) {
+      navigateTo('settings');
+      return;
+    }
+    if (event.target.closest('#promoteEmptyClearFilter')) {
+      resetPromoteTableFilters();
+      return;
+    }
+    if (event.target.closest('#promoteEmptyRefresh')) {
+      syncAll();
+    }
   });
 
   // Filter inputs
@@ -2520,7 +2683,7 @@ function bindPageEvents() {
   document.getElementById('cancel-edit')?.addEventListener('click', () => closeModal('editModal'));
 
   // Settings bind
-  import('./components/settings.js?v=settings-source-dropdown-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
+  import('./components/settings.js?v=prod-toast-sync-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
 
   // Modal overlay click close
   ['delModal', 'editModal'].forEach(id => {
@@ -2565,6 +2728,32 @@ function updateFilterCount() {
   }
   toggle?.classList.toggle('active', values.length > 0 || document.getElementById('fpanel')?.classList.contains('open'));
   syncHeaderFilterButtons();
+}
+
+function getPromoteActiveFilterLabels() {
+  const labels = [];
+  const source = state.filters.src !== 'all'
+    ? state.sources.find(item => String(item.id) === String(state.filters.src))
+    : null;
+  if (source) labels.push(`เพลง: ${source.name}`);
+  if (state.filters.q) labels.push(`ค้นหา: ${state.filters.q}`);
+  if (state.filters.status) labels.push(`สถานะชิ้นงาน: ${state.filters.status}`);
+  if (state.filters.type) labels.push(`ประเภทงาน: ${state.filters.type}`);
+  if (state.filters.channel) labels.push(`ช่องทาง: ${state.filters.channel}`);
+  if (state.filters.owner) labels.push(`ผู้รับผิดชอบ: ${state.filters.owner}`);
+  if (!isDefaultTableDateRange() && (state.filters.dateFrom || state.filters.dateTo)) {
+    const from = state.filters.dateFrom || 'เริ่มต้น';
+    const to = state.filters.dateTo || 'ไม่จำกัด';
+    labels.push(`วันที่: ${from} - ${to}`);
+  }
+
+  Object.entries(state.filters.columnSets || {}).forEach(([key, values]) => {
+    if (!Array.isArray(values) || !values.length) return;
+    const label = HEADER_FILTER_LABELS[key] || key;
+    labels.push(`${label}: ${values.slice(0, 2).join(', ')}${values.length > 2 ? ` +${values.length - 2}` : ''}`);
+  });
+
+  return labels;
 }
 
 function getReportTasksFromDom() {

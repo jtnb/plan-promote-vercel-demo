@@ -122,6 +122,8 @@ function doGet(e) {
         return respond(getAnnualPlan(e.parameter));
       case "bootstrap":
         return respond(getBootstrap());
+      case "getPromoteBootstrap":
+        return respond(getPromoteBootstrap());
       case "validateSheet":
         return respond(validateSheet(e.parameter));
       default:
@@ -640,7 +642,7 @@ function getAllSources() {
 
 function getSources(sourceType) {
   const targetType = normalizeSourceType(sourceType);
-  return getAllSources().filter((src) => src.sourceType === targetType);
+  return getAllSourcesCached().filter((src) => src.sourceType === targetType);
 }
 
 function getAnnualSources() {
@@ -715,10 +717,25 @@ function getAllTasks() {
 }
 
 function getBootstrap() {
+  const promoteData = getPromoteBootstrap();
+  return {
+    ...promoteData,
+    annualSources: getEnrichedAnnualSources(),
+  };
+}
+
+function getPromoteBootstrap() {
+  const { sources, tasks } = getPromoteSourceData();
+  return {
+    sources,
+    annualSources: getAnnualSources(),
+    tasks,
+  };
+}
+
+function getPromoteSourceData() {
   const sources = getSources(SOURCE_TYPE_PROMOTE);
-  const annualSources = getAnnualSources();
   const enrichedSources = [];
-  const enrichedAnnualSources = [];
   const allTasks = [];
 
   sources.forEach((src) => {
@@ -742,6 +759,16 @@ function getBootstrap() {
     }
   });
 
+  return {
+    sources: enrichedSources,
+    tasks: sortTasks(allTasks),
+  };
+}
+
+function getEnrichedAnnualSources() {
+  const annualSources = getAnnualSources();
+  const enrichedAnnualSources = [];
+
   annualSources.forEach((src) => {
     try {
       const result = readAnnualPlanSource(src);
@@ -762,11 +789,7 @@ function getBootstrap() {
     }
   });
 
-  return {
-    sources: enrichedSources,
-    annualSources: enrichedAnnualSources,
-    tasks: sortTasks(allTasks),
-  };
+  return enrichedAnnualSources;
 }
 
 function getAllTasksForSources(sources) {

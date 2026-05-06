@@ -22,16 +22,23 @@ import {
 export function toast(type, title, body) {
   const wrap = document.getElementById('toasts');
   if (!wrap) return;
+  const safeType = type === 'err' ? 'err' : 'ok';
   const el = document.createElement('div');
-  el.className = `toast ${type}`;
+  el.className = `toast ${safeType}`;
+  el.setAttribute('role', safeType === 'err' ? 'alert' : 'status');
+  el.setAttribute('aria-live', safeType === 'err' ? 'assertive' : 'polite');
   const titleEl = document.createElement('div');
   titleEl.className = 'tt';
   titleEl.textContent = title || '';
-  const bodyEl = document.createElement('div');
-  bodyEl.className = 'tb';
-  bodyEl.textContent = body || '';
-  el.append(titleEl, bodyEl);
+  el.append(titleEl);
+  if (body) {
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'tb';
+    bodyEl.textContent = body;
+    el.append(bodyEl);
+  }
   wrap.appendChild(el);
+  while (wrap.children.length > 4) wrap.firstElementChild?.remove();
   setTimeout(() => {
     el.style.transition = 'opacity .25s, transform .25s';
     el.style.opacity    = '0';

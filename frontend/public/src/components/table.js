@@ -8,6 +8,7 @@ import { statusDropdown, bindStatusDropdowns,
 import { escapeAttr, escapeHtml, escapeHtmlWithBreaks, safeCssColor } from '../lib/html.js';
 
 const PLACEHOLDER_BADGE = { color: '#6E726B', bg: '#F2F1EE' };
+const TABLE_COLUMN_COUNT = 15;
 
 const TYPE_OPTIONS = [
   { label: 'KV', color: '#355E8A', bg: '#EAF1F8' },
@@ -141,19 +142,23 @@ export function buildSourceChips(sources) {
   if (!wrap) return;
 
   wrap.innerHTML =
-    `<div class="chip on" data-src="all">ทั้งหมด</div>` +
+    `<button type="button" class="chip on" data-src="all" aria-pressed="true">ทั้งหมด</button>` +
     sources.map(s => {
       const color = safeCssColor(s.color);
-      return `<div class="schip" data-src="${escapeAttr(s.id)}" style="--chip-color:${color}">
+      return `<button type="button" class="schip" data-src="${escapeAttr(s.id)}" aria-pressed="false" style="--chip-color:${color}">
         <span class="sdot" style="background:${color}"></span>
         ${escapeHtml(s.name)}
-      </div>`;
+      </button>`;
     }).join('');
 
   wrap.querySelectorAll('[data-src]').forEach(el => {
     el.addEventListener('click', () => {
-      wrap.querySelectorAll('[data-src]').forEach(c => c.classList.remove('on'));
+      wrap.querySelectorAll('[data-src]').forEach(c => {
+        c.classList.remove('on');
+        c.setAttribute('aria-pressed', 'false');
+      });
       el.classList.add('on');
+      el.setAttribute('aria-pressed', 'true');
       // emit event ให้ app.js จัดการ filter
       document.dispatchEvent(new CustomEvent('filter:src', { detail: el.dataset.src }));
     });
@@ -162,18 +167,9 @@ export function buildSourceChips(sources) {
 
 // ── FILTER PANEL ──────────────────────────────────────────
 export function initFilterOptions(tasks) {
-  const signature = tasks.map(t => [
-    t.channel || '',
-    t.owner || '',
-    t.type || '',
-    t.date || '',
-  ].join('|')).join('~');
-  if (signature === filterOptionSignature) return;
-  filterOptionSignature = signature;
-
-  const channels = [...new Set(tasks.map(t => t.channel))].sort();
-  const owners   = [...new Set(tasks.map(t => t.owner))].sort();
-  const dates    = tasks.map(t => t.date).sort();
+  const options = buildFilterOptionModel(tasks);
+  if (options.signature === filterOptionSignature) return;
+  filterOptionSignature = options.signature;
 
   const chEl  = document.getElementById('fp-ch');
   const ownEl = document.getElementById('fp-own');
@@ -181,91 +177,249 @@ export function initFilterOptions(tasks) {
   const currentChannel = chEl?.value || '';
   const currentOwner = ownEl?.value || '';
   if (chEl) {
-    chEl.innerHTML = '<option value="">ทั้งหมด</option>' + channels.map(c => `<option>${escapeHtml(c)}</option>`).join('');
+    chEl.innerHTML = renderSelectOptions(options.channels);
     chEl.value = currentChannel;
   }
   if (ownEl) {
-    ownEl.innerHTML = '<option value="">ทั้งหมด</option>' + owners.map(o => `<option>${escapeHtml(o)}</option>`).join('');
+    ownEl.innerHTML = renderSelectOptions(options.owners);
     ownEl.value = currentOwner;
   }
   if (typeEl) {
     const currentType = typeEl.value;
-    const taskTypes = [...new Set(tasks.map(t => String(t.type || '').trim()).filter(Boolean))];
-    const typeLabels = [...new Set([...TYPE_OPTIONS.map(t => t.label), ...taskTypes])];
-    typeEl.innerHTML = '<option value="">ทั้งหมด</option>' +
-      typeLabels.map(label => `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`).join('');
+    typeEl.innerHTML = renderSelectOptions(options.types);
     typeEl.value = currentType;
   }
 
   const dfEl = document.getElementById('fp-df');
   const dtEl = document.getElementById('fp-dt');
-  if (dfEl && !dfEl.value && dates.length) dfEl.value = dates[0];
-  if (dtEl && !dtEl.value && dates.length) dtEl.value = dates[dates.length - 1];
+  if (dfEl && !dfEl.value && options.dates.length) dfEl.value = options.dates[0];
+  if (dtEl && !dtEl.value && options.dates.length) dtEl.value = options.dates[options.dates.length - 1];
 }
 
 // ── RENDER TABLE ──────────────────────────────────────────
-export function renderTable(tasks, sources, onStatusChange) {
+export function renderTable(tasks, sources, onStatusChange, options = {}) {
   updateTableStats(tasks);
-
-  const today  = todayStr();
-  const tomorrow = addDays(today, 1);
-  const groups = {};
-  tasks.forEach(t => (groups[t.date] = groups[t.date] || []).push(t));
-
-  let html = '';
-  let n    = 1;
-
-  if (!tasks.length) {
-    html = `<tr><td colspan="15" style="text-align:center;padding:60px;color:var(--muted)">ไม่พบรายการ</td></tr>`;
-  } else {
-    Object.keys(groups).sort().forEach(date => {
-      const isTodayGroup = date === today;
-      html += `<tr class="ghd"><td colspan="15">
-        <div class="ghd-inner">
-          <div class="ghd-title">${formatDateHeader(date)}</div>
-          <div class="ghd-meta">
-            <span class="ghd-count">${groups[date].length} งาน</span>
-            ${isTodayGroup ? '<span class="ghd-live">วันนี้</span>' : ''}
-          </div>
-        </div>
-      </td></tr>`;
-      groups[date].forEach(t => {
-        const isTodayRow = t.date === today;
-        const isUrgentSoon = t.date === today || t.date === tomorrow;
-        const isUrgent = isUrgentSoon && (t.status !== 'เสร็จแล้ว' || t.publishStatus !== 'เรียบร้อย');
-        const noteHtml = escapeHtmlWithBreaks(t.note ?? '');
-
-        html += `<tr class="row${isTodayRow ? ' today-row' : ''}" data-date="${escapeAttr(t.date)}">
-          <td class="tnum t-center">${n++}</td>
-          <td class="tm t-center td-date">${formatDateCell(t.date)}</td>
-          <td class="tmut t-center tday${t.day === 'อาทิตย์' ? ' tmut-sun' : ''}">${escapeHtml(t.day)}</td>
-          <td class="tm t-center tm-time">${escapeHtml(t.time || '')}</td>
-          <td class="t-center td-type">${typeBadge(t.type)}</td>
-          <td class="wrap t-center title-cell"><div class="mv-title">${escapeHtml(t.title || '')}</div></td>
-          <td class="t-center">${artistBadge(t.artist)}</td>
-          <td class="wrap wrap-detail">
-            <div class="task-detail">
-              <div class="task-detail-main">${escapeHtml(t.detail || '')}${isUrgent ? ' <span class="urgent-badge">ด่วน!</span>' : ''}</div>
-            </div>
-          </td>
-          <td class="size-cell"><span class="size-value">${escapeHtml(t.size || '')}</span></td>
-          <td class="owner-cell-td">${ownerBadge(t.owner)}</td>
-          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.status)}</td>
-          <td class="t-center">${channelBadge(t.channel)}</td>
-          <td class="publish-owner-cell-td">${publishOwnerBadge(t.publishOwner)}</td>
-          <td style="text-align:center">${statusDropdown(t.sourceId, t.rowNumber, t.publishStatus || 'ยังไม่ได้ลง', 'publishStatus')}</td>
-          <td class="tmut note-cell"><div class="note-copy">${noteHtml}</div></td>
-        </tr>`;
-      });
-    });
-  }
 
   const tbody = document.getElementById('tbody');
   if (!tbody) return;
-  tbody.innerHTML = html;
+  tbody.innerHTML = tasks.length ? buildTableBodyHtml(tasks) : renderEmptyTableRow(sources, options);
 
   // Bind dropdown events
   bindStatusDropdowns(tbody, onStatusChange);
+}
+
+function buildFilterOptionModel(tasks) {
+  const channels = new Set();
+  const owners = new Set();
+  const taskTypes = new Set();
+  const dates = [];
+  let signatureHash = 2166136261;
+
+  for (const task of tasks) {
+    const channel = cleanOptionValue(task.channel);
+    const owner = cleanOptionValue(task.owner);
+    const type = cleanOptionValue(task.type);
+    const date = cleanOptionValue(task.date);
+
+    if (channel) channels.add(channel);
+    if (owner) owners.add(owner);
+    if (type) taskTypes.add(type);
+    if (date) dates.push(date);
+
+    signatureHash = hashFilterField(signatureHash, channel);
+    signatureHash = hashFilterField(signatureHash, owner);
+    signatureHash = hashFilterField(signatureHash, type);
+    signatureHash = hashFilterField(signatureHash, date);
+  }
+
+  dates.sort();
+
+  return {
+    signature: `${tasks.length}:${signatureHash >>> 0}`,
+    channels: sortThaiOptions(channels),
+    owners: sortThaiOptions(owners),
+    types: [...new Set([...TYPE_OPTIONS.map(t => t.label), ...sortThaiOptions(taskTypes)])],
+    dates,
+  };
+}
+
+function cleanOptionValue(value) {
+  return String(value || '').trim();
+}
+
+function sortThaiOptions(values) {
+  return [...values].sort((a, b) => a.localeCompare(b, 'th', { numeric: true }));
+}
+
+function hashFilterField(hash, value) {
+  const text = String(value || '');
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash;
+}
+
+function renderSelectOptions(options) {
+  return '<option value="">ทั้งหมด</option>' +
+    options.map(label => `<option value="${escapeAttr(label)}">${escapeHtml(label)}</option>`).join('');
+}
+
+function buildTableBodyHtml(tasks) {
+  const today = todayStr();
+  const tomorrow = addDays(today, 1);
+  const groups = groupTasksByDate(tasks);
+  let rowNumber = 1;
+
+  return groups.map(group => {
+    const rows = group.tasks.map(task =>
+      renderTaskRow(task, rowNumber++, today, tomorrow)
+    ).join('');
+    return renderGroupHeader(group.date, group.tasks.length, today) + rows;
+  }).join('');
+}
+
+function groupTasksByDate(tasks) {
+  const groups = [];
+  const groupByDate = new Map();
+
+  for (const task of tasks) {
+    const date = task.date || '';
+    let group = groupByDate.get(date);
+    if (!group) {
+      group = { date, tasks: [] };
+      groupByDate.set(date, group);
+      groups.push(group);
+    }
+    group.tasks.push(task);
+  }
+
+  return groups;
+}
+
+function renderGroupHeader(date, count, today) {
+  const isTodayGroup = date === today;
+  return `<tr class="ghd"><td colspan="${TABLE_COLUMN_COUNT}">
+    <div class="ghd-inner">
+      <div class="ghd-title">${formatDateHeader(date)}</div>
+      <div class="ghd-meta">
+        <span class="ghd-count">${count} งาน</span>
+        ${isTodayGroup ? '<span class="ghd-live">วันนี้</span>' : ''}
+      </div>
+    </div>
+  </td></tr>`;
+}
+
+function renderTaskRow(task, rowNumber, today, tomorrow) {
+  const isTodayRow = task.date === today;
+  const noteHtml = escapeHtmlWithBreaks(task.note ?? '');
+
+  return `<tr class="row${isTodayRow ? ' today-row' : ''}" data-date="${escapeAttr(task.date)}">
+    <td class="tnum t-center">${rowNumber}</td>
+    <td class="tm t-center td-date">${formatDateCell(task.date)}</td>
+    <td class="tmut t-center tday${task.day === 'อาทิตย์' ? ' tmut-sun' : ''}">${escapeHtml(task.day)}</td>
+    <td class="tm t-center tm-time">${escapeHtml(task.time || '')}</td>
+    <td class="t-center td-type">${typeBadge(task.type)}</td>
+    <td class="wrap t-center title-cell"><div class="mv-title">${escapeHtml(task.title || '')}</div></td>
+    <td class="t-center">${artistBadge(task.artist)}</td>
+    <td class="wrap wrap-detail">${renderTaskDetail(task, today, tomorrow)}</td>
+    <td class="size-cell"><span class="size-value">${escapeHtml(task.size || '')}</span></td>
+    <td class="owner-cell-td">${ownerBadge(task.owner)}</td>
+    <td style="text-align:center">${statusDropdown(task.sourceId, task.rowNumber, task.status)}</td>
+    <td class="t-center">${channelBadge(task.channel)}</td>
+    <td class="publish-owner-cell-td">${publishOwnerBadge(task.publishOwner)}</td>
+    <td style="text-align:center">${statusDropdown(task.sourceId, task.rowNumber, task.publishStatus || 'ยังไม่ได้ลง', 'publishStatus')}</td>
+    <td class="tmut note-cell"><div class="note-copy">${noteHtml}</div></td>
+  </tr>`;
+}
+
+function renderTaskDetail(task, today, tomorrow) {
+  const urgentBadge = isUrgentTask(task, today, tomorrow)
+    ? ' <span class="urgent-badge">ด่วน!</span>'
+    : '';
+  return `<div class="task-detail">
+    <div class="task-detail-main">${escapeHtml(task.detail || '')}${urgentBadge}</div>
+  </div>`;
+}
+
+function isUrgentTask(task, today, tomorrow) {
+  const isUrgentSoon = task.date === today || task.date === tomorrow;
+  return isUrgentSoon && (task.status !== 'เสร็จแล้ว' || task.publishStatus !== 'เรียบร้อย');
+}
+
+function renderEmptyTableRow(sources = [], options = {}) {
+  const hasSources = (sources || []).length > 0;
+  const totalTasks = Number(options.totalTasks || 0);
+  const activeFilters = Array.isArray(options.activeFilters) ? options.activeFilters.filter(Boolean) : [];
+  const isNoSource = !hasSources;
+  const isFilterEmpty = hasSources && (totalTasks > 0 || activeFilters.length > 0);
+  const stateClass = isNoSource ? 'is-no-source' : isFilterEmpty ? 'is-filter-empty' : 'is-no-rows';
+  const kicker = isNoSource ? 'แหล่งข้อมูล' : isFilterEmpty ? 'ผลลัพธ์ว่าง' : 'ยังไม่มีรายการ';
+  const title = isNoSource
+    ? 'ยังไม่ได้เชื่อมตารางโปรโมตเพลง'
+    : isFilterEmpty
+      ? 'ไม่พบรายการในผลลัพธ์นี้'
+      : 'ยังไม่มีงานโปรโมตเพลง';
+  const subtitle = isNoSource
+    ? 'เพิ่ม Google Sheet ในหน้าตั้งค่า แล้วอัปเดตตารางเพื่อดึงงานล่าสุด'
+    : isFilterEmpty
+      ? 'ล้างตัวกรองหรือปรับคำค้นหาเพื่อกลับไปดูรายการที่เกี่ยวข้อง'
+      : 'ตรวจสอบข้อมูลใน Sheet แล้วอัปเดตตารางอีกครั้ง';
+  const buttonId = isNoSource ? 'promoteEmptyGoSettings' : isFilterEmpty ? 'promoteEmptyClearFilter' : 'promoteEmptyRefresh';
+  const buttonLabel = isNoSource ? 'เพิ่มแหล่งข้อมูล' : isFilterEmpty ? 'ล้างตัวกรอง' : 'อัปเดตตาราง';
+  const filterHtml = isFilterEmpty && activeFilters.length
+    ? `<div class="promote-empty-filters" aria-label="ตัวกรองที่ใช้อยู่">
+        ${activeFilters.map(label => `<span>${escapeHtml(label)}</span>`).join('')}
+      </div>`
+    : '';
+
+  return `
+    <tr class="promote-state-row">
+      <td colspan="${TABLE_COLUMN_COUNT}" class="promote-empty-cell">
+        <div class="promote-empty-state ${stateClass}" role="status" aria-live="polite">
+          <div class="promote-empty-panel">
+            <div class="promote-empty-mark" aria-hidden="true">
+              ${renderEmptyStateIcon(isNoSource, isFilterEmpty)}
+            </div>
+            <div class="promote-empty-copy">
+              <div class="promote-empty-kicker">${escapeHtml(kicker)}</div>
+              <div class="promote-empty-title">${escapeHtml(title)}</div>
+              <div class="promote-empty-sub">${escapeHtml(subtitle)}</div>
+              ${filterHtml}
+              <button type="button" class="promote-empty-action" id="${buttonId}">
+                ${escapeHtml(buttonLabel)}
+              </button>
+            </div>
+          </div>
+        </div>
+      </td>
+    </tr>`;
+}
+
+function renderEmptyStateIcon(isNoSource, isFilterEmpty) {
+  if (isNoSource) {
+    return `<svg viewBox="0 0 24 24">
+      <path d="M6 4h9l3 3v13H6z"/>
+      <path d="M14 4v4h4"/>
+      <path d="M9 12h6"/>
+      <path d="M9 16h4"/>
+    </svg>`;
+  }
+  if (isFilterEmpty) {
+    return `<svg viewBox="0 0 24 24">
+      <path d="M5 6.5h8.5"/>
+      <path d="M5 10.5h5.2"/>
+      <path d="M5 14.5h3.4"/>
+      <circle cx="14.3" cy="14.3" r="4.2"/>
+      <path d="M12.6 14.3H16"/>
+      <path d="m17.3 17.3 2.7 2.7"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 24 24">
+    <path d="M4 6h16"/>
+    <path d="M4 12h16"/>
+    <path d="M4 18h10"/>
+  </svg>`;
 }
 
 export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusChange) {
@@ -311,10 +465,6 @@ export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusCh
   }
 
   return true;
-}
-
-function ownerInitials(owner) {
-  return owner ? owner.slice(0, 2) : '?';
 }
 
 function ownerBadge(owner) {
@@ -377,5 +527,8 @@ export function updateTableStats(tasks) {
   if (t) {
     setWidth('pbd', d/t*100); setWidth('pbp', p/t*100);
     setWidth('pbw', w/t*100); setWidth('pbl', l/t*100);
+  } else {
+    setWidth('pbd', 0); setWidth('pbp', 0);
+    setWidth('pbw', 0); setWidth('pbl', 0);
   }
 }

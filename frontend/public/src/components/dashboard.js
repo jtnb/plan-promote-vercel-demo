@@ -9,7 +9,7 @@ export function renderDash(state, stats) {
   const signatures = buildDashSignatures(derived, stats);
   const prev = state.dashboard?.renderSignatures || {};
 
-  if (prev.setup !== signatures.setup) renderSetupMode(derived);
+  renderSetupMode(derived);
   if (prev.kpis !== signatures.kpis) renderKPIs(derived, stats);
   if (prev.hero !== signatures.hero) renderHeroMeta(derived);
   if (prev.sourceProgress !== signatures.sourceProgress) renderSourceProgress(derived);
@@ -21,8 +21,13 @@ export function renderDash(state, stats) {
 }
 
 function buildDashDerivedData(state) {
-  const tasks = Array.isArray(state.tasks) ? state.tasks.filter(Boolean) : [];
-  const sources = getDerivedSources(state.sources, tasks);
+  const connectedSources = Array.isArray(state.sources) ? state.sources.filter(Boolean) : [];
+  const connectedSourceIds = new Set(connectedSources.map(source => String(source.id)));
+  const hasConnectedSources = connectedSources.length > 0;
+  const tasks = hasConnectedSources
+    ? (Array.isArray(state.tasks) ? state.tasks.filter(task => task && connectedSourceIds.has(String(task.sourceId))) : [])
+    : [];
+  const sources = hasConnectedSources ? getDerivedSources(connectedSources, tasks) : [];
   const tasksBySource = tasks.reduce((map, task) => {
     const key = String(task?.sourceId || '').trim();
     if (!key) return map;
@@ -40,6 +45,7 @@ function buildDashDerivedData(state) {
   const recentActivities = Array.isArray(state.latestActivities)
     ? state.latestActivities
         .filter(Boolean)
+        .filter(activity => hasConnectedSources && connectedSourceIds.has(String(activity.sourceId || '')))
         .slice()
         .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
         .slice(0, 20)
@@ -88,7 +94,7 @@ function buildDashDerivedData(state) {
     recentActivities,
     taskSummary,
     sourceProgress,
-    hasSources: sources.length > 0,
+    hasSources: hasConnectedSources,
     today,
     tomorrow: addDays(today, 1),
   };
@@ -115,10 +121,11 @@ function getDerivedSources(stateSources, taskList) {
 
 function buildDashSignatures(state, stats) {
   const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
-  const pct = stats.total ? Math.round(totals.weightedProgress / stats.total) : 0;
+  const total = state.tasks.length;
+  const pct = total ? Math.round(totals.weightedProgress / total) : 0;
   return {
-    setup: `${state.loading ? 1 : 0}:${state.hasSources ? 1 : 0}`,
-    kpis: [stats.total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
+    setup: state.hasSources ? 'has-promote-source' : 'no-promote-source',
+    kpis: [total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
     hero: [state.user?.name || '', state.user?.role || '', state.lastSync?.toISOString?.() || ''].join('|'),
     sourceProgress: (state.sourceProgress || []).map(s => [s.id, s.total, s.pct, s.done, s.live, s.prog, s.pend].join(':')).join(';'),
     deadlineAlerts: [state.hasSources ? 1 : 0, state.today, state.tomorrow, (state.urgentTasks || []).map(t => [t.id, t.date, t.sourceId, t.type, t.detail, t.owner].join(':')).join(';')].join('|'),
@@ -129,7 +136,7 @@ function buildDashSignatures(state, stats) {
 function renderSetupMode(state) {
   const page = document.getElementById('page-dash');
   const card = document.getElementById('dashSetupCard');
-  const isOnboarding = !state.loading && !state.hasSources;
+  const isOnboarding = !state.hasSources;
   page?.classList.toggle('dash-onboarding', isOnboarding);
   if (card) card.hidden = !isOnboarding;
 }
@@ -158,14 +165,15 @@ function renderHeroMeta(state) {
 // ── KPI CARDS ─────────────────────────────────────────────
 function renderKPIs(state, stats) {
   const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
-  const pct = stats.total ? Math.round(totals.weightedProgress / stats.total) : 0;
+  const total = state.tasks.length;
+  const pct = total ? Math.round(totals.weightedProgress / total) : 0;
 
-  setText('k-total', stats.total);
+  setText('k-total', total);
   setText('k-done', totals.publishDone);
   setText('k-pct', pct + '%');
   setText('k-urg', totals.urgent48h);
   setText('k-src', state.sources.length);
-  setText('k-done-t', `จาก ${stats.total} งาน`);
+  setText('k-done-t', `จาก ${total} งาน`);
   setText('k-urg-t', 'งานค้างและคิวเร่ง');
 }
 
@@ -175,7 +183,14 @@ function renderSourceProgress(state) {
   if (!grid) return;
 
   if (!state.hasSources) {
-    replaceChildren(grid, makeDashEmpty('ยังไม่มีข้อมูลความคืบหน้าของเพลง', 'เพิ่ม Google Sheet ในหน้าตั้งค่าเพื่อเริ่มติดตามแต่ละเพลง', 'sp-empty'));
+    replaceChildren(grid, makeDashEmpty(
+      'ยังไม่มีข้อมูลความคืบหน้าของเพลง',
+      'เพิ่มแหล่งข้อมูลตารางโปรโมตเพลงในหน้าตั้งค่า แล้วแดชบอร์ดจะแสดงสถานะแยกตามเพลงให้อัตโนมัติ',
+      'sp-empty is-no-source',
+      '',
+      '',
+      { kicker: 'รอแหล่งข้อมูล', icon: 'progress' }
+    ));
     return;
   }
 
@@ -206,7 +221,14 @@ function renderDeadlineAlerts(state) {
   setText('dlBadge', urgent.length + ' งาน');
 
   if (!state.hasSources) {
-    replaceChildren(list, makeDashEmpty('ยังไม่มีรายการงานด่วน', 'เพิ่ม Google Sheet ก่อน เพื่อให้ระบบติดตามงานที่ต้องส่งภายใน 48 ชั่วโมง'));
+    replaceChildren(list, makeDashEmpty(
+      'ยังไม่มีรายการงานด่วน',
+      'เชื่อมแหล่งข้อมูลตารางโปรโมตเพลงก่อน เพื่อให้ระบบติดตามงานที่ต้องส่งภายใน 48 ชั่วโมง',
+      'dl-empty is-no-source',
+      '',
+      '',
+      { kicker: 'ยังไม่เริ่มติดตาม', icon: 'deadline' }
+    ));
     return;
   }
 
@@ -241,7 +263,11 @@ function renderActivityLog(state) {
   if (!recentUpdates.length) {
     replaceChildren(list, makeDashEmpty('ยังไม่มีรายการอัปเดตล่าสุด', state.hasSources
       ? 'รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุดจากทีม'
-      : 'เมื่อเชื่อม Google Sheet แล้ว รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุด', 'act-empty', 'act-empty-title', 'act-empty-copy'));
+      : 'เมื่อเชื่อมแหล่งข้อมูลตารางโปรโมตเพลงแล้ว รายการนี้จะแสดงการเปลี่ยนสถานะงานและสถานะลงระบบล่าสุด',
+      `act-empty${state.hasSources ? '' : ' is-no-source'}`,
+      'act-empty-title',
+      'act-empty-copy',
+      state.hasSources ? { icon: 'activity' } : { kicker: 'รอการอัปเดต', icon: 'activity' }));
     return;
   }
 
@@ -418,9 +444,22 @@ function updateActivityRow(row, activity) {
   if (timeEl) timeEl.textContent = timeAgo;
 }
 
-function makeDashEmpty(title, copy, className = '', titleClass = '', copyClass = '') {
+function makeDashEmpty(title, copy, className = '', titleClass = '', copyClass = '', options = {}) {
   const wrap = document.createElement('div');
   wrap.className = ['dash-empty', className].filter(Boolean).join(' ');
+  if (options.icon) {
+    const iconEl = document.createElement('div');
+    iconEl.className = 'dash-empty-icon';
+    iconEl.setAttribute('aria-hidden', 'true');
+    iconEl.innerHTML = renderDashEmptyIcon(options.icon);
+    wrap.appendChild(iconEl);
+  }
+  if (options.kicker) {
+    const kickerEl = document.createElement('div');
+    kickerEl.className = 'dash-empty-kicker';
+    kickerEl.textContent = options.kicker;
+    wrap.appendChild(kickerEl);
+  }
   const titleEl = document.createElement('div');
   titleEl.className = ['empty-title', titleClass].filter(Boolean).join(' ');
   titleEl.textContent = title;
@@ -432,6 +471,31 @@ function makeDashEmpty(title, copy, className = '', titleClass = '', copyClass =
     wrap.appendChild(copyEl);
   }
   return wrap;
+}
+
+function renderDashEmptyIcon(kind) {
+  if (kind === 'deadline') {
+    return `<svg viewBox="0 0 24 24">
+      <path d="M12 6v6l3 2"/>
+      <circle cx="12" cy="12" r="7"/>
+      <path d="M5 5 3.5 6.5"/>
+      <path d="m19 5 1.5 1.5"/>
+    </svg>`;
+  }
+  if (kind === 'activity') {
+    return `<svg viewBox="0 0 24 24">
+      <path d="M6 7h7"/>
+      <path d="M6 12h12"/>
+      <path d="M6 17h8"/>
+      <circle cx="17.5" cy="7" r="1.5"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 24 24">
+    <path d="M5 18V9"/>
+    <path d="M12 18V6"/>
+    <path d="M19 18v-5"/>
+    <path d="M4 18h16"/>
+  </svg>`;
 }
 
 function replaceChildren(parent, children) {

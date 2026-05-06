@@ -4,10 +4,6 @@
 import { toast, openModal, closeModal } from './ui.js';
 import { api } from '../lib/api.js';
 import { escapeAttr, escapeHtml, safeCssColor } from '../lib/html.js';
-import {
-  connectSheet, disconnectSheet,
-  editSource, pingSource
-} from '../app.js';
 
 const SOURCE_LABELS = {
   promote: {
@@ -27,6 +23,22 @@ const SOURCE_LABELS = {
 let _settingsSources = [];
 let _addSourceType = 'promote';
 let _hideAddFormTimer = null;
+let _settingsActions = {};
+
+export function configureSettingsActions(actions = {}) {
+  _settingsActions = {
+    ..._settingsActions,
+    ...actions,
+  };
+}
+
+function getSettingsAction(name) {
+  const action = _settingsActions[name];
+  if (typeof action !== 'function') {
+    throw new Error(`Missing settings action: ${name}`);
+  }
+  return action;
+}
 
 // ── RENDER ────────────────────────────────────────────────
 export function renderSettings(sources = [], annualSources = []) {
@@ -77,7 +89,7 @@ function renderSourceCards(wrap, sources = []) {
         <button class="ibtn del" data-del="${escapeAttr(s.id)}" title="ยกเลิกการเชื่อมต่อ">✕</button>
       </div>
     </div>`;
-  }).join('') : `<div class="sempty">ยังไม่มี Google Sheet source</div>`;
+  }).join('') : `<div class="sempty">ยังไม่มี Google Sheet ที่เชื่อมต่อ</div>`;
 
   wrap.querySelectorAll('[data-ping]').forEach(btn =>
     btn.addEventListener('click', () => doPing(btn.dataset.ping))
@@ -94,7 +106,7 @@ function renderSourceCards(wrap, sources = []) {
 async function doPing(id) {
   toast('ok', 'กำลังทดสอบ...', '');
   try {
-    const res = await pingSource(id);
+    const res = await getSettingsAction('pingSource')(id);
     toast(
       res.ok ? 'ok' : 'err',
       res.ok ? '✓ เชื่อมต่อได้' : '✕ เข้าไม่ได้',
@@ -318,11 +330,11 @@ async function doSave() {
   clearSheetTabError();
 
   try {
-    await connectSheet(sourceName, url, sheet, color, sourceType);
+    await getSettingsAction('connectSheet')(sourceName, url, sheet, color, sourceType);
     closeAddForm();
     window.setTimeout(() => resetAddForm(), 180);
     const label = sourceType === 'annual' ? 'แผนประจำปี' : 'โปรโมตเพลง';
-    toast('ok', `เชื่อมต่อ "${sourceName}" แล้ว`, `sync ไปตาราง${label}เรียบร้อย`);
+    toast('ok', `เชื่อมต่อ "${sourceName}" แล้ว`, `อัปเดตข้อมูลไปตาราง${label}เรียบร้อย`);
   } catch (err) {
     toast('err', 'เชื่อมต่อไม่สำเร็จ', err.message);
   }
@@ -409,7 +421,7 @@ export function bindEditModal() {
       return;
     }
     try {
-      await editSource(_editId, name, url, sheet, color, sourceType);
+      await getSettingsAction('editSource')(_editId, name, url, sheet, color, sourceType);
       closeModal('editModal');
       toast('ok', `แก้ไข "${name}" แล้ว`, '');
     } catch (err) {
@@ -434,7 +446,7 @@ export function bindDisconnectModal() {
     if (!_disconnectId) return;
     const src = document.getElementById('delName')?.textContent;
     try {
-      await disconnectSheet(_disconnectId);
+      await getSettingsAction('disconnectSheet')(_disconnectId);
       closeModal('delModal');
       toast('ok', `ยกเลิกการเชื่อมต่อ "${src}" แล้ว`, 'ข้อมูลใน Google Sheet ยังคงอยู่');
     } catch (err) {
