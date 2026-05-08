@@ -2308,15 +2308,24 @@ function applyPendingStatusOverrides(tasks) {
   return tasks.map(task => {
     let nextTask = task;
     ['status', 'publishStatus'].forEach(colType => {
-      const remote = remoteStatusUpdates.get(pendingStatusKey(task.sourceId, task.rowNumber, colType));
-      if (remote?.expiresAt <= now) {
-        remoteStatusUpdates.delete(pendingStatusKey(task.sourceId, task.rowNumber, colType));
-      } else if (remote?.status && task[colType] !== remote.status) {
-        if (nextTask === task) nextTask = { ...task };
-        nextTask[colType] = remote.status;
+      const key = pendingStatusKey(task.sourceId, task.rowNumber, colType);
+      const remote = remoteStatusUpdates.get(key);
+      if (remote) {
+        if (remote.expiresAt <= now) {
+          remoteStatusUpdates.delete(key);
+        } else if (remote.status && task[colType] !== remote.status) {
+          const pending = pendingStatusUpdates.get(key);
+          if (pending && pending.expiresAt > now) {
+            // Active pending write in flight — protect optimistic value from stale poll
+            if (nextTask === task) nextTask = { ...task };
+            nextTask[colType] = remote.status;
+          } else {
+            // Pending settled — clear guard, let sheet data win
+            remoteStatusUpdates.delete(key);
+          }
+        }
       }
 
-      const key = pendingStatusKey(task.sourceId, task.rowNumber, colType);
       const pending = pendingStatusUpdates.get(key);
       if (!pending) return;
       if (pending.expiresAt <= now) {
