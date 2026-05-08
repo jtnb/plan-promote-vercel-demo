@@ -44,10 +44,11 @@ const USER_STORAGE_KEY = 'pp_user';
 const CACHE_SCHEMA_VERSION = 'pp-cache-v3';
 const ANNUAL_PLAN_CACHE_SCHEMA_VERSION = 'pp-annual-cache-v2';
 const DASH_ACTIVITY_LIMIT = 20;
-const SHEET_POLL_IDLE_MS = 30000;
-const SHEET_POLL_ACTIVE_MS = 15000;
-const SHEET_POLL_BURST_MS = 900;
-const SHEET_POLL_HIDDEN_MS = 60000;
+const SHEET_POLL_IDLE_MS = 180000;
+const SHEET_POLL_ACTIVE_MS = 90000;
+const SHEET_POLL_BURST_MS = 5000;
+const SHEET_POLL_HIDDEN_MS = 600000;
+const FIRESTORE_HEALTHY_GRACE_MS = 3 * 60 * 1000;
 const PROMOTE_DATA_FRESH_MS = 45000;
 const REPORT_ACCESS_ROLES = new Set(['admin', 'ceo']);
 const ANNUAL_REALTIME_DEBOUNCE_MS = 800;
@@ -73,6 +74,7 @@ let _sheetVersionRefreshPromise = null;
 let _sheetPollTimer = null;
 let _sheetPollInFlight = false;
 let _sheetPollBurstUntil = 0;
+let _firestoreHealthyAt = 0;
 let _tableSearchTimer = null;
 let _annualPlanData = null;
 let _annualPlanPromise = null;
@@ -489,6 +491,7 @@ function startRealtimeListener() {
       firstSnapshot = false;
       return;
     }
+    _firestoreHealthyAt = Date.now();
 
     let hasChange = false;
     let hasExternalChange = false;
@@ -536,6 +539,7 @@ function startRealtimeListener() {
       if (isRecentAnnualPlanVersion(version)) handleAnnualPlanVersion(version);
       return;
     }
+    _firestoreHealthyAt = Date.now();
     if (isAnnualPlanVersion(version)) {
       handleAnnualPlanVersion(version);
       return;
@@ -546,7 +550,6 @@ function startRealtimeListener() {
 
 function startSheetPolling() {
   stopSheetPolling();
-  boostSheetPolling(15000);
   scheduleSheetPolling(250);
 }
 
@@ -672,6 +675,12 @@ async function runSheetPolling() {
     return;
   }
 
+  // Firestore listeners are the primary realtime path — skip GAS when healthy
+  if (_firestoreHealthyAt && Date.now() - _firestoreHealthyAt < FIRESTORE_HEALTHY_GRACE_MS) {
+    scheduleSheetPolling();
+    return;
+  }
+
   _sheetPollInFlight = true;
   const sourceRefreshGuard = getSourceRefreshGuard();
   try {
@@ -766,7 +775,13 @@ function applySheetStatusVersion(version) {
     Number(item.rowNumber) === rowNumber
   );
   if (!task) {
-    refreshAfterSheetVersion();
+    // Give listenTasks 2s to deliver the task from Firestore before falling back to GAS
+    const sid = String(version.sourceId);
+    const rn = rowNumber;
+    setTimeout(() => {
+      const found = state.tasks.find(t => String(t.sourceId) === sid && Number(t.rowNumber) === rn);
+      if (!found) refreshAfterSheetVersion();
+    }, 2000);
     return;
   }
 
@@ -1146,9 +1161,6 @@ export function navigateTo(page, btn) {
   localStorage.setItem(PAGE_STORAGE_KEY, page);
   syncActivePageUi(btn);
   renderCurrentPage();
-  if (page === 'table') {
-    boostSheetPolling(15000);
-  }
   if (page === 'table' && state.tableMode === 'annual') {
     warmAnnualPlanData();
     scheduleAnnualVersionPolling(100);
@@ -2594,7 +2606,6 @@ function bindGlobalEvents() {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      boostSheetPolling(15000);
       scheduleSheetPolling(100);
       if (state.page === 'table' && state.tableMode === 'annual') {
         _annualVersionNoChangeTicks = 0;
@@ -2607,7 +2618,6 @@ function bindGlobalEvents() {
   });
 
   window.addEventListener('focus', () => {
-    boostSheetPolling(15000);
     scheduleSheetPolling(100);
     if (state.page === 'table' && state.tableMode === 'annual') {
       _annualVersionNoChangeTicks = 0;
