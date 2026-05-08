@@ -2564,6 +2564,8 @@ function setSyncButtonBusy(isBusy) {
   if (!btn) return;
   btn.disabled = isBusy;
   btn.setAttribute('aria-busy', String(isBusy));
+  const span = btn.querySelector('span');
+  if (span) span.textContent = isBusy ? 'กำลังอัปเดต...' : 'อัปเดตตาราง';
 }
 
 function updateSyncBadge() {
