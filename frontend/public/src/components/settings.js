@@ -29,6 +29,9 @@ const SOURCE_ACTION_LABELS = {
   disconnect: 'ตัดการเชื่อมต่อ',
 };
 
+const ANNUAL_SOURCE_LIMIT = 1;
+const ANNUAL_SOURCE_LIMIT_MESSAGE = 'ตารางแผนประจำปีเพิ่มได้เพียง 1 ชีตเท่านั้น กรุณาแก้ไขชีตเดิมหรือลบออกก่อนเพิ่มใหม่';
+
 let _settingsSources = [];
 let _addSourceType = 'promote';
 let _hideAddFormTimer = null;
@@ -52,6 +55,24 @@ function getSettingsAction(name) {
 
 function getSourceTypeKey(sourceType) {
   return sourceType === 'annual' ? 'annual' : 'promote';
+}
+
+function getAnnualSourceCount(excludingId = null) {
+  return _settingsSources.filter(source => {
+    if (getSourceTypeKey(source?.sourceType) !== 'annual') return false;
+    return excludingId === null || String(source?.id) !== String(excludingId);
+  }).length;
+}
+
+function validateAnnualSourceLimit(sourceType, { excludingId = null, mode = 'add' } = {}) {
+  if (getSourceTypeKey(sourceType) !== 'annual') return true;
+  if (getAnnualSourceCount(excludingId) < ANNUAL_SOURCE_LIMIT) return true;
+  toast(
+    'err',
+    mode === 'edit' ? 'บันทึกการแก้ไขไม่ได้' : 'เพิ่มแผนประจำปีไม่ได้',
+    ANNUAL_SOURCE_LIMIT_MESSAGE
+  );
+  return false;
 }
 
 // ── RENDER ────────────────────────────────────────────────
@@ -669,6 +690,10 @@ async function doSave() {
     updateSaveButtonState();
     return;
   }
+  if (!validateAnnualSourceLimit(values.sourceType, { mode: 'add' })) {
+    updateSaveButtonState();
+    return;
+  }
 
   _validating = true;
   setAddFormActionBusy(true, 'กำลังเชื่อมต่อ...');
@@ -831,6 +856,10 @@ export function bindEditModal() {
       if (!_editId || _editSaving) return;
       const values = getEditFormValues();
       if (!validateEditFormFields(values)) {
+        updateEditSaveButtonState();
+        return;
+      }
+      if (!validateAnnualSourceLimit(values.sourceType, { excludingId: _editId, mode: 'edit' })) {
         updateEditSaveButtonState();
         return;
       }

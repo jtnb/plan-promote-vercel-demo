@@ -32,7 +32,7 @@ import {
   updateTableStats
 } from './components/table.js?v=clear-filter-icons-1';
 import { renderReport, initReportFilter } from './components/report.js?v=prod-report-export-30';
-import { configureSettingsActions, renderSettings, setSettingsRefreshBusy } from './components/settings.js?v=prod-no-save-status-1';
+import { configureSettingsActions, renderSettings, setSettingsRefreshBusy } from './components/settings.js?v=annual-source-limit-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
 import { initLoginScreen, setLoginBusy } from './components/login.js?v=prod-hardening-1';
 
@@ -834,9 +834,6 @@ function applyFreshSheetData(sources, rawTasks, { annualSources = state.annualSo
     updateTableStats(getFilteredTasks());
   }
   updateSyncBadge();
-  if (reason === 'poll' && diff.statusChanges.length) {
-    console.info(`Sheet polling applied ${diff.statusChanges.length} status updates`);
-  }
   return true;
 }
 
@@ -2735,6 +2732,14 @@ function clearSessionData() {
   _annualPlanPromise = null;
   localStorage.removeItem(ANNUAL_PLAN_CACHE_KEY);
   if (state.dashboard) state.dashboard.renderSignatures = null;
+  if (_annualPlanRealtimeTimer) {
+    window.clearTimeout(_annualPlanRealtimeTimer);
+    _annualPlanRealtimeTimer = null;
+  }
+  if (_dashRenderTimer) {
+    window.clearTimeout(_dashRenderTimer);
+    _dashRenderTimer = null;
+  }
   if (_unsubscribe) {
     _unsubscribe();
     _unsubscribe = null;
@@ -3070,7 +3075,7 @@ function bindPageEvents() {
   document.getElementById('confirm-reset')?.addEventListener('click', resetAllConnections);
 
   // Settings bind
-  import('./components/settings.js?v=prod-no-save-status-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
+  import('./components/settings.js?v=annual-source-limit-1').then(m => { m.bindAddForm(); m.bindEditModal(); m.bindDisconnectModal(); });
 
   // Modal overlay click close
   ['delModal', 'editModal', 'resetModal'].forEach(id => {
