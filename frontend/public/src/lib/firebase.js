@@ -89,6 +89,26 @@ export function listenLatestActivities(callback, maxItems = 20) {
   );
 }
 
+export function listenAnnualPlanMetas(callback) {
+  return onSnapshot(
+    collection(db, 'annualPlans'),
+    snapshot => {
+      callback(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+    },
+    error => console.error('Firestore annual plan meta listener error:', error)
+  );
+}
+
+export function listenAnnualRows(callback) {
+  return onSnapshot(
+    collection(db, 'annualRows'),
+    snapshot => {
+      callback(snapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+    },
+    error => console.error('Firestore annual rows listener error:', error)
+  );
+}
+
 export function writeTaskStatusFast({ taskId, field, status, updatedVia = 'webapp' }) {
   if (!taskId || !field) return Promise.resolve();
   return setDoc(doc(db, 'tasks', String(taskId)), {

@@ -88,7 +88,7 @@ const SOURCE_TAB_NAME = {
   promote: ["Sheet1"],
   annual: ["แผนประจำปี", "Annual", "annual"],
 };
-const APP_VERSION = "2026-05-02-annual-plan-v1";
+const APP_VERSION = "2026-05-09-annual-firestore-v1";
 const SOURCE_SYNC_QUEUE_KEY = "sourceSyncQueue:v1";
 const SOURCE_SYNC_TRIGGER_HANDLER = "runQueuedSourceSync";
 
@@ -114,7 +114,7 @@ function doGet(e) {
       ok: true,
       ts: Date.now(),
       version: APP_VERSION,
-      features: ["validateSheet", "xlsxAutoConvert", "gasUrlFromVercelEnv", "annualPlan"],
+      features: ["validateSheet", "xlsxAutoConvert", "gasUrlFromVercelEnv", "annualPlan", "annualFirestore"],
     });
   }
 
@@ -131,9 +131,11 @@ function doGet(e) {
       case "getActivities":
         return respond(getActivities(e.parameter));
       case "getAnnualPlanVersion":
-        return respond(getAnnualPlanVersion());
+        return respond(getAnnualPlanVersion(e.parameter));
       case "getAnnualPlan":
         return respond(getAnnualPlan(e.parameter));
+      case "syncAnnualPlans":
+        return respond(syncAllAnnualPlanSources());
       case "bootstrap":
         return respond(getBootstrap());
       case "getPromoteBootstrap":
@@ -174,6 +176,8 @@ function doPost(e) {
         return respond(editSource(body));
       case "syncSourceTasks":
         return respond(syncSourceTasks(body));
+      case "syncAnnualPlans":
+        return respond(syncAllAnnualPlanSources());
       case "pingSource":
         return respond(pingSource(body));
       case "validateSheet":
@@ -320,6 +324,15 @@ function connectSheet({ name, url, sheet, sheetName, color, sourceType, tableTyp
       tasks = sourceTaskResult.tasks;
       cacheSourceResult(srcId, sourceTaskResult);
       queueSourceSync(srcId, { replace: true });
+    } else if (normalizedSourceType === SOURCE_TYPE_ANNUAL) {
+      syncAnnualPlanSource({
+        id: srcId,
+        name,
+        url: sourceUrl,
+        sheet: targetSheet.getName(),
+        color: sourceColor,
+        sourceType: normalizedSourceType,
+      });
     }
 
     invalidateSourceListCache();
@@ -519,6 +532,17 @@ function publishSheetStatusVersion(src, rowNumber, field, status, updatedAt) {
   });
 }
 
+function publishSheetDataVersion(src, rowNumber, updatedAt) {
+  writeFirestore("meta/version", {
+    version: Date.now().toString(),
+    updatedAt,
+    source: src.name,
+    sourceId: src.id,
+    rowNumber,
+    updatedVia: "sheet",
+  });
+}
+
 function publishAnnualPlanVersion(src, range, updatedAt) {
   writeFirestore("meta/version", {
     version: Date.now().toString(),
@@ -560,7 +584,9 @@ function onSheetEdit(e) {
 
     // อ่านข้อมูล row ที่เปลี่ยนจาก event source โดยตรง เพื่อลดเวลาเปิดไฟล์ซ้ำ
     if (src.sourceType === SOURCE_TYPE_ANNUAL) {
-      publishAnnualPlanVersion(src, e.range, new Date().toISOString());
+      const updatedAt = new Date().toISOString();
+      syncAnnualPlanSource(src, { updatedAt });
+      publishAnnualPlanVersion(src, e.range, updatedAt);
       return;
     }
 
@@ -570,11 +596,7 @@ function onSheetEdit(e) {
     if (!cell(vals, col.DATE)) return; // row ว่าง
     if (!hasTaskDetail(vals, col)) {
       deleteFirestoreDoc(`tasks/${src.id}_${row}`);
-      writeFirestore("meta/version", {
-        version: Date.now().toString(),
-        updatedAt: new Date().toISOString(),
-        source: src.name,
-      });
+      publishSheetDataVersion(src, row, new Date().toISOString());
       return;
     }
 
@@ -627,11 +649,7 @@ function onSheetEdit(e) {
     if (isStatusEdit || isPublishStatusEdit) return;
 
     // bump version เพื่อให้ polling clients รู้ว่ามีการเปลี่ยนแปลง
-    writeFirestore("meta/version", {
-      version: Date.now().toString(),
-      updatedAt: new Date().toISOString(),
-      source: src.name,
-    });
+    publishSheetDataVersion(src, row, updatedAt);
   } catch (ex) {
     console.error("onSheetEdit error:", ex.message);
   }
@@ -1098,7 +1116,7 @@ function getAnnualPlan(params) {
   return result;
 }
 
-function getAnnualPlanVersion() {
+function getAnnualPlanVersion(params) {
   const sources = getAnnualSources();
   if (!sources.length) {
     return {
@@ -1112,10 +1130,13 @@ function getAnnualPlanVersion() {
 
   const scriptCache = CacheService.getScriptCache();
   const versionCacheKey = "annualPlanVersion:" + sources.map((s) => s.id).sort().join(",");
-  try {
-    const cached = scriptCache.get(versionCacheKey);
-    if (cached) return JSON.parse(cached);
-  } catch (_) {}
+  const isFresh = !!params?._ts;
+  if (!isFresh) {
+    try {
+      const cached = scriptCache.get(versionCacheKey);
+      if (cached) return JSON.parse(cached);
+    } catch (_) {}
+  }
 
   const items = sources.map((src) => {
     const file = DriveApp.getFileById(extractSheetId(src.url));
@@ -1142,7 +1163,7 @@ function getAnnualPlanVersion() {
     sources: items,
   };
 
-  try { scriptCache.put(versionCacheKey, JSON.stringify(result), 30); } catch (_) {}
+  try { scriptCache.put(versionCacheKey, JSON.stringify(result), 10); } catch (_) {}
   return result;
 }
 
@@ -1304,6 +1325,66 @@ function readAnnualPlanSource(src, filter) {
   };
 }
 
+function syncAnnualPlanSource(src, options) {
+  if (!src || src.sourceType !== SOURCE_TYPE_ANNUAL) return { synced: false, skipped: true };
+  const plan = readAnnualPlanSource(src, {});
+  const updatedAt = options?.updatedAt || plan.updatedAt || new Date().toISOString();
+  const sourceId = String(src.id || plan.sourceId || "");
+  if (!sourceId) throw new Error("annual source id required");
+
+  const rows = Array.isArray(plan.rows) ? plan.rows : [];
+  const keepIds = new Set(rows.map((row) => `${sourceId}_${row.rowNumber}`));
+  const metaDocName = `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/annualPlans/${sourceId}`;
+  const writes = [
+    {
+      update: {
+        name: metaDocName,
+        fields: toFirestoreFields({
+          id: sourceId,
+          sourceId,
+          sourceName: plan.sourceName || src.name || "",
+          sourceColor: plan.sourceColor || src.color || "",
+          url: plan.url || src.url || "",
+          sheet: plan.sheet || src.sheet || "",
+          headersJson: JSON.stringify(plan.headers || []),
+          rowCount: rows.length,
+          updatedAt,
+          updatedVia: options?.updatedVia || "sheet",
+        }),
+      },
+    },
+  ];
+
+  rows.forEach((row) => {
+    const docId = `${sourceId}_${row.rowNumber}`;
+    writes.push({
+      update: {
+        name: `projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/annualRows/${docId}`,
+        fields: toFirestoreFields({
+          id: docId,
+          sourceId,
+          sourceName: plan.sourceName || src.name || "",
+          sourceColor: plan.sourceColor || src.color || "",
+          url: plan.url || src.url || "",
+          sheet: plan.sheet || src.sheet || "",
+          rowNumber: Number(row.rowNumber || 0),
+          cellsJson: JSON.stringify(row.cells || []),
+          updatedAt,
+          updatedVia: options?.updatedVia || "sheet",
+        }),
+      },
+    });
+  });
+
+  commitFirestoreWrites(writes);
+  deleteFirestoreCollectionBySource("annualRows", sourceId, keepIds);
+  return { synced: true, sourceId, rows: rows.length, updatedAt };
+}
+
+function syncAllAnnualPlanSources() {
+  return getAnnualSources().map((src) => syncAnnualPlanSource(src, { updatedVia: "manualSync" }));
+}
+
 function mapAnnualPlanRows(values, startRowNumber) {
   return values
     .map((row, index) => ({
@@ -1404,8 +1485,15 @@ function editSource({ id, name, url, sheet, color, sourceType }) {
           nextTasks = sourceTaskResult.tasks;
           cacheSourceResult(id, sourceTaskResult);
           queueSourceSync(id, { replace: true });
+          if (previousSource.sourceType === SOURCE_TYPE_ANNUAL) {
+            deleteFirestoreCollectionBySource("annualRows", id);
+            deleteFirestoreDoc(`annualPlans/${id}`);
+          }
         } else if (previousSource.sourceType === SOURCE_TYPE_PROMOTE) {
           queueSourceSync(id, { deleteOnly: true });
+          syncAnnualPlanSource(nextSource);
+        } else if (nextSourceType === SOURCE_TYPE_ANNUAL) {
+          syncAnnualPlanSource(nextSource);
         }
       }
 
@@ -1419,6 +1507,9 @@ function editSource({ id, name, url, sheet, color, sourceType }) {
         nextSourceType,
       ]]);
 
+      if (!connectionChanged && nextSourceType === SOURCE_TYPE_ANNUAL) {
+        syncAnnualPlanSource(nextSource, { updatedVia: "sourceEdit" });
+      }
       if (nextTasks) nextSource.tasks = nextTasks;
       if (previousSource.sourceType === SOURCE_TYPE_PROMOTE && nextSourceType === SOURCE_TYPE_ANNUAL) {
         nextSource.tasks = [];
@@ -1456,6 +1547,9 @@ function disconnectSheet({ id }) {
   if (src.sourceType === SOURCE_TYPE_PROMOTE) {
     deleteFirestoreByPrefix(`tasks/${id}_`);
     deleteFirestoreActivitiesBySource(id);
+  } else if (src.sourceType === SOURCE_TYPE_ANNUAL) {
+    deleteFirestoreCollectionBySource("annualRows", id);
+    deleteFirestoreDoc(`annualPlans/${id}`);
   }
 
   invalidateSourceListCache();
@@ -1594,14 +1688,22 @@ function firestoreUrl(path) {
   return `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents/${path}`;
 }
 
-function writeFirestore(path, data, merge = false) {
+function toFirestoreFields(data) {
   const fields = {};
-  Object.entries(data).forEach(([k, v]) => {
-    if (typeof v === "string") fields[k] = { stringValue: v };
-    else if (typeof v === "number") fields[k] = { integerValue: v };
-    else if (typeof v === "boolean") fields[k] = { booleanValue: v };
-    else fields[k] = { stringValue: String(v) };
+  Object.entries(data || {}).forEach(([k, v]) => {
+    if (typeof v === "number") {
+      fields[k] = Number.isInteger(v) ? { integerValue: v } : { doubleValue: v };
+    } else if (typeof v === "boolean") {
+      fields[k] = { booleanValue: v };
+    } else {
+      fields[k] = { stringValue: String(v ?? "") };
+    }
   });
+  return fields;
+}
+
+function writeFirestore(path, data, merge = false) {
+  const fields = toFirestoreFields(data);
 
   const url =
     firestoreUrl(path) +
@@ -1674,6 +1776,18 @@ function deleteFirestoreByPrefix(prefix, keepIds) {
   commitFirestoreWrites(deletes);
 }
 
+function deleteFirestoreCollectionBySource(collectionId, sourceId, keepIds) {
+  const keep = keepIds instanceof Set ? keepIds : new Set(Array.from(keepIds || []).map(String));
+  const deletes = listFirestoreDocumentNamesByCollectionSource(collectionId, sourceId)
+    .filter((name) => {
+      if (!keep.size) return true;
+      const docId = name.split("/").pop();
+      return !keep.has(docId);
+    })
+    .map((name) => ({ delete: name }));
+  commitFirestoreWrites(deletes);
+}
+
 function listFirestoreTaskDocumentNamesByPrefix(prefix) {
   const sourceId = getSourceIdFromTaskPrefix(prefix);
   if (sourceId) return listFirestoreTaskDocumentNamesBySource(sourceId);
@@ -1702,10 +1816,14 @@ function getSourceIdFromTaskPrefix(prefix) {
 }
 
 function listFirestoreTaskDocumentNamesBySource(sourceId) {
+  return listFirestoreDocumentNamesByCollectionSource("tasks", sourceId);
+}
+
+function listFirestoreDocumentNamesByCollectionSource(collectionId, sourceId) {
   const url = `https://firestore.googleapis.com/v1/projects/${CONFIG.FIRESTORE_PROJECT_ID}/databases/(default)/documents:runQuery`;
   const payload = {
     structuredQuery: {
-      from: [{ collectionId: "tasks" }],
+      from: [{ collectionId }],
       where: {
         fieldFilter: {
           field: { fieldPath: "sourceId" },

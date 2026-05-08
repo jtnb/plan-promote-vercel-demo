@@ -5,8 +5,9 @@
 import {
   signInWithGoogle, signOutUser,
   onAuthChange, listenTasks, listenLatestActivities, listenVersion,
+  listenAnnualPlanMetas, listenAnnualRows,
   writeTaskStatusFast
-} from './lib/firebase.js?v=prod-status-sync-28';
+} from './lib/firebase.js?v=annual-firestore-1';
 import {
   api, exchangeToken, clearToken,
   hasToken
@@ -45,19 +46,22 @@ const CACHE_SCHEMA_VERSION = 'pp-cache-v3';
 const ANNUAL_PLAN_CACHE_SCHEMA_VERSION = 'pp-annual-cache-v2';
 const DASH_ACTIVITY_LIMIT = 20;
 const SHEET_POLL_IDLE_MS = 180000;
-const SHEET_POLL_ACTIVE_MS = 90000;
-const SHEET_POLL_BURST_MS = 5000;
+const SHEET_POLL_ACTIVE_MS = 60000;
+const SHEET_POLL_ACTIVE_BACKOFF_MS = 120000;
+const SHEET_POLL_BURST_MS = 15000;
 const SHEET_POLL_HIDDEN_MS = 600000;
+const SHEET_POLL_BACKOFF_AFTER = 2;
 const FIRESTORE_HEALTHY_GRACE_MS = 3 * 60 * 1000;
 const PROMOTE_DATA_FRESH_MS = 45000;
 const REPORT_ACCESS_ROLES = new Set(['admin', 'ceo']);
-const ANNUAL_REALTIME_DEBOUNCE_MS = 800;
-const ANNUAL_VERSION_POLL_MS = 30000;
-const ANNUAL_VERSION_POLL_SLOW_MS = 60000;
-const ANNUAL_VERSION_POLL_IDLE_MS = 90000;
-const ANNUAL_VERSION_SLOW_AFTER = 8;
-const ANNUAL_VERSION_IDLE_AFTER = 20;
-const ANNUAL_PLAN_MIN_REFRESH_MS = 30000;
+const ANNUAL_REALTIME_DEBOUNCE_MS = 500;
+const ANNUAL_VERSION_POLL_MS = 60000;
+const ANNUAL_VERSION_POLL_SLOW_MS = 120000;
+const ANNUAL_VERSION_POLL_IDLE_MS = 300000;
+const ANNUAL_VERSION_SLOW_AFTER = 3;
+const ANNUAL_VERSION_IDLE_AFTER = 8;
+const ANNUAL_FIRESTORE_GRACE_MS = 2 * 60 * 1000;
+const ANNUAL_PLAN_MIN_REFRESH_MS = 10000;
 const ANNUAL_PLAN_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
 const CLEAR_FILTER_ICON = `<svg class="clear-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
   <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
@@ -74,11 +78,14 @@ let _sheetVersionRefreshPromise = null;
 let _sheetPollTimer = null;
 let _sheetPollInFlight = false;
 let _sheetPollBurstUntil = 0;
+let _sheetPollNoChangeTicks = 0;
 let _firestoreHealthyAt = 0;
 let _tableSearchTimer = null;
 let _annualPlanData = null;
 let _annualPlanPromise = null;
 let _annualPlanLoading = false;
+let _annualPlanFirestoreMetas = [];
+let _annualPlanFirestoreRows = [];
 let _annualPlanRealtimeTimer = null;
 let _annualPlanRealtimePromise = null;
 let _annualPlanRealtimeQueued = false;
@@ -86,6 +93,7 @@ let _annualVersionPollTimer = null;
 let _annualVersionPollInFlight = false;
 let _lastAnnualVersionToken = '';
 let _annualVersionNoChangeTicks = 0;
+let _annualFirestoreSignalAt = 0;
 let _annualPlanLastRefreshAt = 0;
 let _annualSearchTimer = null;
 let _annualSearchQuery = '';
@@ -478,12 +486,16 @@ async function initialLoad({ skipCacheRender = false } = {}) {
 let _unsubscribe = null;
 let _unsubscribeActivities = null;
 let _unsubscribeVersion = null;
+let _unsubscribeAnnualMetas = null;
+let _unsubscribeAnnualRows = null;
 
 function startRealtimeListener() {
   // ยกเลิก listener เก่าถ้ามี
   if (_unsubscribe) _unsubscribe();
   if (_unsubscribeActivities) _unsubscribeActivities();
   if (_unsubscribeVersion) _unsubscribeVersion();
+  if (_unsubscribeAnnualMetas) _unsubscribeAnnualMetas();
+  if (_unsubscribeAnnualRows) _unsubscribeAnnualRows();
 
   let firstSnapshot = true;
   _unsubscribe = listenTasks(changes => {
@@ -514,6 +526,7 @@ function startRealtimeListener() {
 
     if (hasChange) {
       // re-render เฉพาะส่วนที่ต้องการ ไม่ reload ทั้งหน้า
+      state.lastSync = new Date();
       schedulePersistAppCache();
       if (patchedTableOnly) {
         updateTableStats(getFilteredTasks());
@@ -523,7 +536,10 @@ function startRealtimeListener() {
         renderCurrentPage();
       }
       updateSyncBadge();
-      if (hasExternalChange) toast('ok', 'ข้อมูลตารางอัปเดตแล้ว', 'มีการปรับสถานะจากแหล่งข้อมูลล่าสุด');
+      const onDashOrReport = state.page === 'dash' || state.page === 'report';
+      if (hasExternalChange || (hasChange && onDashOrReport)) {
+        toast('ok', 'ข้อมูลตารางอัปเดตแล้ว', 'มีการปรับสถานะจากแหล่งข้อมูลล่าสุด');
+      }
     }
   });
 
@@ -531,16 +547,30 @@ function startRealtimeListener() {
     applyActivitiesFromBackend(items || [], { render: true });
   }, 20);
 
+  _unsubscribeAnnualMetas = listenAnnualPlanMetas(items => {
+    _annualPlanFirestoreMetas = Array.isArray(items) ? items : [];
+    applyAnnualPlanFromFirestore({ render: state.page === 'table' && state.tableMode === 'annual' });
+  });
+
+  _unsubscribeAnnualRows = listenAnnualRows(items => {
+    _annualPlanFirestoreRows = Array.isArray(items) ? items : [];
+    applyAnnualPlanFromFirestore({ render: state.page === 'table' && state.tableMode === 'annual' });
+  });
+
   let firstVersionSnapshot = true;
   _unsubscribeVersion = listenVersion(version => {
     if (firstVersionSnapshot) {
       firstVersionSnapshot = false;
       if (isRecentSheetStatusVersion(version)) applySheetStatusVersion(version);
-      if (isRecentAnnualPlanVersion(version)) handleAnnualPlanVersion(version);
+      if (isRecentAnnualPlanVersion(version)) {
+        markAnnualFirestoreSignal(version);
+        handleAnnualPlanVersion(version);
+      }
       return;
     }
     _firestoreHealthyAt = Date.now();
     if (isAnnualPlanVersion(version)) {
+      markAnnualFirestoreSignal(version);
       handleAnnualPlanVersion(version);
       return;
     }
@@ -608,6 +638,10 @@ async function runAnnualVersionPolling() {
     scheduleAnnualVersionPolling();
     return;
   }
+  if (isRecentAnnualFirestoreSignal()) {
+    scheduleAnnualVersionPolling();
+    return;
+  }
 
   _annualVersionPollInFlight = true;
   try {
@@ -634,10 +668,15 @@ async function runAnnualVersionPolling() {
 function getSheetPollDelay() {
   if (document.hidden) return SHEET_POLL_HIDDEN_MS;
   if (Date.now() < _sheetPollBurstUntil) return SHEET_POLL_BURST_MS;
-  return state.page === 'table' && state.tableMode === 'promote' ? SHEET_POLL_ACTIVE_MS : SHEET_POLL_IDLE_MS;
+  if (state.page === 'table' && state.tableMode === 'promote') {
+    return _sheetPollNoChangeTicks > SHEET_POLL_BACKOFF_AFTER
+      ? SHEET_POLL_ACTIVE_BACKOFF_MS
+      : SHEET_POLL_ACTIVE_MS;
+  }
+  return SHEET_POLL_IDLE_MS;
 }
 
-function boostSheetPolling(durationMs = 15000) {
+function boostSheetPolling(durationMs = 45000) {
   _sheetPollBurstUntil = Math.max(_sheetPollBurstUntil, Date.now() + durationMs);
 }
 
@@ -675,8 +714,10 @@ async function runSheetPolling() {
     return;
   }
 
-  // Firestore listeners are the primary realtime path — skip GAS when healthy
-  if (_firestoreHealthyAt && Date.now() - _firestoreHealthyAt < FIRESTORE_HEALTHY_GRACE_MS) {
+  const forceFreshSheetRead = shouldForceFreshSheetPolling();
+
+  // Firestore listeners are the primary realtime path; GAS is only an adaptive fallback.
+  if (!forceFreshSheetRead) {
     scheduleSheetPolling();
     return;
   }
@@ -684,17 +725,37 @@ async function runSheetPolling() {
   _sheetPollInFlight = true;
   const sourceRefreshGuard = getSourceRefreshGuard();
   try {
-    const { sources, annualSources, tasks } = await loadPromoteData();
+    const { sources, annualSources, tasks } = await loadPromoteData(forceFreshSheetRead);
     if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return;
     markPromoteRefreshComplete();
     const applied = applyFreshSheetData(sources, tasks, { annualSources, reason: 'poll' });
-    if (applied) boostSheetPolling(10000);
+    if (applied) {
+      _sheetPollNoChangeTicks = 0;
+      boostSheetPolling();
+    } else {
+      _sheetPollNoChangeTicks++;
+    }
   } catch (err) {
+    _sheetPollNoChangeTicks++;
     console.warn('Sheet polling failed:', err);
   } finally {
     _sheetPollInFlight = false;
     scheduleSheetPolling();
   }
+}
+
+function shouldForceFreshSheetPolling() {
+  if (state.page === 'table' && state.tableMode === 'annual') return false;
+  if (isRecentFirestoreSignal()) return false;
+  if (Date.now() < _sheetPollBurstUntil) return true;
+  const fallbackDelay = state.page === 'table' && state.tableMode === 'promote'
+    ? getSheetPollDelay()
+    : SHEET_POLL_IDLE_MS;
+  return !_lastPromoteRefreshAt || Date.now() - _lastPromoteRefreshAt >= fallbackDelay;
+}
+
+function isRecentFirestoreSignal(windowMs = FIRESTORE_HEALTHY_GRACE_MS) {
+  return Boolean(_firestoreHealthyAt && Date.now() - _firestoreHealthyAt < windowMs);
 }
 
 function isRecentSheetStatusVersion(version, windowMs = 2 * 60 * 1000) {
@@ -713,9 +774,21 @@ function isRecentAnnualPlanVersion(version, windowMs = 2 * 60 * 1000) {
   return Boolean(updatedAt && Date.now() - updatedAt <= windowMs);
 }
 
+function markAnnualFirestoreSignal(version) {
+  _annualFirestoreSignalAt = Date.now();
+  _annualVersionNoChangeTicks = 0;
+  const token = String(version?.version || version?.updatedAt || '');
+  if (token) _lastAnnualVersionToken = token;
+}
+
+function isRecentAnnualFirestoreSignal() {
+  return Boolean(_annualFirestoreSignalAt && Date.now() - _annualFirestoreSignalAt < ANNUAL_FIRESTORE_GRACE_MS);
+}
+
 function handleAnnualPlanVersion(version) {
   if (!isAnnualPlanVersion(version) || isDevBypass() || !state.authed || !hasToken()) return;
   if (state.page === 'table' && state.tableMode === 'annual') {
+    if (applyAnnualPlanFromFirestore({ render: true })) return;
     scheduleAnnualPlanRealtimeRefresh();
     return;
   }
@@ -746,6 +819,11 @@ function refreshAnnualPlanFromRealtime() {
     return;
   }
 
+  if (applyAnnualPlanFromFirestore({ render: true })) {
+    _annualPlanLastRefreshAt = Date.now();
+    return;
+  }
+
   _annualPlanLastRefreshAt = Date.now();
   _annualPlanRealtimePromise = loadAnnualPlan({ force: true, preserveExisting: true })
     .then(() => {
@@ -767,7 +845,10 @@ function refreshAnnualPlanFromRealtime() {
 function applySheetStatusVersion(version) {
   if (version?.updatedVia !== 'sheet') return;
   const field = version.field === 'publishStatus' ? 'publishStatus' : version.field === 'status' ? 'status' : '';
-  if (!field || !version.sourceId || !version.rowNumber || !version.status) return;
+  if (!field || !version.sourceId || !version.rowNumber || !version.status) {
+    refreshAfterSheetVersion();
+    return;
+  }
 
   const rowNumber = Number(version.rowNumber);
   const task = state.tasks.find(item =>
@@ -807,7 +888,7 @@ function refreshAfterSheetVersion() {
   if (_sheetVersionRefreshPromise || isDevBypass() || !state.authed || !hasToken()) return;
 
   const sourceRefreshGuard = getSourceRefreshGuard();
-  _sheetVersionRefreshPromise = loadPromoteData()
+  _sheetVersionRefreshPromise = loadPromoteData(true)
     .then(({ sources, annualSources, tasks }) => {
       if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return;
       markPromoteRefreshComplete();
@@ -1297,7 +1378,7 @@ function refreshAfterTopbarNavigation() {
 
   const shouldShowLoader = !hasPromoteWorkspaceData();
   if (shouldShowLoader) setLoading(true);
-  _navRefreshPromise = refreshPromoteData()
+  _navRefreshPromise = refreshPromoteData({ force: true })
     .catch(err => {
       console.error('Topbar refresh failed:', err);
     })
@@ -1664,6 +1745,89 @@ function buildAnnualNoSourceData() {
   };
 }
 
+function parseAnnualJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(String(value || '[]'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function getAnnualSourceOrderMap() {
+  return new Map((state.annualSources || []).map((source, index) => [String(source.id), index]));
+}
+
+function buildAnnualPlanFromFirestore() {
+  if (!hasAnnualPlanSources()) return null;
+  const sourceIds = new Set((state.annualSources || []).map(source => String(source.id)));
+  if (!sourceIds.size) return null;
+
+  const metas = (_annualPlanFirestoreMetas || [])
+    .filter(meta => sourceIds.has(String(meta.sourceId || meta.id || '')));
+  if (!metas.length) return null;
+
+  const sourceOrder = getAnnualSourceOrderMap();
+  const rows = (_annualPlanFirestoreRows || [])
+    .filter(row => sourceIds.has(String(row.sourceId || '')))
+    .map(row => ({
+      ...row,
+      rowNumber: Number(row.rowNumber || 0),
+      cells: parseAnnualJsonArray(row.cellsJson).map(cell => String(cell || '')),
+    }))
+    .filter(row => row.rowNumber && row.cells.some(cell => String(cell || '').trim()))
+    .sort((a, b) => {
+      const sourceDiff = (sourceOrder.get(String(a.sourceId)) ?? 9999) - (sourceOrder.get(String(b.sourceId)) ?? 9999);
+      return sourceDiff || Number(a.rowNumber || 0) - Number(b.rowNumber || 0);
+    });
+
+  const headers = metas.reduce((selected, meta) => {
+    const parsed = parseAnnualJsonArray(meta.headersJson).map(header => String(header || '').trim());
+    return parsed.length > selected.length ? parsed : selected;
+  }, []);
+  if (!headers.length) return null;
+
+  const width = Math.max(headers.length, ...rows.map(row => row.cells.length), 0);
+  const paddedRows = rows.map(row => ({
+    rowNumber: row.rowNumber,
+    cells: Array.from({ length: width }, (_, index) => row.cells[index] || ''),
+    sourceId: row.sourceId,
+    sourceName: row.sourceName || '',
+    sourceColor: row.sourceColor || '',
+  }));
+  const firstMeta = metas.slice().sort((a, b) =>
+    (sourceOrder.get(String(a.sourceId || a.id)) ?? 9999) - (sourceOrder.get(String(b.sourceId || b.id)) ?? 9999)
+  )[0] || {};
+  const updatedAt = metas.reduce((latest, meta) =>
+    String(meta.updatedAt || '') > latest ? String(meta.updatedAt || '') : latest,
+  '');
+
+  return {
+    url: firstMeta.url || '',
+    sheet: firstMeta.sheet || '',
+    sourceName: firstMeta.sourceName || '',
+    sourceCount: metas.length,
+    headers: headers.length === width ? headers : Array.from({ length: width }, (_, index) => headers[index] || `Column ${index + 1}`),
+    rows: paddedRows,
+    filter: getAnnualPlanRequestFilters(),
+    updatedAt: updatedAt || new Date().toISOString(),
+    fromFirestore: true,
+  };
+}
+
+function applyAnnualPlanFromFirestore({ render = true } = {}) {
+  const data = buildAnnualPlanFromFirestore();
+  if (!data) return false;
+  _annualPlanData = data;
+  _annualPlanLoading = false;
+  persistAnnualPlanCache(data);
+  if (render) renderAnnualPlan();
+  state.lastSync = new Date(data.updatedAt || Date.now());
+  updateSyncBadge();
+  return true;
+}
+
 function getAnnualActiveFilterLabels() {
   return [
     _annualSearchQuery.trim() ? `ค้นหา: ${_annualSearchQuery.trim()}` : '',
@@ -1912,6 +2076,7 @@ function warmAnnualPlanData() {
     renderAnnualPlan();
     return;
   }
+  if (applyAnnualPlanFromFirestore({ render: true })) return;
   const hadData = !!_annualPlanData;
   const restoredCache = !hadData && restoreCachedAnnualPlan();
   if (_annualPlanData) {
@@ -1935,6 +2100,9 @@ function loadAnnualPlan({ force = false, preserveExisting = false, showOverlay =
   if (!hasAnnualPlanSources()) {
     _annualPlanData = buildAnnualNoSourceData();
     if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
+    return Promise.resolve(_annualPlanData);
+  }
+  if (!force && applyAnnualPlanFromFirestore({ render: state.page === 'table' && state.tableMode === 'annual' })) {
     return Promise.resolve(_annualPlanData);
   }
   if (!force && _annualPlanData) {
@@ -2753,6 +2921,8 @@ function clearSessionData() {
   state.latestActivities = [];
   state.pendingActivities = [];
   _annualPlanData = null;
+  _annualPlanFirestoreMetas = [];
+  _annualPlanFirestoreRows = [];
   _annualPlanPromise = null;
   localStorage.removeItem(ANNUAL_PLAN_CACHE_KEY);
   if (state.dashboard) state.dashboard.renderSignatures = null;
@@ -2775,6 +2945,14 @@ function clearSessionData() {
   if (_unsubscribeVersion) {
     _unsubscribeVersion();
     _unsubscribeVersion = null;
+  }
+  if (_unsubscribeAnnualMetas) {
+    _unsubscribeAnnualMetas();
+    _unsubscribeAnnualMetas = null;
+  }
+  if (_unsubscribeAnnualRows) {
+    _unsubscribeAnnualRows();
+    _unsubscribeAnnualRows = null;
   }
 }
 
