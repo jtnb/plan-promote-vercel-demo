@@ -155,18 +155,20 @@ export function buildSourceChips(sources) {
       </button>`;
     }).join('');
 
-  wrap.querySelectorAll('[data-src]').forEach(el => {
-    el.addEventListener('click', () => {
+  if (!wrap.dataset.bound) {
+    wrap.dataset.bound = '1';
+    wrap.addEventListener('click', e => {
+      const chip = e.target.closest('[data-src]');
+      if (!chip) return;
       wrap.querySelectorAll('[data-src]').forEach(c => {
         c.classList.remove('on');
         c.setAttribute('aria-pressed', 'false');
       });
-      el.classList.add('on');
-      el.setAttribute('aria-pressed', 'true');
-      // emit event ให้ app.js จัดการ filter
-      document.dispatchEvent(new CustomEvent('filter:src', { detail: el.dataset.src }));
+      chip.classList.add('on');
+      chip.setAttribute('aria-pressed', 'true');
+      document.dispatchEvent(new CustomEvent('filter:src', { detail: chip.dataset.src }));
     });
-  });
+  }
 }
 
 // ── FILTER PANEL ──────────────────────────────────────────

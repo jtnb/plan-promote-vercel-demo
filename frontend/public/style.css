@@ -2101,11 +2101,13 @@ body[data-theme="dark"] #app .topbar .sync-info::before{background:var(--border)
 #app .topbar .btn-sm:disabled{cursor:wait;opacity:.62;transform:none;}
 body[data-theme="dark"] #app .topbar .btn-sm,
 body[data-theme="dark"] #app .topbar .theme-toggle{background:var(--surface2);border-color:var(--border);color:var(--text2);}
-#app .topbar .session-panel{height:36px;display:inline-flex;align-items:center;gap:7px;width:auto;max-width:min(100%,300px);padding:3px 5px;background:#fffdf9;border:1px solid #eadfd4;border-left-color:#eadfd4;border-radius:10px;box-shadow:none;}
-body[data-theme="dark"] #app .topbar .session-panel{background:var(--surface2);border-color:var(--border);}
+#app .topbar .session-panel{height:36px;display:inline-flex;align-items:center;gap:7px;width:auto;max-width:min(100%,300px);padding:3px 5px 3px 4px;background:rgba(255,253,249,.84);border:1px solid rgba(117,91,65,.14);border-radius:12px;box-shadow:0 1px 0 rgba(255,255,255,.7) inset;}
+body[data-theme="dark"] #app .topbar .session-panel{background:rgba(33,30,27,.78);border-color:rgba(252,208,164,.12);box-shadow:0 1px 0 rgba(255,255,255,.035) inset;}
 #app .topbar .session-panel .user-chip{min-width:0;max-width:none;flex:1 1 auto;display:flex;align-items:center;gap:8px;padding:0;border:0;border-radius:0;background:transparent;}
-#app .topbar .session-panel .user-avatar{width:28px;height:28px;border-radius:50%;border:1px solid #e1d2c4;background:#fff;box-shadow:none;opacity:1;transition:opacity .16s ease;flex:0 0 auto;}
-#app .topbar .session-panel .user-avatar[src$="song-de-logo.svg"]{object-fit:contain;object-position:center;padding:3px;border-radius:7px;}
+#app .topbar .session-panel .user-avatar{display:block;width:28px;height:28px;border-radius:50%;border:0;background:#f7efe6;box-shadow:0 0 0 1px rgba(99,72,47,.13),0 1px 2px rgba(65,42,28,.12);object-fit:cover;object-position:center;overflow:hidden;clip-path:circle(50% at 50% 50%);opacity:1;transition:opacity .16s ease,box-shadow .16s ease;flex:0 0 auto;}
+body[data-theme="dark"] #app .topbar .session-panel .user-avatar{background:#1d1a17;box-shadow:0 0 0 1px rgba(252,208,164,.16),0 1px 2px rgba(0,0,0,.35);}
+#app .topbar .session-panel .user-avatar[src$="song-de-logo.svg"]{object-fit:contain;object-position:center;padding:4px;border-radius:50%;background:#fff7ef;}
+body[data-theme="dark"] #app .topbar .session-panel .user-avatar[src$="song-de-logo.svg"]{background:#26221d;}
 #app .topbar .session-panel .user-avatar[data-ready="0"]{opacity:0;}
 #app .topbar .session-panel .user-name-badge{min-width:0;max-width:none;flex:1 1 auto;height:auto;color:#1a1a17;font-size:13px;font-weight:700;line-height:1;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 body[data-theme="dark"] #app .topbar .session-panel .user-name-badge{color:var(--text);}

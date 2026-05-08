@@ -511,7 +511,7 @@ function startRealtimeListener() {
 
     if (hasChange) {
       // re-render เฉพาะส่วนที่ต้องการ ไม่ reload ทั้งหน้า
-      persistAppCache(state.sources, state.tasks, state.annualSources);
+      schedulePersistAppCache();
       if (patchedTableOnly) {
         updateTableStats(getFilteredTasks());
       } else if (state.page === 'dash') {
@@ -2096,7 +2096,7 @@ function applyActivitiesFromBackend(items, { render = true } = {}) {
   );
   if (!pendingChanged && sameActivityList(state.latestActivities, nextActivities)) return;
   state.latestActivities = nextActivities;
-  persistAppCache();
+  schedulePersistAppCache();
   if (render && state.page === 'dash') requestDashRender();
 }
 
@@ -2179,7 +2179,7 @@ function pushLocalActivity(task, fromStatus, toStatus, colType = 'status', overr
     .filter((item, index, arr) => arr.findIndex(other => equivalentActivity(other, item)) === index)
     .slice(0, 20);
   state.latestActivities = mergeActivities(state.latestActivities, state.pendingActivities, 20);
-  persistAppCache();
+  schedulePersistAppCache();
   return activity;
 }
 
@@ -2351,7 +2351,7 @@ export function updateStatus(sourceId, rowNumber, newStatus, colType = 'status')
     renderCurrentPage();
   }
 
-  persistAppCache();
+  schedulePersistAppCache();
 
   writeTaskStatusFast({
     taskId: task.id || `${sourceId}_${rowNumber}`,
@@ -2620,6 +2620,7 @@ function bindGlobalEvents() {
 
   // Close dropdowns on outside click
   document.addEventListener('click', () => {
+    if (!document.querySelector('.sdd.open')) return;
     document.querySelectorAll('.sdd.open').forEach(d => d.classList.remove('open'));
   });
 }
@@ -2905,6 +2906,15 @@ function persistAppCache(sources = state.sources, tasks = state.tasks, annualSou
     pendingActivities: (state.pendingActivities || []).slice(0, 20),
     at: Date.now(),
   }));
+}
+
+let _persistCacheTimer = null;
+function schedulePersistAppCache() {
+  if (_persistCacheTimer) return;
+  _persistCacheTimer = setTimeout(() => {
+    _persistCacheTimer = null;
+    persistAppCache();
+  }, 400);
 }
 
 // Expose ให้ HTML inline handlers ใช้
@@ -3193,24 +3203,28 @@ const HEADER_FILTER_LABELS = {
   note: 'หมายเหตุ',
 };
 
+let _headerFilterMenuOpen = false;
+
 function bindHeaderFilters() {
   if (document.body.dataset.boundHeaderFilters === '1') return;
   document.body.dataset.boundHeaderFilters = '1';
 
   document.querySelectorAll('.tscroll').forEach(scroller => {
     scroller.addEventListener('scroll', () => {
-      if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+      if (_headerFilterMenuOpen) closeHeaderFilterMenu();
     }, { passive: true });
   });
 
   window.addEventListener('wheel', event => {
+    if (!_headerFilterMenuOpen) return;
     if (event.target.closest('.header-filter-menu')) return;
-    if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+    closeHeaderFilterMenu();
   }, { passive: true });
 
   window.addEventListener('touchmove', event => {
+    if (!_headerFilterMenuOpen) return;
     if (event.target.closest('.header-filter-menu')) return;
-    if (document.querySelector('.header-filter-menu')) closeHeaderFilterMenu();
+    closeHeaderFilterMenu();
   }, { passive: true });
 
   document.addEventListener('click', event => {
@@ -3266,6 +3280,7 @@ function openHeaderFilterMenu(btn) {
   `;
 
   document.body.appendChild(menu);
+  _headerFilterMenuOpen = true;
   const rect = btn.getBoundingClientRect();
   const menuRect = menu.getBoundingClientRect();
   const left = Math.min(Math.max(12, rect.left), window.innerWidth - menuRect.width - 12);
@@ -3309,6 +3324,7 @@ function openHeaderFilterMenu(btn) {
 
 function closeHeaderFilterMenu() {
   document.querySelector('.header-filter-menu')?.remove();
+  _headerFilterMenuOpen = false;
 }
 
 function filterHeaderFilterOptions(menu, rawQuery) {
