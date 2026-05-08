@@ -137,7 +137,7 @@ function doGet(e) {
       case "bootstrap":
         return respond(getBootstrap());
       case "getPromoteBootstrap":
-        return respond(getPromoteBootstrap());
+        return respond(getPromoteBootstrap(e.parameter));
       case "validateSheet":
         return respond(validateSheet(e.parameter));
       default:
@@ -689,12 +689,14 @@ function invalidateSourceListCache() {
 // ── TASK DATA CACHE (5 min) ───────────────────────────────
 // Avoids reopening spreadsheets on every bootstrap/poll call.
 // Invalidated in onSheetEdit whenever a source's data changes.
-function getCachedSourceResult(src) {
+function getCachedSourceResult(src, isFresh = false) {
   const cache = CacheService.getScriptCache();
   const key = "stasks:" + src.id;
-  const cached = cache.get(key);
-  if (cached) {
-    try { return normalizeSourceResult(JSON.parse(cached)); } catch (_) {}
+  if (!isFresh) {
+    const cached = cache.get(key);
+    if (cached) {
+      try { return normalizeSourceResult(JSON.parse(cached)); } catch (_) {}
+    }
   }
   const result = normalizeSourceResult(readSheetTasksWithMeta(src));
   const serialized = JSON.stringify(result);
@@ -753,8 +755,9 @@ function getBootstrap() {
   };
 }
 
-function getPromoteBootstrap() {
-  const { sources, tasks } = getPromoteSourceData();
+function getPromoteBootstrap(params) {
+  const isFresh = !!params?._ts;
+  const { sources, tasks } = getPromoteSourceData(isFresh);
   return {
     sources,
     annualSources: getAnnualSources(),
@@ -762,14 +765,14 @@ function getPromoteBootstrap() {
   };
 }
 
-function getPromoteSourceData() {
+function getPromoteSourceData(isFresh = false) {
   const sources = getSources(SOURCE_TYPE_PROMOTE);
   const enrichedSources = [];
   const allTasks = [];
 
   sources.forEach((src) => {
     try {
-      const result = getCachedSourceResult(src);
+      const result = getCachedSourceResult(src, isFresh);
       enrichedSources.push({
         ...src,
         ok: true,

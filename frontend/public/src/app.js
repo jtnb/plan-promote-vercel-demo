@@ -930,7 +930,7 @@ export async function syncAll() {
       return;
     }
 
-    await refreshPromoteData();
+    await refreshPromoteData({ force: true });
     toast('ok', 'อัปเดตตารางโปรโมตเพลงแล้ว', getPromoteSyncToastBody(state.sources.length));
   } catch (err) {
     const isPromoteTable = state.page === 'table' && state.tableMode === 'promote';
@@ -970,10 +970,10 @@ async function loadFreshData() {
   }
 }
 
-async function loadPromoteData() {
+async function loadPromoteData(fresh = false) {
   if (_supportsPromoteBootstrap) {
     try {
-      return await api.getPromoteBootstrap();
+      return await api.getPromoteBootstrap(fresh);
     } catch (err) {
       if (!isUnknownActionError(err, 'getPromoteBootstrap')) throw err;
       _supportsPromoteBootstrap = false;
@@ -999,9 +999,11 @@ function fetchDashboardActivities() {
   return api.getActivities(DASH_ACTIVITY_LIMIT);
 }
 
-async function refreshPromoteData({ render = true } = {}) {
+async function refreshPromoteData({ render = true, force = false } = {}) {
   const sourceRefreshGuard = getSourceRefreshGuard();
-  const snapshot = await getPromoteSnapshot();
+  const snapshot = force
+    ? await loadPromoteSnapshot(true)
+    : await getPromoteSnapshot();
   if (shouldIgnoreSourceRefresh(sourceRefreshGuard)) return snapshot;
   applyPromoteSnapshot(snapshot, { render });
   return snapshot;
@@ -1017,9 +1019,9 @@ function getPromoteSnapshot() {
   return _promoteSnapshotPromise;
 }
 
-async function loadPromoteSnapshot() {
+async function loadPromoteSnapshot(fresh = false) {
   const [{ sources, annualSources, tasks }, activityItems] = await Promise.all([
-    loadPromoteData(),
+    loadPromoteData(fresh),
     fetchDashboardActivities().catch(err => {
       console.warn('Activity preload failed:', err);
       return [];
