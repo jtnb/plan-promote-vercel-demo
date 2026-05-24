@@ -4328,6 +4328,11 @@ body[data-theme="dark"] #tablePromoteView tbody tr.row:hover td{
   white-space:nowrap;
   transform:translateY(-1px);
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--s-late) 10%,transparent);
+  animation:tableUrgentBadgeBlink 1.05s ease-in-out infinite;
+}
+@keyframes tableUrgentBadgeBlink{
+  0%,100%{opacity:1;}
+  50%{opacity:.42;}
 }
 #page-table .size-value{
   display:inline-block;
