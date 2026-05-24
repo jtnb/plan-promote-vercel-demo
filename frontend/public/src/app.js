@@ -1197,18 +1197,18 @@ function syncPageAccessUi() {
 
 function bindNav() {
   document.querySelectorAll('[data-page]').forEach(btn => {
-    if (btn.dataset.tableNavToggle === '1') {
+    if (btn.dataset.page === 'table' && btn.dataset.tableMode) {
       btn.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        toggleTableNavMenu();
+        selectTableMode(btn.dataset.tableMode, btn);
       });
       return;
     }
     btn.addEventListener('click', () => navigateTo(btn.dataset.page, btn));
   });
 
-  document.querySelectorAll('[data-table-mode]').forEach(btn => {
+  document.querySelectorAll('[data-table-mode]:not([data-page])').forEach(btn => {
     btn.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
@@ -1264,10 +1264,18 @@ function setTableMode(mode) {
   }
 }
 
-function selectTableMode(mode) {
+function getTableModeNavButton(mode = state.tableMode) {
+  return document.querySelector(`[data-page="table"][data-table-mode="${mode}"]`);
+}
+
+function isTableModeNavButton(btn) {
+  return !!btn?.matches?.('[data-page="table"][data-table-mode]');
+}
+
+function selectTableMode(mode, btn = null) {
   setTableMode(mode);
   closeTableNavMenu();
-  navigateTo('table', document.getElementById('tableNavBtn'));
+  navigateTo('table', btn || getTableModeNavButton(mode) || document.getElementById('tableNavBtn'));
 }
 
 function exposeTableNavHelpers() {
@@ -1281,7 +1289,8 @@ function exposeTableNavHelpers() {
     event?.preventDefault?.();
     event?.stopPropagation?.();
     event?.stopImmediatePropagation?.();
-    selectTableMode(mode);
+    const btn = isTableModeNavButton(event?.currentTarget) ? event.currentTarget : getTableModeNavButton(mode);
+    selectTableMode(mode, btn);
   };
   window.__ppRefreshAnnual = event => {
     event?.preventDefault?.();
@@ -1297,9 +1306,13 @@ function syncTableModeUi() {
   const mode = VALID_TABLE_MODES.has(state.tableMode) ? state.tableMode : 'promote';
   document.querySelectorAll('[data-table-mode]').forEach(btn => {
     const active = btn.dataset.tableMode === mode;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-checked', String(active));
-    btn.setAttribute('aria-selected', String(active));
+    const isTopTableNav = btn.matches?.('[data-page="table"]');
+    const selected = active && (!isTopTableNav || state.page === 'table');
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-checked', String(selected));
+    btn.setAttribute('aria-selected', String(selected));
+    if (isTopTableNav && selected) btn.setAttribute('aria-current', 'page');
+    else if (isTopTableNav) btn.removeAttribute('aria-current');
   });
   const promoteView = document.getElementById('tablePromoteView');
   const annualView = document.getElementById('tableAnnualView');
@@ -1402,9 +1415,14 @@ function syncActivePageUi(activeBtn) {
   setSettingsRefreshBusy(state.loading && state.page === 'settings');
   if (activeBtn) {
     activeBtn.classList.add('active');
+    syncTableModeUi();
     return;
   }
-  document.querySelector(`[data-page="${state.page}"]`)?.classList.add('active');
+  const activeNav = state.page === 'table'
+    ? getTableModeNavButton(state.tableMode)
+    : document.querySelector(`[data-page="${state.page}"]`);
+  activeNav?.classList.add('active');
+  syncTableModeUi();
 }
 
 function requestDashRender() {
