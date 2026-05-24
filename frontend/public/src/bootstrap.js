@@ -53,19 +53,25 @@
     event?.preventDefault?.();
     event?.stopPropagation?.();
     const safeMode = mode === 'annual' ? 'annual' : 'promote';
+    const activeTableBtn = event?.currentTarget?.matches?.('[data-page="table"][data-table-mode]')
+      ? event.currentTarget
+      : document.querySelector(`[data-page="table"][data-table-mode="${safeMode}"]`);
     localStorage.setItem('pp_table_mode', safeMode);
     localStorage.setItem('pp_page', 'table');
     document.querySelectorAll('[data-table-mode]').forEach(btn => {
       const active = btn.dataset.tableMode === safeMode;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', String(active));
+      const isTopTableNav = btn.matches?.('[data-page="table"]');
+      const selected = active;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-checked', String(selected));
+      btn.setAttribute('aria-selected', String(selected));
+      if (isTopTableNav && selected) btn.setAttribute('aria-current', 'page');
+      else if (isTopTableNav) btn.removeAttribute('aria-current');
     });
-    document.getElementById('tableNavMenu')?.setAttribute('hidden', '');
-    document.getElementById('tableNavBtn')?.setAttribute('aria-expanded', 'false');
     document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
     document.getElementById('page-table')?.classList.add('active');
     document.querySelectorAll('[data-page]').forEach(navBtn => navBtn.classList.remove('active'));
-    document.getElementById('tableNavBtn')?.classList.add('active');
+    activeTableBtn?.classList.add('active');
     const promoteView = document.getElementById('tablePromoteView');
     const annualView = document.getElementById('tableAnnualView');
     if (promoteView) promoteView.hidden = safeMode !== 'promote';
@@ -76,8 +82,9 @@
     if (event.target.closest?.('#tableNavDropdown')) return;
     const menu = document.getElementById('tableNavMenu');
     const btn = document.getElementById('tableNavBtn');
-    if (menu) menu.hidden = true;
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (!menu || !btn) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
   }
 
   window.__PP_DEV_BYPASS = resolveDevBypass();
@@ -87,16 +94,11 @@
   window.__ppSelectTableMode = window.__ppSelectTableMode || selectTableMode;
 
   document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('tableNavBtn')?.addEventListener('click', event => {
-      event.stopImmediatePropagation();
-      window.__ppToggleTableNav?.(event);
-    });
-    document.querySelectorAll('[data-table-mode]').forEach(btn => {
+    document.querySelectorAll('[data-page="table"][data-table-mode]').forEach(btn => {
       btn.addEventListener('click', event => {
         event.stopImmediatePropagation();
         window.__ppSelectTableMode?.(event, btn.dataset.tableMode);
       });
     });
-    document.addEventListener('click', closeTableNavOnOutsideClick);
   });
 })();

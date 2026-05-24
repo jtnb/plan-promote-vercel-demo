@@ -187,16 +187,8 @@
     </div>
     <nav class="nav">
       <button class="nav-btn active" data-page="dash">แดชบอร์ด</button>
-      <div class="nav-dd" id="tableNavDropdown">
-        <button class="nav-btn nav-dd-btn" data-page="table" data-table-nav-toggle="1" id="tableNavBtn" type="button" aria-haspopup="menu" aria-expanded="false">
-          <span>ตารางงาน</span>
-          <span class="nav-caret" aria-hidden="true"></span>
-        </button>
-        <div class="nav-dd-menu" id="tableNavMenu" role="menu" hidden>
-          <button type="button" role="menuitemradio" data-table-mode="promote" aria-checked="true">ตารางโปรโมตเพลง</button>
-          <button type="button" role="menuitemradio" data-table-mode="annual" aria-checked="false">ตารางแผนประจำปี</button>
-        </div>
-      </div>
+      <button class="nav-btn" data-page="table" data-table-mode="promote" id="tableNavBtn" type="button">ตารางโปรโมตเพลง</button>
+      <button class="nav-btn" data-page="table" data-table-mode="annual" id="annualTableNavBtn" type="button">ตารางแผนประจำปี</button>
       <button class="nav-btn" data-page="report" hidden style="display:none">รายงาน</button>
       <button class="nav-btn" data-page="settings">ตั้งค่า</button>
     </nav>
@@ -837,8 +829,8 @@
 <link rel="modulepreload" href="./src/components/login.js?v=prod-hardening-1">
 
 <!-- ── SCRIPTS ── -->
-<script defer src="./src/bootstrap.js?v=prod-hardening-3"></script>
-<script type="module" src="./src/app.js?v=annual-firestore-1"></script>
+<script defer src="./src/bootstrap.js?v=split-table-tabs-1"></script>
+<script type="module" src="./src/app.js?v=split-table-tabs-1"></script>
 
 </body>
 </html>
