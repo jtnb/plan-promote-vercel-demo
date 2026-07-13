@@ -6,6 +6,7 @@ import { statusDropdown, bindStatusDropdowns,
          setText, setWidth, formatDateCell,
          formatWeekday }                      from './ui.js?v=prod-status-sync-28';
 import { escapeAttr, escapeHtml, escapeHtmlWithBreaks, safeCssColor } from '../lib/html.js';
+import { splitDropdownValues } from '../lib/multi-value.js';
 
 const PLACEHOLDER_BADGE = { color: '#6E726B', bg: '#F2F1EE' };
 const TABLE_COLUMN_COUNT = 15;
@@ -134,10 +135,19 @@ function getChannelStyle(label) {
   return CHANNEL_STYLE[label] || PLACEHOLDER_BADGE;
 }
 
-function channelBadge(channel) {
-  const label = String(channel || '').trim() || 'ยังไม่ระบุ';
+function renderBadgeList(value, placeholder, renderBadge) {
+  const labels = splitDropdownValues(value);
+  const items = labels.length ? labels : [placeholder];
+  return `<span class="badge-list">${items.map(renderBadge).join('')}</span>`;
+}
+
+function renderChannelBadge(label) {
   const style = getChannelStyle(label);
   return `<span class="chbadge" style="--ch-color:${style.color};--ch-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
+function channelBadges(channel) {
+  return renderBadgeList(channel, 'ยังไม่ระบุ', renderChannelBadge);
 }
 
 // ── SOURCE CHIPS ──────────────────────────────────────────
@@ -228,9 +238,9 @@ function buildFilterOptionModel(tasks) {
     const type = cleanOptionValue(task.type);
     const date = cleanOptionValue(task.date);
 
-    if (channel) channels.add(channel);
-    if (owner) owners.add(owner);
-    if (type) taskTypes.add(type);
+    splitDropdownValues(channel).forEach(value => channels.add(value));
+    splitDropdownValues(owner).forEach(value => owners.add(value));
+    splitDropdownValues(type).forEach(value => taskTypes.add(value));
     if (date) dates.push(date);
 
     signatureHash = hashFilterField(signatureHash, channel);
@@ -326,15 +336,15 @@ function renderTaskRow(task, rowNumber, today, tomorrow) {
     <td class="tm t-center td-date">${formatDateCell(task.date)}</td>
     <td class="tmut t-center tday${task.day === 'อาทิตย์' ? ' tmut-sun' : ''}">${escapeHtml(task.day)}</td>
     <td class="tm t-center tm-time">${escapeHtml(task.time || '')}</td>
-    <td class="t-center td-type">${typeBadge(task.type)}</td>
+    <td class="t-center td-type">${typeBadges(task.type)}</td>
     <td class="wrap t-center title-cell"><div class="mv-title">${escapeHtml(task.title || '')}</div></td>
-    <td class="t-center">${artistBadge(task.artist)}</td>
+    <td class="t-center">${artistBadges(task.artist)}</td>
     <td class="wrap wrap-detail">${renderTaskDetail(task, today, tomorrow)}</td>
     <td class="size-cell"><span class="size-value">${escapeHtml(task.size || '')}</span></td>
-    <td class="owner-cell-td">${ownerBadge(task.owner)}</td>
+    <td class="owner-cell-td">${ownerBadges(task.owner)}</td>
     <td style="text-align:center">${statusDropdown(task.sourceId, task.rowNumber, task.status)}</td>
-    <td class="t-center">${channelBadge(task.channel)}</td>
-    <td class="publish-owner-cell-td">${publishOwnerBadge(task.publishOwner)}</td>
+    <td class="t-center">${channelBadges(task.channel)}</td>
+    <td class="publish-owner-cell-td">${publishOwnerBadges(task.publishOwner)}</td>
     <td style="text-align:center">${statusDropdown(task.sourceId, task.rowNumber, task.publishStatus || 'ยังไม่ได้ลง', 'publishStatus')}</td>
     <td class="tmut note-cell"><div class="note-copy">${noteHtml}</div></td>
   </tr>`;
@@ -475,32 +485,44 @@ export function patchStatusCell(sourceId, rowNumber, status, colType, onStatusCh
   return true;
 }
 
-function ownerBadge(owner) {
-  const label = String(owner || '').trim() || 'ยังไม่ระบุ';
+function renderOwnerBadge(label) {
   const style = OWNER_STYLE[label] || PLACEHOLDER_BADGE;
   const textColor = style.text ? `;--owner-text:${style.text}` : '';
   const borderColor = style.border ? `;--owner-border:${style.border}` : '';
   return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
 }
 
-function publishOwnerBadge(owner) {
-  const label = String(owner || '').trim() || 'ยังไม่ระบุ';
+function ownerBadges(owner) {
+  return renderBadgeList(owner, 'ยังไม่ระบุ', renderOwnerBadge);
+}
+
+function renderPublishOwnerBadge(label) {
   const style = PUBLISH_OWNER_STYLE[label] || PLACEHOLDER_BADGE;
   const textColor = style.text ? `;--owner-text:${style.text}` : '';
   const borderColor = style.border ? `;--owner-border:${style.border}` : '';
   return `<span class="owner-badge" style="--owner-color:${style.color};--owner-bg:${style.bg}${textColor}${borderColor}">${escapeHtml(label)}</span>`;
 }
 
-function typeBadge(type) {
-  const label = String(type || '').trim() || 'ยังไม่เลือก';
+export function publishOwnerBadges(owner) {
+  return renderBadgeList(owner, 'ยังไม่ระบุ', renderPublishOwnerBadge);
+}
+
+function renderTypeBadge(label) {
   const style = getTypeStyle(label);
   return `<span class="tbadge" style="--type-color:${style.color};--type-bg:${style.bg}">${escapeHtml(label)}</span>`;
 }
 
-function artistBadge(artist) {
-  const label = String(artist || '').trim() || 'ยังไม่ระบุ';
+function typeBadges(type) {
+  return renderBadgeList(type, 'ยังไม่เลือก', renderTypeBadge);
+}
+
+function renderArtistBadge(label) {
   const style = getArtistStyle(label);
   return `<span class="artist-badge" style="--artist-color:${style.color};--artist-bg:${style.bg}">${escapeHtml(label)}</span>`;
+}
+
+function artistBadges(artist) {
+  return renderBadgeList(artist, 'ยังไม่ระบุ', renderArtistBadge);
 }
 
 function getTypeStyle(label) {

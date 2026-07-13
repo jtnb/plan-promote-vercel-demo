@@ -7,6 +7,7 @@ import {
   normalizeTaskStatusValue,
 } from './status.js';
 import { formatWeekday } from './date.js';
+import { dropdownValueIncludes, splitDropdownValues } from './multi-value.js';
 
 // ── STATE ─────────────────────────────────────────────────
 export const state = {
@@ -59,9 +60,9 @@ export function getFilteredTasks() {
   return state.tasks.filter(t => {
     if (f.src     !== 'all' && t.sourceId !== f.src)   return false;
     if (f.status  && t.status   !== f.status)           return false;
-    if (f.type    && t.type     !== f.type)             return false;
-    if (f.channel && t.channel  !== f.channel)          return false;
-    if (f.owner   && t.owner    !== f.owner)            return false;
+    if (f.type    && !dropdownValueIncludes(t.type, f.type))       return false;
+    if (f.channel && !dropdownValueIncludes(t.channel, f.channel)) return false;
+    if (f.owner   && !dropdownValueIncludes(t.owner, f.owner))     return false;
     if (f.dateFrom && t.date    <  f.dateFrom)          return false;
     if (f.dateTo   && t.date    >  f.dateTo)            return false;
     if (q && !String(t._searchText || '').includes(q)) return false;
@@ -75,15 +76,15 @@ const COLUMN_FILTERS = {
   date: t => [t.date],
   day: t => [t.day, formatWeekday(t.date)],
   time: t => [t.time],
-  type: t => [t.type],
+  type: t => splitDropdownValues(t.type),
   title: t => [t.title],
-  artist: t => [t.artist],
+  artist: t => splitDropdownValues(t.artist),
   detail: t => [t.detail],
   size: t => [t.size],
-  owner: t => [t.owner],
+  owner: t => splitDropdownValues(t.owner),
   status: t => [t.status],
-  channel: t => [t.channel],
-  publishOwner: t => [t.publishOwner],
+  channel: t => splitDropdownValues(t.channel),
+  publishOwner: t => splitDropdownValues(t.publishOwner),
   publishStatus: t => [t.publishStatus],
   note: t => [t.note],
 };

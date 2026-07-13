@@ -23,15 +23,16 @@ import {
   getStats, getReportTasks as selectReportTasks,
   applyTaskUpdate, rollbackTaskUpdate,
   applyFirestoreChange, normalizeTasks
-} from './lib/store.js?v=settings-source-dropdown-1';
+} from './lib/store.js?v=multi-value-badges-1';
 import { addDaysToDate, getMonthDateRange, toLocalYmd } from './lib/date.js';
 import { escapeAttr, escapeHtml } from './lib/html.js';
+import { splitDropdownValues } from './lib/multi-value.js';
 import { renderDash } from './components/dashboard.js?v=prod-dashboard-stats-wrap-1';
 import {
   renderTable, buildSourceChips,
   initFilterOptions, patchStatusCell,
   updateTableStats
-} from './components/table.js?v=clear-filter-icons-1';
+} from './components/table.js?v=multi-value-badges-1';
 import { renderReport, initReportFilter } from './components/report.js?v=prod-report-export-30';
 import { configureSettingsActions, renderSettings, setSettingsRefreshBusy } from './components/settings.js?v=annual-source-limit-1';
 import { clearOptimisticStatus, toast } from './components/ui.js?v=prod-status-sync-28';
@@ -2930,14 +2931,12 @@ function clearSessionData() {
   clearToken();
   sessionStorage.removeItem('pp_login_intent');
   localStorage.removeItem(USER_STORAGE_KEY);
-  localStorage.removeItem(CACHE_STORAGE_KEY);
+  persistActivityOnlyCache();
   state.authed = false;
   state.user = null;
   state.sources = [];
   state.annualSources = [];
   state.tasks = [];
-  state.latestActivities = [];
-  state.pendingActivities = [];
   _annualPlanData = null;
   _annualPlanFirestoreMetas = [];
   _annualPlanFirestoreRows = [];
@@ -3023,12 +3022,12 @@ function restoreCachedAppState() {
     const cachedSources = sources || [];
     const cachedAnnualSources = annualSources || [];
     const cachedTasks = normalizeTasks(tasks);
+    state.latestActivities = Array.isArray(latestActivities) ? latestActivities.slice(0, 20) : [];
+    state.pendingActivities = Array.isArray(pendingActivities) ? pendingActivities.slice(0, 20) : [];
     if (!cachedSources.length && !cachedAnnualSources.length && !cachedTasks.length) return false;
     state.sources = cachedSources;
     state.annualSources = cachedAnnualSources;
     state.tasks = cachedTasks;
-    state.latestActivities = Array.isArray(latestActivities) ? latestActivities.slice(0, 20) : [];
-    state.pendingActivities = Array.isArray(pendingActivities) ? pendingActivities.slice(0, 20) : [];
     pruneActivitiesForConnectedSources();
     state.lastSync = at ? new Date(at) : new Date();
     buildSourceChips(state.sources);
@@ -3069,6 +3068,29 @@ function persistUserProfile(user = state.user) {
     fullName: user.fullName || '',
     picture: user.picture || '',
     role: user.role || '',
+  }));
+}
+
+function persistActivityOnlyCache() {
+  let cachedActivities = {};
+  try {
+    cachedActivities = JSON.parse(localStorage.getItem(CACHE_STORAGE_KEY) || '{}') || {};
+  } catch (_) {
+    cachedActivities = {};
+  }
+
+  const latestActivities = Array.isArray(state.latestActivities) && state.latestActivities.length
+    ? state.latestActivities
+    : cachedActivities.latestActivities;
+  const pendingActivities = Array.isArray(state.pendingActivities) && state.pendingActivities.length
+    ? state.pendingActivities
+    : cachedActivities.pendingActivities;
+
+  localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+    version: CACHE_SCHEMA_VERSION,
+    latestActivities: Array.isArray(latestActivities) ? latestActivities.slice(0, 20) : [],
+    pendingActivities: Array.isArray(pendingActivities) ? pendingActivities.slice(0, 20) : [],
+    at: Date.now(),
   }));
 }
 
@@ -3391,15 +3413,15 @@ const HEADER_FILTERS = {
   date: t => [t.date],
   day: t => [t.day],
   time: t => [t.time],
-  type: t => [t.type],
+  type: t => splitDropdownValues(t.type),
   title: t => [t.title],
-  artist: t => [t.artist],
+  artist: t => splitDropdownValues(t.artist),
   detail: t => [t.detail],
   size: t => [t.size],
-  owner: t => [t.owner],
+  owner: t => splitDropdownValues(t.owner),
   status: t => [t.status],
-  channel: t => [t.channel],
-  publishOwner: t => [t.publishOwner],
+  channel: t => splitDropdownValues(t.channel),
+  publishOwner: t => splitDropdownValues(t.publishOwner),
   publishStatus: t => [t.publishStatus],
   note: t => [t.note],
 };
