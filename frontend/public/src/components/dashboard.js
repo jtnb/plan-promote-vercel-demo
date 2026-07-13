@@ -213,9 +213,7 @@ function renderAnnualSongSummary(summary = {}) {
 
   if (count) count.textContent = `${total} เพลง`;
   if (footnote) {
-    footnote.textContent = total > items.length
-      ? `แสดง ${items.length} จาก ${total} เพลงในแผนปี ${visibleYear}`
-      : `ครบ ${total} เพลงในแผนปี ${visibleYear}`;
+    footnote.textContent = `ทั้งหมด ${total} เพลง`;
   }
   replaceChildren(list, items.map(createAnnualSongRow));
 }

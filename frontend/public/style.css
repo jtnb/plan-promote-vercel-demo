@@ -8497,11 +8497,12 @@ body[data-theme="dark"] #editModal .btn:disabled{
 #page-dash .annual-song-count{
   color:var(--dash-brand);
   font-family:var(--font-mono);
-  font-size:11px;
+  font-size:13px;
   font-weight:700;
   line-height:1;
   white-space:nowrap;
 }
+#page-dash .annual-song-section .sec-sub{font-size:13px;}
 #page-dash .annual-song-year{
   flex:0 0 auto;
   display:flex;
@@ -8511,15 +8512,15 @@ body[data-theme="dark"] #editModal .btn:disabled{
   padding-left:18px;
   border-left:1px solid #eee3da;
   color:#9a8c80;
-  font-size:11px;
+  font-size:13px;
   line-height:1;
 }
 #page-dash .annual-song-year strong{
   color:#2f2925;
   font-family:var(--font-mono);
-  font-size:20px;
+  font-size:13px;
   font-weight:700;
-  letter-spacing:-.04em;
+  letter-spacing:0;
 }
 #page-dash .annual-song-columns,
 #page-dash .annual-song-row{
@@ -8534,7 +8535,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   border-bottom:1px solid #eee5dc;
   color:#a09489;
   font-family:var(--font-bilingual);
-  font-size:10px;
+  font-size:15px;
   font-weight:650;
   letter-spacing:.02em;
 }
@@ -8558,7 +8559,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
 #page-dash .annual-song-order{
   color:#b5a89d;
   font-family:var(--font-mono);
-  font-size:10px;
+  font-size:15px;
   font-weight:600;
 }
 #page-dash .annual-song-name{
@@ -8566,7 +8567,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   overflow:hidden;
   color:#2a241f;
   font-family:var(--font-bilingual);
-  font-size:14px;
+  font-size:15px;
   font-weight:700;
   line-height:1.45;
   text-overflow:ellipsis;
@@ -8577,7 +8578,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   overflow:hidden;
   color:#776d64;
   font-family:var(--font-bilingual);
-  font-size:13px;
+  font-size:15px;
   line-height:1.45;
   text-overflow:ellipsis;
   white-space:nowrap;
@@ -8596,7 +8597,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   background:var(--surface2);
   color:var(--text2);
   font-family:var(--font-bilingual);
-  font-size:11px;
+  font-size:15px;
   font-weight:700;
   line-height:1.25;
   text-align:center;
@@ -8639,7 +8640,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   border-top:1px solid #eee5dc;
   color:#978a7e;
   font-family:var(--font-bilingual);
-  font-size:11px;
+  font-size:13px;
 }
 #page-dash .annual-song-view-all{
   display:inline-flex;
@@ -8650,7 +8651,7 @@ body[data-theme="dark"] #editModal .btn:disabled{
   background:transparent;
   color:var(--dash-brand);
   font-family:var(--font-bilingual);
-  font-size:11px;
+  font-size:13px;
   font-weight:700;
   cursor:pointer;
   transition:color .16s ease,gap .16s ease;
@@ -8738,7 +8739,7 @@ body[data-theme="dark"] #page-dash .annual-song-skeleton span{
   #page-dash .annual-song-section{padding:16px;}
   #page-dash .annual-song-head{gap:12px;margin-bottom:10px;}
   #page-dash .annual-song-year{min-width:0;padding-left:12px;}
-  #page-dash .annual-song-year strong{font-size:17px;}
+  #page-dash .annual-song-year strong{font-size:13px;}
   #page-dash .annual-song-columns{display:none;}
   #page-dash .annual-song-row{
     grid-template-columns:28px minmax(0,1fr) minmax(96px,auto);
@@ -8750,7 +8751,7 @@ body[data-theme="dark"] #page-dash .annual-song-skeleton span{
   }
   #page-dash .annual-song-order{grid-column:1;grid-row:1 / 3;align-self:center;}
   #page-dash .annual-song-name{grid-column:2;grid-row:1;}
-  #page-dash .annual-song-artist{grid-column:2;grid-row:2;font-size:11px;}
+  #page-dash .annual-song-artist{grid-column:2;grid-row:2;font-size:15px;}
   #page-dash .annual-song-status{grid-column:3;grid-row:1 / 3;max-width:116px;padding:5px 8px;}
   #page-dash .annual-song-foot{align-items:flex-start;flex-direction:column;gap:4px;}
   #page-dash .annual-song-skeleton span:first-child{grid-column:1;grid-row:1 / 3;}

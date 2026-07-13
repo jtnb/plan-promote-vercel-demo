@@ -64,7 +64,6 @@ const ANNUAL_VERSION_IDLE_AFTER = 8;
 const ANNUAL_FIRESTORE_GRACE_MS = 2 * 60 * 1000;
 const ANNUAL_PLAN_MIN_REFRESH_MS = 10000;
 const ANNUAL_PLAN_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
-const DASH_ANNUAL_ITEM_LIMIT = 5;
 const CLEAR_FILTER_ICON = `<svg class="clear-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
   <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
   <path d="M5 19 19 5"/>
@@ -1613,7 +1612,7 @@ function buildDashboardAnnualSummary() {
     const artist = artistIndex >= 0 ? String(cells[artistIndex] || '').trim() : '';
     const status = statusIndex >= 0 ? String(cells[statusIndex] || '').trim() : '';
     if (!song) return;
-    const key = `${song.toLowerCase()}|${artist.toLowerCase()}`;
+    const key = `${song.toLowerCase()}|${artist.toLowerCase()}|${status.toLowerCase()}`;
     if (seen.has(key)) return;
     seen.add(key);
     items.push({ song, artist, status });
@@ -1623,7 +1622,7 @@ function buildDashboardAnnualSummary() {
     mode: 'ready',
     year,
     total: items.length,
-    items: items.slice(0, DASH_ANNUAL_ITEM_LIMIT),
+    items,
   };
 }
 
