@@ -135,6 +135,7 @@ function buildDashSignatures(state, stats, annualSummary = {}) {
     annualSongs: [
       annualSummary.mode || 'loading',
       annualSummary.year || '',
+      annualSummary.monthName || '',
       annualSummary.total || 0,
       annualSummary.message || '',
       (annualSummary.items || []).map(item => [item.song, item.artist, item.status].join(':')).join(';'),
@@ -149,7 +150,7 @@ function buildDashSignatures(state, stats, annualSummary = {}) {
 function renderAnnualSongSummary(summary = {}) {
   const section = document.querySelector('.annual-song-section');
   const list = document.getElementById('annualSongList');
-  const count = document.getElementById('annualSongCount');
+  const month = document.getElementById('annualSongMonth');
   const year = document.getElementById('annualSongYear');
   const footnote = document.getElementById('annualSongFootnote');
   if (!section || !list) return;
@@ -158,19 +159,19 @@ function renderAnnualSongSummary(summary = {}) {
   const items = Array.isArray(summary.items) ? summary.items : [];
   const total = Math.max(0, Number(summary.total) || 0);
   const visibleYear = String(summary.year || new Date().getFullYear());
+  const visibleMonth = String(summary.monthName || '');
   section.dataset.state = mode;
   section.classList.toggle('is-state', mode !== 'ready');
+  if (month) month.textContent = visibleMonth;
   if (year) year.textContent = visibleYear;
 
   if (mode === 'loading') {
-    if (count) count.textContent = 'กำลังโหลด';
     if (footnote) footnote.textContent = 'กำลังอ่านข้อมูลจากตารางแผนประจำปี';
     replaceChildren(list, createAnnualSongSkeletons());
     return;
   }
 
   if (mode === 'no-source') {
-    if (count) count.textContent = '0 เพลง';
     if (footnote) footnote.textContent = 'เชื่อมแหล่งข้อมูลได้จากหน้าตั้งค่า';
     replaceChildren(list, makeDashEmpty(
       'ยังไม่ได้เชื่อมตารางแผนประจำปี',
@@ -184,7 +185,6 @@ function renderAnnualSongSummary(summary = {}) {
   }
 
   if (mode === 'error') {
-    if (count) count.textContent = '–';
     if (footnote) footnote.textContent = 'ลองเปิดตารางแผนประจำปีเพื่ออัปเดตข้อมูลอีกครั้ง';
     replaceChildren(list, makeDashEmpty(
       'โหลดรายการเพลงไม่สำเร็จ',
@@ -198,10 +198,9 @@ function renderAnnualSongSummary(summary = {}) {
   }
 
   if (!items.length) {
-    if (count) count.textContent = '0 เพลง';
-    if (footnote) footnote.textContent = `ยังไม่มีรายการในแผนปี ${visibleYear}`;
+    if (footnote) footnote.textContent = `ยังไม่มีรายการในเดือน${visibleMonth}`;
     replaceChildren(list, makeDashEmpty(
-      `ยังไม่มีเพลงในแผนปี ${visibleYear}`,
+      `ยังไม่มีเพลงในแผนเดือน${visibleMonth} ${visibleYear}`,
       'เมื่อเพิ่มรายการลงในตารางแผนประจำปี เพลงจะปรากฏที่นี่อัตโนมัติ',
       'annual-song-empty',
       '',
@@ -211,7 +210,6 @@ function renderAnnualSongSummary(summary = {}) {
     return;
   }
 
-  if (count) count.textContent = `${total} เพลง`;
   if (footnote) {
     footnote.textContent = `ทั้งหมด ${total} เพลง`;
   }

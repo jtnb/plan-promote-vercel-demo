@@ -27,7 +27,7 @@ import {
 import { addDaysToDate, getMonthDateRange, toLocalYmd } from './lib/date.js';
 import { escapeAttr, escapeHtml } from './lib/html.js';
 import { splitDropdownValues } from './lib/multi-value.js';
-import { renderDash } from './components/dashboard.js?v=annual-song-summary-1';
+import { renderDash } from './components/dashboard.js?v=annual-song-current-month-1';
 import {
   renderTable, buildSourceChips,
   initFilterOptions, patchStatusCell,
@@ -100,6 +100,9 @@ let _annualSearchTimer = null;
 let _annualSearchQuery = '';
 let _annualMonthFilter = '';
 let _annualYearFilter = String(new Date().getFullYear());
+let _dashboardAnnualPlanData = null;
+let _dashboardAnnualPlanPromise = null;
+let _dashboardAnnualPlanRequestKey = '';
 let _dashboardAnnualPlanError = '';
 let _dashRenderTimer = null;
 const DASH_RENDER_DEBOUNCE_MS = 120;
@@ -277,6 +280,15 @@ function applyDevMockData() {
 }
 
 function buildDevAnnualPlanData() {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonthIndex = now.getMonth();
+  const nextMonthIndex = (currentMonthIndex + 1) % 12;
+  const nextMonthYear = currentMonthIndex === 11 ? currentYear + 1 : currentYear;
+  const currentMonthNumber = String(currentMonthIndex + 1).padStart(2, '0');
+  const nextMonthNumber = String(nextMonthIndex + 1).padStart(2, '0');
+  const currentMonthTitle = `${ANNUAL_MONTH_NAMES[currentMonthIndex]} ${currentYear}`;
+  const nextMonthTitle = `${ANNUAL_MONTH_NAMES[nextMonthIndex]} ${nextMonthYear}`;
   const headers = [
     'ศิลปิน',
     'เพลง',
@@ -290,13 +302,13 @@ function buildDevAnnualPlanData() {
     'Artwork',
   ];
   const rows = [
-    buildDevAnnualMonthRow(3, 'พฤษภาคม 2026', headers.length),
-    buildDevAnnualRow(4, ['Song De', 'ฮักพอเป็นพิธี', 'MV', '15/05/2026', '09/05/2026', 'กำลังผลิต', 'ถ่าย MV', 'ต้องมี teaser ก่อนปล่อยเพลง', 'ทำ storyboard', 'รอ key visual']),
-    buildDevAnnualRow(5, ['Bell Warisara', 'อยากสิฮักได้ด้', 'PR', '21/05/2026', '12/05/2026', 'รออนุมัติ', 'Content short', 'ใช้ caption bilingual', 'เขียน caption 3 platform', 'approved']),
-    buildDevAnnualRow(6, ['Earth Anawin', 'รุ่นพี่ที่เคารพ', 'LIVE', '29/05/2026', '18/05/2026', 'เสร็จแล้ว', 'Live session', 'ลง YouTube Shorts ก่อน', 'ตัด highlight', 'done']),
-    buildDevAnnualMonthRow(7, 'มิถุนายน 2026', headers.length),
-    buildDevAnnualRow(8, ['Song De', 'ซ้อมใหญ่หน้าฝน', 'Campaign', '07/06/2026', '30/05/2026', 'กำลังดำเนินการ', 'Artwork + Motion', 'ใช้รูปศิลปินแนวนอน', 'เตรียม motion loop', 'in progress']),
-    buildDevAnnualRow(9, ['Nan Naphat', 'จังหวะเมือง', 'Single', '19/06/2026', '08/06/2026', 'เลื่อน', 'Photo set', 'รอ confirm location', 'ปรับ moodboard', 'delay']),
+    buildDevAnnualMonthRow(3, currentMonthTitle, headers.length),
+    buildDevAnnualRow(4, ['Song De', 'ฮักพอเป็นพิธี', 'MV', `15/${currentMonthNumber}/${currentYear}`, `09/${currentMonthNumber}/${currentYear}`, 'กำลังผลิต', 'ถ่าย MV', 'ต้องมี teaser ก่อนปล่อยเพลง', 'ทำ storyboard', 'รอ key visual']),
+    buildDevAnnualRow(5, ['Bell Warisara', 'อยากสิฮักได้ด้', 'PR', `21/${currentMonthNumber}/${currentYear}`, `12/${currentMonthNumber}/${currentYear}`, 'รออนุมัติ', 'Content short', 'ใช้ caption bilingual', 'เขียน caption 3 platform', 'approved']),
+    buildDevAnnualRow(6, ['Earth Anawin', 'รุ่นพี่ที่เคารพ', 'LIVE', `29/${currentMonthNumber}/${currentYear}`, `18/${currentMonthNumber}/${currentYear}`, 'เสร็จแล้ว', 'Live session', 'ลง YouTube Shorts ก่อน', 'ตัด highlight', 'done']),
+    buildDevAnnualMonthRow(7, nextMonthTitle, headers.length),
+    buildDevAnnualRow(8, ['Song De', 'ซ้อมใหญ่หน้าฝน', 'Campaign', `07/${nextMonthNumber}/${nextMonthYear}`, `30/${currentMonthNumber}/${currentYear}`, 'กำลังดำเนินการ', 'Artwork + Motion', 'ใช้รูปศิลปินแนวนอน', 'เตรียม motion loop', 'in progress']),
+    buildDevAnnualRow(9, ['Nan Naphat', 'จังหวะเมือง', 'Single', `19/${nextMonthNumber}/${nextMonthYear}`, `08/${nextMonthNumber}/${nextMonthYear}`, 'เลื่อน', 'Photo set', 'รอ confirm location', 'ปรับ moodboard', 'delay']),
   ];
 
   return {
@@ -789,12 +801,15 @@ function isRecentAnnualFirestoreSignal() {
 
 function handleAnnualPlanVersion(version) {
   if (!isAnnualPlanVersion(version) || isDevBypass() || !state.authed || !hasToken()) return;
+  _dashboardAnnualPlanData = null;
+  _dashboardAnnualPlanRequestKey = '';
   if (state.page === 'table' && state.tableMode === 'annual') {
     if (applyAnnualPlanFromFirestore({ render: true })) return;
     scheduleAnnualPlanRealtimeRefresh();
     return;
   }
   _annualPlanData = null;
+  if (state.page === 'dash') requestDashRender();
 }
 
 function scheduleAnnualPlanRealtimeRefresh(delay = ANNUAL_REALTIME_DEBOUNCE_MS) {
@@ -1432,7 +1447,10 @@ function requestDashRender() {
   if (_dashRenderTimer) return;
   _dashRenderTimer = window.setTimeout(() => {
     _dashRenderTimer = null;
-    if (state.page === 'dash') renderDash(state, getStats(), buildDashboardAnnualSummary());
+    if (state.page === 'dash') {
+      renderDash(state, getStats(), buildDashboardAnnualSummary());
+      warmDashboardAnnualPlan();
+    }
   }, DASH_RENDER_DEBOUNCE_MS);
 }
 
@@ -1559,8 +1577,17 @@ function buildAnnualMonthYearOptions() {
   };
 }
 
-function getDashboardAnnualYear() {
-  return _annualYearFilter.trim() || getAnnualDefaultYearFilter() || String(new Date().getFullYear());
+function getDashboardAnnualPeriod(now = new Date()) {
+  const monthIndex = now.getMonth();
+  return {
+    year: String(now.getFullYear()),
+    monthIndex,
+    monthName: ANNUAL_MONTH_NAMES[monthIndex] || '',
+  };
+}
+
+function getDashboardAnnualRequestKey(period = getDashboardAnnualPeriod()) {
+  return [getAnnualPlanSourceKey(), period.year, period.monthName].join('|');
 }
 
 function getDashboardAnnualColumnIndex(headers, kind) {
@@ -1576,16 +1603,17 @@ function getDashboardAnnualColumnIndex(headers, kind) {
 }
 
 function buildDashboardAnnualSummary() {
-  const year = getDashboardAnnualYear();
-  if (!hasAnnualPlanSources()) return { mode: 'no-source', year, total: 0, items: [] };
-  if (_dashboardAnnualPlanError && !_annualPlanData) {
-    return { mode: 'error', year, total: 0, items: [], message: _dashboardAnnualPlanError };
+  const { year, monthName } = getDashboardAnnualPeriod();
+  const emptySummary = { year, monthName, total: 0, items: [] };
+  if (!hasAnnualPlanSources()) return { mode: 'no-source', ...emptySummary };
+  if (_dashboardAnnualPlanError && !_dashboardAnnualPlanData) {
+    return { mode: 'error', ...emptySummary, message: _dashboardAnnualPlanError };
   }
 
-  const data = _annualPlanData;
-  if (!data) return { mode: 'loading', year, total: 0, items: [] };
+  const data = _dashboardAnnualPlanData;
+  if (!data) return { mode: 'loading', ...emptySummary };
   if (data.noSource || data.emptyReason === 'noAnnualSource') {
-    return { mode: 'no-source', year, total: 0, items: [] };
+    return { mode: 'no-source', ...emptySummary };
   }
 
   const headers = Array.isArray(data.headers) ? data.headers : [];
@@ -1594,19 +1622,23 @@ function buildDashboardAnnualSummary() {
   const artistIndex = getDashboardAnnualColumnIndex(headers, 'artist');
   const statusIndex = getDashboardAnnualColumnIndex(headers, 'status');
   if (songIndex < 0 && artistIndex < 0 && statusIndex < 0) {
-    return { mode: 'ready', year, total: 0, items: [] };
+    return { mode: 'ready', ...emptySummary };
   }
 
+  let activeMonthName = '';
   let activeYear = '';
   const items = [];
   const seen = new Set();
   rows.forEach(row => {
     const cells = Array.isArray(row?.cells) ? row.cells : [];
     if (isAnnualMonthHeader(cells, headers.length)) {
-      activeYear = parseAnnualMonthTitle(getAnnualMonthTitle(cells))?.displayYear || '';
+      const parsedMonth = parseAnnualMonthTitle(getAnnualMonthTitle(cells));
+      activeMonthName = parsedMonth?.monthName || '';
+      activeYear = parsedMonth?.displayYear || '';
       return;
     }
-    if (activeYear && year && activeYear !== year) return;
+    if (activeMonthName !== monthName) return;
+    if (activeYear && activeYear !== year) return;
 
     const song = songIndex >= 0 ? String(cells[songIndex] || '').trim() : '';
     const artist = artistIndex >= 0 ? String(cells[artistIndex] || '').trim() : '';
@@ -1621,6 +1653,7 @@ function buildDashboardAnnualSummary() {
   return {
     mode: 'ready',
     year,
+    monthName,
     total: items.length,
     items,
   };
@@ -1628,32 +1661,53 @@ function buildDashboardAnnualSummary() {
 
 function warmDashboardAnnualPlan() {
   if (state.page !== 'dash') return;
+  const period = getDashboardAnnualPeriod();
+  const requestKey = getDashboardAnnualRequestKey(period);
   if (!hasAnnualPlanSources()) {
+    _dashboardAnnualPlanData = null;
+    _dashboardAnnualPlanRequestKey = requestKey;
     _dashboardAnnualPlanError = '';
     return;
   }
-  if (_annualPlanData || _annualPlanPromise) return;
-  if (applyAnnualPlanFromFirestore({ render: false })) {
-    _dashboardAnnualPlanError = '';
+  if (_dashboardAnnualPlanData && _dashboardAnnualPlanRequestKey === requestKey) return;
+  if (_dashboardAnnualPlanPromise && _dashboardAnnualPlanRequestKey === requestKey) return;
+
+  _dashboardAnnualPlanData = null;
+  _dashboardAnnualPlanRequestKey = requestKey;
+  _dashboardAnnualPlanError = '';
+
+  if (isDevBypass()) {
+    _dashboardAnnualPlanData = buildDevAnnualPlanData();
     requestDashRender();
     return;
   }
-  if (restoreCachedAnnualPlan()) {
+
+  const firestoreData = buildAnnualPlanFromFirestore();
+  if (firestoreData) {
+    _dashboardAnnualPlanData = firestoreData;
     _dashboardAnnualPlanError = '';
     requestDashRender();
     return;
   }
 
-  _dashboardAnnualPlanError = '';
-  const promise = loadAnnualPlan();
+  const promise = api.getAnnualPlan(false, { year: period.year, month: period.monthName });
+  _dashboardAnnualPlanPromise = promise;
   requestDashRender();
-  promise.then(() => {
-    _dashboardAnnualPlanError = '';
-    requestDashRender();
-  }).catch(err => {
-    _dashboardAnnualPlanError = getAnnualPlanErrorMessage(err);
-    requestDashRender();
-  });
+  promise
+    .then(data => {
+      if (_dashboardAnnualPlanRequestKey !== requestKey) return;
+      _dashboardAnnualPlanData = data;
+      _dashboardAnnualPlanError = '';
+      requestDashRender();
+    })
+    .catch(err => {
+      if (_dashboardAnnualPlanRequestKey !== requestKey) return;
+      _dashboardAnnualPlanError = getAnnualPlanErrorMessage(err);
+      requestDashRender();
+    })
+    .finally(() => {
+      if (_dashboardAnnualPlanPromise === promise) _dashboardAnnualPlanPromise = null;
+    });
 }
 
 function syncAnnualControls(rows, headerCount) {
@@ -1942,6 +1996,8 @@ function applyAnnualPlanFromFirestore({ render = true } = {}) {
   _annualPlanData = data;
   _annualPlanLoading = false;
   _dashboardAnnualPlanError = '';
+  _dashboardAnnualPlanData = data;
+  _dashboardAnnualPlanRequestKey = getDashboardAnnualRequestKey();
   persistAnnualPlanCache(data);
   if (render) renderAnnualPlan();
   if (state.page === 'dash') requestDashRender();
@@ -2251,6 +2307,14 @@ function loadAnnualPlan({ force = false, preserveExisting = false, showOverlay =
       if (getAnnualPlanFilterKey() !== requestFilterKey) return data;
       _annualPlanData = data;
       _dashboardAnnualPlanError = '';
+      const dashboardPeriod = getDashboardAnnualPeriod();
+      const responseYear = String(data?.filter?.year || '').trim();
+      const responseMonth = String(data?.filter?.month || '').trim();
+      if ((!responseYear || responseYear === dashboardPeriod.year) &&
+          (!responseMonth || responseMonth === dashboardPeriod.monthName)) {
+        _dashboardAnnualPlanData = data;
+        _dashboardAnnualPlanRequestKey = getDashboardAnnualRequestKey(dashboardPeriod);
+      }
       persistAnnualPlanCache(data);
       if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
       if (state.page === 'dash') requestDashRender();
@@ -3047,6 +3111,9 @@ function clearSessionData() {
   _annualPlanFirestoreMetas = [];
   _annualPlanFirestoreRows = [];
   _annualPlanPromise = null;
+  _dashboardAnnualPlanData = null;
+  _dashboardAnnualPlanPromise = null;
+  _dashboardAnnualPlanRequestKey = '';
   _dashboardAnnualPlanError = '';
   localStorage.removeItem(ANNUAL_PLAN_CACHE_KEY);
   if (state.dashboard) state.dashboard.renderSignatures = null;
