@@ -8494,6 +8494,12 @@ body[data-theme="dark"] #editModal .btn:disabled{
   margin-bottom:5px;
 }
 #page-dash .annual-song-title-line .sec-title{margin:0;}
+#page-dash .annual-song-period{
+  flex:0 0 auto;
+  display:flex;
+  align-items:baseline;
+  gap:18px;
+}
 #page-dash .annual-song-month{
   color:var(--dash-brand);
   font-family:var(--font-mono);
@@ -8504,7 +8510,6 @@ body[data-theme="dark"] #editModal .btn:disabled{
 }
 #page-dash .annual-song-section .sec-sub{font-size:13px;}
 #page-dash .annual-song-year{
-  flex:0 0 auto;
   display:flex;
   align-items:baseline;
   gap:7px;
@@ -8743,6 +8748,7 @@ body[data-theme="dark"] #page-dash .annual-song-skeleton span{
 @media(max-width:640px){
   #page-dash .annual-song-section{padding:16px;}
   #page-dash .annual-song-head{gap:12px;margin-bottom:10px;}
+  #page-dash .annual-song-period{gap:12px;}
   #page-dash .annual-song-year{min-width:0;padding-left:12px;}
   #page-dash .annual-song-year strong{font-size:13px;}
   #page-dash .annual-song-columns{display:none;}

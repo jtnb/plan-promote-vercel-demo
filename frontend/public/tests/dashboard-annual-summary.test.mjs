@@ -13,8 +13,9 @@ test('annual song summary appears before per-song promotion progress', () => {
   assert.ok(summaryIndex >= 0, 'annual song summary should exist on the dashboard');
   assert.ok(progressIndex >= 0, 'per-song progress section should exist');
   assert.ok(summaryIndex < progressIndex, 'annual song summary should precede per-song progress');
-  assert.match(html, /ชื่อเพลง[\s\S]*ชื่อศิลปิน[\s\S]*สถานะเพลง/);
+  assert.match(html, />เพลง<[\s\S]*>ศิลปิน<[\s\S]*>สถานะเพลง</);
   assert.match(html, /id="annualSongMonth"/);
+  assert.match(html, /id="annualSongMonth"[\s\S]*class="annual-song-year"[\s\S]*id="annualSongYear"/);
   assert.doesNotMatch(html, /id="annualSongCount"/);
 });
 
