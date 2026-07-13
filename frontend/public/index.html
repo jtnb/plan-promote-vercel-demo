@@ -16,7 +16,7 @@
 <link rel="dns-prefetch" href="https://firestore.googleapis.com">
 <link rel="dns-prefetch" href="https://firebaseapp.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="./style.css?v=avatar-polish-1">
+<link rel="stylesheet" href="./style.css?v=annual-song-summary-1">
 </head>
 <body data-theme="light" data-auth="pending">
 
@@ -351,6 +351,38 @@
                 </div>
                 <div class="dl-list" id="dlList"></div>
               </div>
+
+              <section class="annual-song-section" aria-labelledby="annualSongTitle">
+                <div class="annual-song-head">
+                  <div class="annual-song-heading-copy">
+                    <div class="annual-song-title-line">
+                      <h2 class="sec-title" id="annualSongTitle">รายการเพลงประจำปี</h2>
+                      <span class="annual-song-count" id="annualSongCount">–</span>
+                    </div>
+                    <div class="sec-sub">สรุปเพลง ศิลปิน และสถานะเพลงจากตารางแผนประจำปี</div>
+                  </div>
+                  <div class="annual-song-year" aria-label="ปีที่กำลังแสดง">
+                    <span>ปี</span>
+                    <strong id="annualSongYear">–</strong>
+                  </div>
+                </div>
+                <div class="annual-song-columns" aria-hidden="true">
+                  <span></span>
+                  <span>ชื่อเพลง</span>
+                  <span>ชื่อศิลปิน</span>
+                  <span>สถานะเพลง</span>
+                </div>
+                <div class="annual-song-list" id="annualSongList" role="list" aria-live="polite"></div>
+                <div class="annual-song-foot">
+                  <span id="annualSongFootnote">อ้างอิงข้อมูลจากตารางแผนประจำปี</span>
+                  <button class="annual-song-view-all" id="annualSongViewAll" type="button">
+                    <span>ดูตารางแผนประจำปี</span>
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="m7.5 4.5 5 5-5 5"/>
+                    </svg>
+                  </button>
+                </div>
+              </section>
 
               <div class="sec-block">
                 <div class="card-head">
@@ -822,7 +854,7 @@
 <link rel="modulepreload" href="./src/lib/html.js">
 <link rel="modulepreload" href="./src/lib/status.js">
 <link rel="modulepreload" href="./src/lib/multi-value.js">
-<link rel="modulepreload" href="./src/components/dashboard.js?v=prod-dashboard-stats-wrap-1">
+<link rel="modulepreload" href="./src/components/dashboard.js?v=annual-song-summary-1">
 <link rel="modulepreload" href="./src/components/table.js?v=multi-value-badges-1">
 <link rel="modulepreload" href="./src/components/report.js?v=prod-report-export-30">
 <link rel="modulepreload" href="./src/components/settings.js?v=annual-source-limit-1">
@@ -831,7 +863,7 @@
 
 <!-- ── SCRIPTS ── -->
 <script defer src="./src/bootstrap.js?v=split-table-tabs-1"></script>
-<script type="module" src="./src/app.js?v=multi-value-badges-1"></script>
+<script type="module" src="./src/app.js?v=annual-song-summary-1"></script>
 
 </body>
 </html>

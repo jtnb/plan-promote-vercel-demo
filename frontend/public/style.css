@@ -8469,6 +8469,301 @@ body[data-theme="dark"] #editModal .btn:disabled{
   white-space:nowrap;
 }
 
+/* ── DASHBOARD ANNUAL SONG SUMMARY ── */
+#page-dash .annual-song-section{
+  margin-bottom:18px;
+  padding:20px;
+  overflow:hidden;
+  border:1px solid var(--dash-line);
+  border-radius:12px;
+  background:rgba(255,255,255,.92);
+  box-shadow:none;
+}
+#page-dash .annual-song-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:20px;
+  margin-bottom:14px;
+}
+#page-dash .annual-song-heading-copy{min-width:0;}
+#page-dash .annual-song-title-line{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  margin-bottom:5px;
+}
+#page-dash .annual-song-title-line .sec-title{margin:0;}
+#page-dash .annual-song-count{
+  color:var(--dash-brand);
+  font-family:var(--font-mono);
+  font-size:11px;
+  font-weight:700;
+  line-height:1;
+  white-space:nowrap;
+}
+#page-dash .annual-song-year{
+  flex:0 0 auto;
+  display:flex;
+  align-items:baseline;
+  gap:7px;
+  min-width:90px;
+  padding-left:18px;
+  border-left:1px solid #eee3da;
+  color:#9a8c80;
+  font-size:11px;
+  line-height:1;
+}
+#page-dash .annual-song-year strong{
+  color:#2f2925;
+  font-family:var(--font-mono);
+  font-size:20px;
+  font-weight:700;
+  letter-spacing:-.04em;
+}
+#page-dash .annual-song-columns,
+#page-dash .annual-song-row{
+  display:grid;
+  grid-template-columns:38px minmax(0,1.25fr) minmax(110px,.8fr) minmax(126px,auto);
+  align-items:center;
+  column-gap:12px;
+}
+#page-dash .annual-song-columns{
+  min-height:26px;
+  padding:0 10px 7px;
+  border-bottom:1px solid #eee5dc;
+  color:#a09489;
+  font-family:var(--font-bilingual);
+  font-size:10px;
+  font-weight:650;
+  letter-spacing:.02em;
+}
+#page-dash .annual-song-columns span:last-child{text-align:right;}
+#page-dash .annual-song-list{
+  display:flex;
+  flex-direction:column;
+  min-height:64px;
+}
+#page-dash .annual-song-row{
+  min-height:62px;
+  padding:10px;
+  border-bottom:1px solid #f1e9e1;
+  transition:background .16s ease,border-color .16s ease;
+}
+#page-dash .annual-song-row:last-child{border-bottom:0;}
+#page-dash .annual-song-row:not(.annual-song-skeleton):hover{
+  background:#fff9f4;
+  border-bottom-color:#eadfd4;
+}
+#page-dash .annual-song-order{
+  color:#b5a89d;
+  font-family:var(--font-mono);
+  font-size:10px;
+  font-weight:600;
+}
+#page-dash .annual-song-name{
+  min-width:0;
+  overflow:hidden;
+  color:#2a241f;
+  font-family:var(--font-bilingual);
+  font-size:14px;
+  font-weight:700;
+  line-height:1.45;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#page-dash .annual-song-artist{
+  min-width:0;
+  overflow:hidden;
+  color:#776d64;
+  font-family:var(--font-bilingual);
+  font-size:13px;
+  line-height:1.45;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#page-dash .annual-song-status{
+  justify-self:end;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  max-width:164px;
+  min-height:28px;
+  padding:5px 10px;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--surface2);
+  color:var(--text2);
+  font-family:var(--font-bilingual);
+  font-size:11px;
+  font-weight:700;
+  line-height:1.25;
+  text-align:center;
+}
+#page-dash .annual-song-status i{
+  width:6px;
+  height:6px;
+  flex:0 0 auto;
+  border-radius:50%;
+  background:currentColor;
+}
+#page-dash .annual-song-status[data-tone="done"]{
+  border-color:color-mix(in srgb,var(--s-done) 28%,transparent);
+  background:color-mix(in srgb,var(--s-done) 9%,#fff);
+  color:var(--s-done);
+}
+#page-dash .annual-song-status[data-tone="progress"]{
+  border-color:color-mix(in srgb,var(--dash-brand) 28%,transparent);
+  background:var(--dash-brand-soft);
+  color:var(--dash-brand);
+}
+#page-dash .annual-song-status[data-tone="pending"]{
+  border-color:color-mix(in srgb,var(--dash-warning) 27%,transparent);
+  background:var(--dash-warning-soft);
+  color:var(--dash-warning);
+}
+#page-dash .annual-song-status[data-tone="late"]{
+  border-color:var(--dash-danger-border);
+  background:var(--dash-danger-soft);
+  color:var(--dash-danger);
+}
+#page-dash .annual-song-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  min-height:36px;
+  margin-top:8px;
+  padding:10px 2px 0;
+  border-top:1px solid #eee5dc;
+  color:#978a7e;
+  font-family:var(--font-bilingual);
+  font-size:11px;
+}
+#page-dash .annual-song-view-all{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:5px 0;
+  border:0;
+  background:transparent;
+  color:var(--dash-brand);
+  font-family:var(--font-bilingual);
+  font-size:11px;
+  font-weight:700;
+  cursor:pointer;
+  transition:color .16s ease,gap .16s ease;
+}
+#page-dash .annual-song-view-all svg{
+  width:15px;
+  height:15px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#page-dash .annual-song-view-all:hover{gap:8px;color:var(--accent);}
+#page-dash .annual-song-view-all:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--dash-brand) 38%,transparent);
+  outline-offset:4px;
+  border-radius:3px;
+}
+#page-dash .annual-song-section.is-state .annual-song-columns{display:none;}
+#page-dash .annual-song-section.is-state .annual-song-list{min-height:116px;}
+#page-dash .annual-song-empty{width:100%;min-height:116px;}
+#page-dash .annual-song-skeleton{pointer-events:none;}
+#page-dash .annual-song-skeleton span{
+  display:block;
+  height:10px;
+  border-radius:999px;
+  background:linear-gradient(90deg,#f2e9e1 20%,#fff9f4 50%,#f2e9e1 80%);
+  background-size:220% 100%;
+  animation:annualSongSkeleton 1.2s ease-in-out var(--skeleton-delay,0ms) infinite;
+}
+#page-dash .annual-song-skeleton span:first-child{width:18px;}
+#page-dash .annual-song-skeleton span:nth-child(2){width:76%;}
+#page-dash .annual-song-skeleton span:nth-child(3){width:68%;}
+#page-dash .annual-song-skeleton span:last-child{width:90px;justify-self:end;}
+@keyframes annualSongSkeleton{
+  0%{background-position:100% 0;}
+  100%{background-position:-120% 0;}
+}
+
+body[data-theme="dark"] #page-dash .annual-song-section{
+  border-color:var(--border);
+  background:var(--surface);
+}
+body[data-theme="dark"] #page-dash .annual-song-year{border-color:var(--border);color:var(--muted);}
+body[data-theme="dark"] #page-dash .annual-song-year strong,
+body[data-theme="dark"] #page-dash .annual-song-name{color:var(--text);}
+body[data-theme="dark"] #page-dash .annual-song-columns,
+body[data-theme="dark"] #page-dash .annual-song-foot{border-color:var(--border);color:var(--muted);}
+body[data-theme="dark"] #page-dash .annual-song-row{border-color:var(--border);}
+body[data-theme="dark"] #page-dash .annual-song-row:not(.annual-song-skeleton):hover{background:var(--surface2);border-color:var(--border2);}
+body[data-theme="dark"] #page-dash .annual-song-order,
+body[data-theme="dark"] #page-dash .annual-song-artist{color:var(--muted);}
+body[data-theme="dark"] #page-dash .annual-song-status{
+  border-color:var(--border2);
+  background:var(--surface2);
+  color:var(--text2);
+}
+body[data-theme="dark"] #page-dash .annual-song-status[data-tone="done"]{
+  border-color:color-mix(in srgb,var(--s-done) 38%,var(--border));
+  background:color-mix(in srgb,var(--s-done) 13%,var(--surface2));
+  color:var(--s-done);
+}
+body[data-theme="dark"] #page-dash .annual-song-status[data-tone="progress"]{
+  border-color:color-mix(in srgb,var(--accent) 38%,var(--border));
+  background:color-mix(in srgb,var(--accent) 13%,var(--surface2));
+  color:var(--accent);
+}
+body[data-theme="dark"] #page-dash .annual-song-status[data-tone="pending"]{
+  border-color:color-mix(in srgb,var(--s-prog) 38%,var(--border));
+  background:color-mix(in srgb,var(--s-prog) 13%,var(--surface2));
+  color:var(--s-prog);
+}
+body[data-theme="dark"] #page-dash .annual-song-status[data-tone="late"]{
+  border-color:color-mix(in srgb,var(--s-late) 38%,var(--border));
+  background:color-mix(in srgb,var(--s-late) 13%,var(--surface2));
+  color:var(--s-late);
+}
+body[data-theme="dark"] #page-dash .annual-song-skeleton span{
+  background:linear-gradient(90deg,var(--surface2) 20%,var(--surface3) 50%,var(--surface2) 80%);
+  background-size:220% 100%;
+}
+
+@media(max-width:640px){
+  #page-dash .annual-song-section{padding:16px;}
+  #page-dash .annual-song-head{gap:12px;margin-bottom:10px;}
+  #page-dash .annual-song-year{min-width:0;padding-left:12px;}
+  #page-dash .annual-song-year strong{font-size:17px;}
+  #page-dash .annual-song-columns{display:none;}
+  #page-dash .annual-song-row{
+    grid-template-columns:28px minmax(0,1fr) minmax(96px,auto);
+    grid-template-rows:auto auto;
+    column-gap:10px;
+    row-gap:2px;
+    min-height:70px;
+    padding:11px 4px;
+  }
+  #page-dash .annual-song-order{grid-column:1;grid-row:1 / 3;align-self:center;}
+  #page-dash .annual-song-name{grid-column:2;grid-row:1;}
+  #page-dash .annual-song-artist{grid-column:2;grid-row:2;font-size:11px;}
+  #page-dash .annual-song-status{grid-column:3;grid-row:1 / 3;max-width:116px;padding:5px 8px;}
+  #page-dash .annual-song-foot{align-items:flex-start;flex-direction:column;gap:4px;}
+  #page-dash .annual-song-skeleton span:first-child{grid-column:1;grid-row:1 / 3;}
+  #page-dash .annual-song-skeleton span:nth-child(2){grid-column:2;grid-row:1;width:76%;}
+  #page-dash .annual-song-skeleton span:nth-child(3){grid-column:2;grid-row:2;width:56%;}
+  #page-dash .annual-song-skeleton span:last-child{grid-column:3;grid-row:1 / 3;width:84px;}
+}
+
+@media(prefers-reduced-motion:reduce){
+  #page-dash .annual-song-skeleton span{animation:none;}
+  #page-dash .annual-song-view-all{transition:none;}
+}
+
 @media print{
   @page{
     size:A4;

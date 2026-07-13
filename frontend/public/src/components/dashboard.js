@@ -4,14 +4,15 @@
 import { setText, todayStr, addDays } from './ui.js?v=local-date-4';
 import { escapeHtml, escapeHtmlWithBreaks, safeCssColor, safeHexColor } from '../lib/html.js';
 
-export function renderDash(state, stats) {
+export function renderDash(state, stats, annualSummary = {}) {
   const derived = buildDashDerivedData(state);
-  const signatures = buildDashSignatures(derived, stats);
+  const signatures = buildDashSignatures(derived, stats, annualSummary);
   const prev = state.dashboard?.renderSignatures || {};
 
   renderSetupMode(derived);
   if (prev.kpis !== signatures.kpis) renderKPIs(derived, stats);
   if (prev.hero !== signatures.hero) renderHeroMeta(derived);
+  if (prev.annualSongs !== signatures.annualSongs) renderAnnualSongSummary(annualSummary);
   if (prev.sourceProgress !== signatures.sourceProgress) renderSourceProgress(derived);
   if (prev.deadlineAlerts !== signatures.deadlineAlerts) renderDeadlineAlerts(derived);
   if (prev.activityLog !== signatures.activityLog) renderActivityLog(derived);
@@ -122,7 +123,7 @@ function getDerivedSources(stateSources, taskList) {
   return [...seen.values()];
 }
 
-function buildDashSignatures(state, stats) {
+function buildDashSignatures(state, stats, annualSummary = {}) {
   const totals = state.taskSummary || { publishDone: 0, urgent48h: 0, weightedProgress: 0 };
   const total = state.tasks.length;
   const pct = total ? Math.round(totals.weightedProgress / total) : 0;
@@ -131,10 +132,143 @@ function buildDashSignatures(state, stats) {
     setup: state.isInitialLoading ? 'loading-promote-source' : state.hasSources ? 'has-promote-source' : 'no-promote-source',
     kpis: [loadingKey, total, totals.publishDone, pct, totals.urgent48h, state.sources.length].join('|'),
     hero: [state.user?.name || '', state.user?.role || '', state.lastSync?.toISOString?.() || ''].join('|'),
+    annualSongs: [
+      annualSummary.mode || 'loading',
+      annualSummary.year || '',
+      annualSummary.total || 0,
+      annualSummary.message || '',
+      (annualSummary.items || []).map(item => [item.song, item.artist, item.status].join(':')).join(';'),
+    ].join('|'),
     sourceProgress: [loadingKey, (state.sourceProgress || []).map(s => [s.id, s.total, s.pct, s.done, s.live, s.prog, s.pend].join(':')).join(';')].join('|'),
     deadlineAlerts: [loadingKey, state.hasSources ? 1 : 0, state.today, state.tomorrow, (state.urgentTasks || []).map(t => [t.id, t.date, t.sourceId, t.type, t.detail, t.owner].join(':')).join(';')].join('|'),
     activityLog: [loadingKey, state.hasSources ? 1 : 0, (state.recentActivities || []).map(a => [a.id, a.updatedAt, a.fromStatus, a.toStatus, a.detail, a.actor, a.scopeLabel].join(':')).join(';')].join('|'),
   };
+}
+
+// ── ANNUAL SONG SUMMARY ──────────────────────────────────
+function renderAnnualSongSummary(summary = {}) {
+  const section = document.querySelector('.annual-song-section');
+  const list = document.getElementById('annualSongList');
+  const count = document.getElementById('annualSongCount');
+  const year = document.getElementById('annualSongYear');
+  const footnote = document.getElementById('annualSongFootnote');
+  if (!section || !list) return;
+
+  const mode = summary.mode || 'loading';
+  const items = Array.isArray(summary.items) ? summary.items : [];
+  const total = Math.max(0, Number(summary.total) || 0);
+  const visibleYear = String(summary.year || new Date().getFullYear());
+  section.dataset.state = mode;
+  section.classList.toggle('is-state', mode !== 'ready');
+  if (year) year.textContent = visibleYear;
+
+  if (mode === 'loading') {
+    if (count) count.textContent = 'กำลังโหลด';
+    if (footnote) footnote.textContent = 'กำลังอ่านข้อมูลจากตารางแผนประจำปี';
+    replaceChildren(list, createAnnualSongSkeletons());
+    return;
+  }
+
+  if (mode === 'no-source') {
+    if (count) count.textContent = '0 เพลง';
+    if (footnote) footnote.textContent = 'เชื่อมแหล่งข้อมูลได้จากหน้าตั้งค่า';
+    replaceChildren(list, makeDashEmpty(
+      'ยังไม่ได้เชื่อมตารางแผนประจำปี',
+      'เพิ่มแหล่งข้อมูลแผนประจำปี แล้วรายการเพลงจะสรุปขึ้นบนแดชบอร์ดอัตโนมัติ',
+      'annual-song-empty is-no-source',
+      '',
+      '',
+      { icon: 'annual' }
+    ));
+    return;
+  }
+
+  if (mode === 'error') {
+    if (count) count.textContent = '–';
+    if (footnote) footnote.textContent = 'ลองเปิดตารางแผนประจำปีเพื่ออัปเดตข้อมูลอีกครั้ง';
+    replaceChildren(list, makeDashEmpty(
+      'โหลดรายการเพลงไม่สำเร็จ',
+      summary.message || 'ยังอ่านข้อมูลจากตารางแผนประจำปีไม่ได้ในขณะนี้',
+      'annual-song-empty',
+      '',
+      '',
+      { icon: 'annual' }
+    ));
+    return;
+  }
+
+  if (!items.length) {
+    if (count) count.textContent = '0 เพลง';
+    if (footnote) footnote.textContent = `ยังไม่มีรายการในแผนปี ${visibleYear}`;
+    replaceChildren(list, makeDashEmpty(
+      `ยังไม่มีเพลงในแผนปี ${visibleYear}`,
+      'เมื่อเพิ่มรายการลงในตารางแผนประจำปี เพลงจะปรากฏที่นี่อัตโนมัติ',
+      'annual-song-empty',
+      '',
+      '',
+      { icon: 'annual' }
+    ));
+    return;
+  }
+
+  if (count) count.textContent = `${total} เพลง`;
+  if (footnote) {
+    footnote.textContent = total > items.length
+      ? `แสดง ${items.length} จาก ${total} เพลงในแผนปี ${visibleYear}`
+      : `ครบ ${total} เพลงในแผนปี ${visibleYear}`;
+  }
+  replaceChildren(list, items.map(createAnnualSongRow));
+}
+
+function createAnnualSongRow(item, index) {
+  const row = document.createElement('div');
+  row.className = 'annual-song-row';
+  row.setAttribute('role', 'listitem');
+
+  const order = document.createElement('span');
+  order.className = 'annual-song-order';
+  order.textContent = String(index + 1).padStart(2, '0');
+
+  const song = document.createElement('strong');
+  song.className = 'annual-song-name';
+  song.textContent = String(item?.song || '').trim() || 'ไม่ระบุชื่อเพลง';
+
+  const artist = document.createElement('span');
+  artist.className = 'annual-song-artist';
+  artist.textContent = String(item?.artist || '').trim() || 'ไม่ระบุศิลปิน';
+
+  const status = document.createElement('span');
+  status.className = 'annual-song-status';
+  status.dataset.tone = getAnnualSongTone(item?.status);
+  const statusDot = document.createElement('i');
+  statusDot.setAttribute('aria-hidden', 'true');
+  const statusText = document.createElement('span');
+  statusText.textContent = String(item?.status || '').trim() || 'ยังไม่ระบุสถานะ';
+  status.append(statusDot, statusText);
+
+  row.append(order, song, artist, status);
+  return row;
+}
+
+function createAnnualSongSkeletons() {
+  return Array.from({ length: 3 }, (_, index) => {
+    const row = document.createElement('div');
+    row.className = 'annual-song-row annual-song-skeleton';
+    row.setAttribute('aria-hidden', 'true');
+    row.style.setProperty('--skeleton-delay', `${index * 90}ms`);
+    row.innerHTML = '<span></span><span></span><span></span><span></span>';
+    return row;
+  });
+}
+
+function getAnnualSongTone(value) {
+  const text = String(value || '').trim().toLowerCase();
+  if (!text) return 'neutral';
+  if (/เสร็จ|เรียบร้อย|completed?|done|approved|ปล่อยแล้ว/.test(text)) return 'done';
+  if (/เลื่อน|ล่าช้า|delay|late|ปัญหา|ไม่ผ่าน|ยกเลิก/.test(text)) return 'late';
+  if (/กำลัง|progress|ผลิต|ถ่าย|ทำ|edit|working|in\s*prod/.test(text)) return 'progress';
+  if (/รอ|ยัง|pending|wait|hold|queue/.test(text)) return 'pending';
+  return 'neutral';
 }
 
 function renderSetupMode(state) {
@@ -536,6 +670,13 @@ function makeDashEmpty(title, copy, className = '', titleClass = '', copyClass =
 }
 
 function renderDashEmptyIcon(kind) {
+  if (kind === 'annual') {
+    return `<svg viewBox="0 0 24 24">
+      <rect x="5" y="4.5" width="14" height="15" rx="2"/>
+      <path d="M8 3v3M16 3v3M5 9h14"/>
+      <path d="M9 13.5h6M9 16.5h4"/>
+    </svg>`;
+  }
   if (kind === 'deadline') {
     return `<svg viewBox="0 0 24 24">
       <path d="M12 6v6l3 2"/>

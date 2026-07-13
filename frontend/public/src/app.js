@@ -27,7 +27,7 @@ import {
 import { addDaysToDate, getMonthDateRange, toLocalYmd } from './lib/date.js';
 import { escapeAttr, escapeHtml } from './lib/html.js';
 import { splitDropdownValues } from './lib/multi-value.js';
-import { renderDash } from './components/dashboard.js?v=prod-dashboard-stats-wrap-1';
+import { renderDash } from './components/dashboard.js?v=annual-song-summary-1';
 import {
   renderTable, buildSourceChips,
   initFilterOptions, patchStatusCell,
@@ -64,6 +64,7 @@ const ANNUAL_VERSION_IDLE_AFTER = 8;
 const ANNUAL_FIRESTORE_GRACE_MS = 2 * 60 * 1000;
 const ANNUAL_PLAN_MIN_REFRESH_MS = 10000;
 const ANNUAL_PLAN_CACHE_MAX_AGE_MS = 10 * 60 * 1000;
+const DASH_ANNUAL_ITEM_LIMIT = 5;
 const CLEAR_FILTER_ICON = `<svg class="clear-filter-icon" viewBox="0 0 24 24" aria-hidden="true">
   <path d="M4 5h16l-6.5 7.2v4.6l-3 1.8v-6.4L4 5z"/>
   <path d="M5 19 19 5"/>
@@ -100,6 +101,7 @@ let _annualSearchTimer = null;
 let _annualSearchQuery = '';
 let _annualMonthFilter = '';
 let _annualYearFilter = String(new Date().getFullYear());
+let _dashboardAnnualPlanError = '';
 let _dashRenderTimer = null;
 const DASH_RENDER_DEBOUNCE_MS = 120;
 const activityOriginLocks = new Map();
@@ -1431,14 +1433,17 @@ function requestDashRender() {
   if (_dashRenderTimer) return;
   _dashRenderTimer = window.setTimeout(() => {
     _dashRenderTimer = null;
-    if (state.page === 'dash') renderDash(state, getStats());
+    if (state.page === 'dash') renderDash(state, getStats(), buildDashboardAnnualSummary());
   }, DASH_RENDER_DEBOUNCE_MS);
 }
 
 function renderCurrentPage() {
   if (enforceCurrentPageAccess()) syncActivePageUi();
   switch (state.page) {
-    case 'dash': renderDash(state, getStats()); break;
+    case 'dash':
+      renderDash(state, getStats(), buildDashboardAnnualSummary());
+      warmDashboardAnnualPlan();
+      break;
     case 'table':
       syncTableModeUi();
       if (state.tableMode === 'annual') {
@@ -1553,6 +1558,103 @@ function buildAnnualMonthYearOptions() {
     monthOptions: ANNUAL_MONTH_NAMES.map((monthName, index) => ({ monthName, index })),
     yearOptions: ANNUAL_YEAR_OPTIONS,
   };
+}
+
+function getDashboardAnnualYear() {
+  return _annualYearFilter.trim() || getAnnualDefaultYearFilter() || String(new Date().getFullYear());
+}
+
+function getDashboardAnnualColumnIndex(headers, kind) {
+  const normalized = headers.map(header => String(header || '').trim().toLowerCase());
+  const exactMatchers = {
+    song: value => value === 'เพลง' || value === 'ชื่อเพลง',
+    artist: value => value === 'ศิลปิน' || value === 'ชื่อศิลปิน',
+    status: value => value === 'status' || value === 'สถานะ' || value === 'สถานะเพลง',
+  };
+  const exactIndex = normalized.findIndex(exactMatchers[kind] || (() => false));
+  if (exactIndex >= 0) return exactIndex;
+  return headers.findIndex(header => getAnnualColumnKind(header) === kind);
+}
+
+function buildDashboardAnnualSummary() {
+  const year = getDashboardAnnualYear();
+  if (!hasAnnualPlanSources()) return { mode: 'no-source', year, total: 0, items: [] };
+  if (_dashboardAnnualPlanError && !_annualPlanData) {
+    return { mode: 'error', year, total: 0, items: [], message: _dashboardAnnualPlanError };
+  }
+
+  const data = _annualPlanData;
+  if (!data) return { mode: 'loading', year, total: 0, items: [] };
+  if (data.noSource || data.emptyReason === 'noAnnualSource') {
+    return { mode: 'no-source', year, total: 0, items: [] };
+  }
+
+  const headers = Array.isArray(data.headers) ? data.headers : [];
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  const songIndex = getDashboardAnnualColumnIndex(headers, 'song');
+  const artistIndex = getDashboardAnnualColumnIndex(headers, 'artist');
+  const statusIndex = getDashboardAnnualColumnIndex(headers, 'status');
+  if (songIndex < 0 && artistIndex < 0 && statusIndex < 0) {
+    return { mode: 'ready', year, total: 0, items: [] };
+  }
+
+  let activeYear = '';
+  const items = [];
+  const seen = new Set();
+  rows.forEach(row => {
+    const cells = Array.isArray(row?.cells) ? row.cells : [];
+    if (isAnnualMonthHeader(cells, headers.length)) {
+      activeYear = parseAnnualMonthTitle(getAnnualMonthTitle(cells))?.displayYear || '';
+      return;
+    }
+    if (activeYear && year && activeYear !== year) return;
+
+    const song = songIndex >= 0 ? String(cells[songIndex] || '').trim() : '';
+    const artist = artistIndex >= 0 ? String(cells[artistIndex] || '').trim() : '';
+    const status = statusIndex >= 0 ? String(cells[statusIndex] || '').trim() : '';
+    if (!song) return;
+    const key = `${song.toLowerCase()}|${artist.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    items.push({ song, artist, status });
+  });
+
+  return {
+    mode: 'ready',
+    year,
+    total: items.length,
+    items: items.slice(0, DASH_ANNUAL_ITEM_LIMIT),
+  };
+}
+
+function warmDashboardAnnualPlan() {
+  if (state.page !== 'dash') return;
+  if (!hasAnnualPlanSources()) {
+    _dashboardAnnualPlanError = '';
+    return;
+  }
+  if (_annualPlanData || _annualPlanPromise) return;
+  if (applyAnnualPlanFromFirestore({ render: false })) {
+    _dashboardAnnualPlanError = '';
+    requestDashRender();
+    return;
+  }
+  if (restoreCachedAnnualPlan()) {
+    _dashboardAnnualPlanError = '';
+    requestDashRender();
+    return;
+  }
+
+  _dashboardAnnualPlanError = '';
+  const promise = loadAnnualPlan();
+  requestDashRender();
+  promise.then(() => {
+    _dashboardAnnualPlanError = '';
+    requestDashRender();
+  }).catch(err => {
+    _dashboardAnnualPlanError = getAnnualPlanErrorMessage(err);
+    requestDashRender();
+  });
 }
 
 function syncAnnualControls(rows, headerCount) {
@@ -1840,8 +1942,10 @@ function applyAnnualPlanFromFirestore({ render = true } = {}) {
   if (!data) return false;
   _annualPlanData = data;
   _annualPlanLoading = false;
+  _dashboardAnnualPlanError = '';
   persistAnnualPlanCache(data);
   if (render) renderAnnualPlan();
+  if (state.page === 'dash') requestDashRender();
   state.lastSync = new Date(data.updatedAt || Date.now());
   updateSyncBadge();
   return true;
@@ -2147,12 +2251,15 @@ function loadAnnualPlan({ force = false, preserveExisting = false, showOverlay =
     .then(data => {
       if (getAnnualPlanFilterKey() !== requestFilterKey) return data;
       _annualPlanData = data;
+      _dashboardAnnualPlanError = '';
       persistAnnualPlanCache(data);
       if (state.page === 'table' && state.tableMode === 'annual') renderAnnualPlan();
+      if (state.page === 'dash') requestDashRender();
       return data;
     })
     .catch(err => {
       console.error('Annual plan load failed:', err);
+      _dashboardAnnualPlanError = getAnnualPlanErrorMessage(err);
       const body = document.getElementById('annualPlanBody');
       if (body && (!preserveExisting || !hasExistingAnnualData)) {
         body.innerHTML = renderAnnualErrorState(getAnnualPlanErrorMessage(err));
@@ -2941,6 +3048,7 @@ function clearSessionData() {
   _annualPlanFirestoreMetas = [];
   _annualPlanFirestoreRows = [];
   _annualPlanPromise = null;
+  _dashboardAnnualPlanError = '';
   localStorage.removeItem(ANNUAL_PLAN_CACHE_KEY);
   if (state.dashboard) state.dashboard.renderSignatures = null;
   if (_annualPlanRealtimeTimer) {
@@ -3306,6 +3414,9 @@ function bindPageEvents() {
   });
   document.getElementById('dash-setup-btn')?.addEventListener('click', () => {
     navigateTo('settings');
+  });
+  document.getElementById('annualSongViewAll')?.addEventListener('click', () => {
+    selectTableMode('annual');
   });
 
   // Person detail close
