@@ -12,7 +12,7 @@
 // ── CONFIG ────────────────────────────────────────────────
 const CONFIG = {
   FIRESTORE_PROJECT_ID: "vercel-demo-aeced",
-  CONFIG_SHEET_ID: "1MJprnskr0u6a_TMKtgwmOSmPEqDFkPL_w5wWWvGn6R0",
+  CONFIG_SHEET_ID: "1-odyLHoTVIO819gP6X-SnnljuIeITmTR82FdyKvcmlA",
   ANNUAL_PLAN_SHEET_URL: "https://docs.google.com/spreadsheets/d/1ulG07x4swlX7tKmcTItIPSm7Anku6WvswFLbMpw1Cdw/edit?usp=sharing",
   ALLOWED_EMAILS: [
     "jantanath.pang@gmail.com",
